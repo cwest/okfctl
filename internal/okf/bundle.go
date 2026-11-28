@@ -234,7 +234,7 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 			// governed by §8/§9/§12 and keep their raw frontmatter.
 			normalizeConsumerValues(c.Frontmatter)
 		}
-		n := &Node{Path: rel, Frontmatter: c.Frontmatter, Body: c.Body, HasFrontmatterBlock: c.HasBlock}
+		n := &Node{Path: rel, Frontmatter: c.Frontmatter, Body: c.Body, HasFrontmatterBlock: c.HasBlock, BodyLine: bodyLine(src, c.Body)}
 		switch c.Kind {
 		case KindNonConcept:
 			b.NonConcepts[rel] = n
@@ -270,6 +270,16 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 	}
 	b.buildEdges()
 	return b, nil
+}
+
+// bodyLine returns the 1-based line of src that body starts on. The parsed
+// body is the tail of the file after the frontmatter, so its offset is the
+// length difference; a body that is not a tail of src reads as line 1.
+func bodyLine(src []byte, body string) int {
+	if !strings.HasSuffix(string(src), body) {
+		return 1
+	}
+	return strings.Count(string(src[:len(src)-len(body)]), "\n") + 1
 }
 
 // reservedNode parses a reserved file (§3.1). Its concept status never depends

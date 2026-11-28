@@ -112,6 +112,10 @@ This bundle doesn't trip seven more checks:
   belongs only on the root `index.md` (§12).
 - `footnote-definition` is a footnote label defined twice in one node, or a
   definition with no text. A reference finds only one definition (§4.2).
+- `footnote-ref-repeat` is one footnote label twice in a run of adjacent
+  references, like `[^2][^3][^3]`. Labels match case-insensitively. The
+  source attaches to the claim once, so keep each label once (§4.2). The
+  same label in two runs split by text is fine.
 
 ## `eval transparency`: can a reader tell where this came from?
 
