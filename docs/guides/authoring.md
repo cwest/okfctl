@@ -154,8 +154,9 @@ for you.
 ## Hold a team to a convention with a type template
 
 Suppose you want a one-line `description` on each `Reference` note. The index
-prints it next to the link. OKF won't make anyone write one, but a note whose
-type is `Type Template` will. Try it in a second bundle:
+prints it next to the link. The spec doesn't require one, but a **type
+template** can: a note whose type is `Type Template`. Try it in a second
+bundle:
 
 ```text
 $ okfctl bundle init teamkb
@@ -179,9 +180,8 @@ body_sections: [Summary, Sources]
 Every Reference node needs a title and a one-line description.
 ```
 
-`target_type` names the type the template applies to. This note is a **type
-template**. `node new` finds it anywhere in the bundle and starts each new
-`Reference` note from it:
+`target_type` names the type the template applies to. `node new` finds the
+template anywhere in the bundle and starts each new `Reference` note from it:
 
 <!-- transcript: setup
 $ mkdir -p teamkb/templates
