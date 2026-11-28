@@ -1,7 +1,7 @@
 # Inspecting and repairing nodes
 
-These four `node` commands tell you what a bundle holds and fix two things
-that go wrong in one, the jobs `new`, `mv`, and `rm` leave out. `node list`
+Besides `new`, `mv`, and `rm`, okfctl has four `node` commands: two that show
+what a bundle holds and two that repair a node. `node list`
 prints every node in a bundle with its type, and `node show` prints one node's
 type and body. `node refresh` sets a stale `modified` date to the day git last
 committed the file. `node promote` moves a note written as a folder's
@@ -91,9 +91,9 @@ okfctl: node not found: README.md
 Both keys are okfctl's. The OKF spec has no `modified` field (it uses
 `generated.at` for the last change of substance), and it lets any tool add
 keys of its own as long as other tools carry them through. okfctl uses
-`modified` for one check: does the header agree with git about when this
-file last changed? When it doesn't, `validate` warns, and `node refresh`
-fixes the header.
+`modified` for one check: do the header and git agree on when this file
+last changed? When they don't, `validate` warns, and `node refresh` fixes
+the header.
 
 Put the bundle in git with a commit made today. Then write a note by hand
 with a `modified` date of March 2, and commit it on April 10. `cat` shows
@@ -229,11 +229,11 @@ warning README.md: not a concept (no frontmatter); skipped, does not affect conf
 okfctl: 1 conformance finding(s)
 ```
 
-`node list` leaves Sangiovese out, for the reason in the first section. The
-spec names the problem and offers no fix. `node promote` is okfctl's: it
-moves the note to a file named after its folder, `grape/grape.md`, and
-rewrites every link to the folder. `ls` shows the folder today, and
-`--dry-run` prints what would change:
+`node list` skips Sangiovese because `index.md` is a reserved name, and no
+file called that counts as a node, header or not. The spec names the problem
+but offers no fix, and `node promote` is okfctl's. It moves the note to a file
+named after its folder, `grape/grape.md`, and rewrites every link to the
+folder. `ls` shows the folder today, then `--dry-run` previews the change:
 
 ```text
 $ ls cellar/grape
@@ -281,20 +281,18 @@ $ okfctl node promote cellar
 No directory-as-concept indexes to promote.
 ```
 
-The note moved whole, header and body (with `created`, if it had one). Both
-link spellings point at the new file now, and the `#skins` anchor came
-through. The new `grape/index.md` is the plain generated listing the spec
-expects, and `log.md` got a `promoted` line. Run `promote` again and it
-finds nothing to do. The bundle-root `index.md` is never promoted. The spec
-lets it carry bundle metadata in its header.
+The note moved whole, header and body, and both link spellings now point at
+the new file with the `#skins` anchor intact. What's left in `grape/index.md`
+is the plain generated listing the spec expects, and `log.md` got a
+`promoted` line. Run `promote` again and it finds nothing to do.
+The bundle-root `index.md` never gets promoted. The spec lets that one file
+carry bundle metadata in its header.
 
 To name every promoted file something other than its folder, pass
 `--name`. `okfctl node promote --name overview cellar` would have written
 `grape/overview.md`. The one name applies to every folder in the run.
 
 ## Limits and edge cases
-
-Each case below comes from how the code behaves today.
 
 `promote` stops with nothing written if a target name is taken. With a
 `vine/vine.md` in place, the `vine/index.md` note can't move there:
@@ -315,12 +313,11 @@ Rename the existing file with `node mv` or rerun with `--name`, then
 promote. Leave it unpromoted and you get a warning about `vine/index.md` from
 `index build` and from every node command that rebuilds the index. okfctl
 never overwrites an `index.md` it didn't write.
-`index build --overwrite-hand-written` does, and the Vine note goes with the
-old file.
+`index build --overwrite-hand-written` does, and that deletes the Vine note.
 
-`refresh` trusts the date git recorded for the commit. A commit from a laptop
-whose clock was a week off gives a `modified` a week off, and okfctl has no
-way to notice.
+`refresh` trusts the commit date git recorded. If the laptop that made the
+commit had its clock set a week off, `modified` lands a week off too, and
+okfctl has no way to notice.
 
 `show` doesn't print the header, and `list` doesn't print titles. Neither
 one ever writes a file.
