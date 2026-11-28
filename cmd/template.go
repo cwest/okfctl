@@ -31,7 +31,9 @@ func newTemplateCmd() *cobra.Command {
 			"body sections a node of some type should have. Only two other commands read " +
 			"templates. `okfctl node new --type` builds the new node from the one for that type, " +
 			"and `okfctl validate --templates` warns when a node drifts. Try `okfctl template " +
-			"list` first to see what your bundle has.",
+			"list` first to see what your bundle has.\n\n" +
+			"Templates are okfctl's own feature, not part of the OKF spec. The guide at " +
+			"https://okfctl.dev/guides/templates/ shows how to write one and check a bundle against it in CI.",
 	}
 
 	var listFrom string

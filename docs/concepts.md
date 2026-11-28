@@ -204,7 +204,7 @@ moved node's own links stay as written, and after a move to another folder
 
 `validate` checks only the spec floor. A team may want more. Say each playbook
 needs an `owner` and a `## Steps` section. You write that down as a
-**type template**, an ordinary node whose type is `Type Template`, stored in
+**[type template](guides/templates.md)**, an ordinary node whose type is `Type Template`, stored in
 the bundle with your other notes. Templates are okfctl's idea. The spec doesn't
 define them.
 

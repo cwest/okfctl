@@ -194,6 +194,7 @@ export default defineConfig({
           label: "Guides",
           items: [
             { label: "Authoring a bundle", slug: "guides/authoring" },
+            { label: "Type templates", slug: "guides/templates" },
             { label: "Index & freshness", slug: "guides/index-and-freshness" },
             { label: "Curation health", slug: "guides/curation-health" },
             { label: "Search", slug: "guides/search" },
