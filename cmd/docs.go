@@ -19,30 +19,19 @@ package cmd
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/spf13/cobra"
 )
 
 // referencePreamble is the fixed header of the generated command reference. It
-// intentionally repeats the "`okfctl <cmd> --help` is authoritative" framing so
-// the page states its own contract: this file is generated from the binary, and
-// the binary's --help is the always-current source.
+// tells a reader what the page is and nothing about how it is made: the
+// generate-and-drift-check instructions live in CONTRIBUTING.md.
 const referencePreamble = `# Command reference
 
-**This page is generated from the command tree. Don't edit it by hand.**
-Regenerate it with ` + "`go generate ./cmd`" + ` (or ` + "`go run ./cmd/gendocs`" + `); a
-CI check (` + "`TestCommandReference_NoDrift`" + `) fails when the committed file drifts
-from the binary, so the reference can't go stale.
-
-` + "`okfctl <cmd> --help`" + ` is the authoritative, always-current form for any
-command — it prints the same description, flags, and runnable example straight
-from the binary. This page mirrors it in one place, one section per
-command, so it's browsable and linkable (README links to the ` + "`#okfctl-<cmd>`" + `
-anchors below).
-
-Run ` + "`okfctl help`" + ` for the top-level list, or ` + "`okfctl <cmd> --help`" + ` for any
-entry below.
+This page lists every okfctl command with what it does, an example, and its
+flags. ` + "`okfctl <cmd> --help`" + ` prints the same entry in your terminal.
 `
 
 // GenerateCommandReference renders the whole okfctl command tree as a single
@@ -109,10 +98,10 @@ func renderCommand(b *bytes.Buffer, c *cobra.Command, level int) {
 	fmt.Fprintf(b, "%s %s\n\n", strings.Repeat("#", level), path)
 
 	if s := strings.TrimSpace(c.Short); s != "" {
-		fmt.Fprintf(b, "%s\n\n", s)
+		fmt.Fprintf(b, "%s\n\n", codeProse(s))
 	}
 	if l := strings.TrimSpace(c.Long); l != "" {
-		fmt.Fprintf(b, "%s\n\n", l)
+		fmt.Fprintf(b, "%s\n\n", codeProse(l))
 	}
 	if c.Runnable() {
 		fmt.Fprintf(b, "```\n%s\n```\n\n", c.UseLine())
@@ -125,6 +114,75 @@ func renderCommand(b *bytes.Buffer, c *cobra.Command, level int) {
 		fmt.Fprintf(b, "```\n%s\n```\n\n", ex)
 	}
 	writeFlags(b, c)
+}
+
+// placeholderRE matches a help-text placeholder such as <path> or <id>.
+var placeholderRE = regexp.MustCompile(`<[A-Za-z][\w-]*>`)
+
+// envAssignRE matches a quoted environment assignment such as
+// OKFCTL_EDITOR="code --wait", which has to stay one code span.
+var envAssignRE = regexp.MustCompile(`\b[A-Z][A-Z0-9_]*="[^"]*"`)
+
+// codeProse wraps the tokens in help prose that a Markdown renderer would
+// mangle in inline code: a <placeholder> is otherwise parsed as an unknown HTML
+// tag and dropped by the browser, and a bare --flag is otherwise turned into
+// an en dash by the site's typographer, so a copied flag fails in a terminal.
+// Text already in backticks and indented (code block) lines are left as
+// written. --help prints the help text raw; only the reference needs this.
+func codeProse(s string) string {
+	lines := strings.Split(s, "\n")
+	for i, ln := range lines {
+		if strings.HasPrefix(ln, "    ") || strings.HasPrefix(ln, "\t") {
+			continue
+		}
+		parts := strings.Split(ln, "`")
+		for j := 0; j < len(parts); j += 2 { // even parts are outside a code span
+			parts[j] = codeTokens(parts[j])
+		}
+		lines[i] = strings.Join(parts, "`")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// codeTokens applies codeProse's wrapping to one stretch of plain prose.
+func codeTokens(s string) string {
+	var out strings.Builder
+	for len(s) > 0 {
+		loc := envAssignRE.FindStringIndex(s)
+		head := s
+		if loc != nil {
+			head = s[:loc[0]]
+		}
+		out.WriteString(wrapWords(head))
+		if loc == nil {
+			break
+		}
+		out.WriteString("`" + s[loc[0]:loc[1]] + "`")
+		s = s[loc[1]:]
+	}
+	return out.String()
+}
+
+// wrapWords wraps each space-separated word that holds a placeholder or starts
+// with "--", keeping surrounding brackets, quotes, and punctuation outside the
+// code span.
+func wrapWords(s string) string {
+	words := strings.Split(s, " ")
+	for i, w := range words {
+		core := strings.TrimLeft(w, "(\"")
+		lead := w[:len(w)-len(core)]
+		trimmed := strings.TrimRight(core, ".,;:!?)\"")
+		trail := core[len(trimmed):]
+		if trimmed == "" {
+			continue
+		}
+		isFlag := strings.HasPrefix(trimmed, "--") && len(trimmed) > 2 &&
+			(trimmed[2] >= 'a' && trimmed[2] <= 'z')
+		if isFlag || placeholderRE.MatchString(trimmed) {
+			words[i] = lead + "`" + trimmed + "`" + trail
+		}
+	}
+	return strings.Join(words, " ")
 }
 
 // writeFlags renders a command's own (non-inherited) flags as a fenced block,

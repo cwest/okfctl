@@ -61,7 +61,7 @@ any string passes. Leave it off and you get this:
 <!-- transcript: exit 1 okfctl node new concepts/acidity.md --title "Acidity" --bundle mykb -->
 ```text
 $ okfctl node new concepts/acidity.md --title "Acidity" --bundle mykb
-okfctl: --type is required (OKF §4.1 / §11: every node needs a non-empty type)
+okfctl: --type is required: every node needs a non-empty type (OKF spec, "Frontmatter")
 ```
 
 ## Moving and removing nodes

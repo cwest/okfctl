@@ -95,6 +95,28 @@ from run to run. An HTML comment just above a block changes how it replays:
 - `<!-- transcript: skip REASON -->` leaves a block out. The reason is
   required.
 
+## The command reference is generated
+
+`docs/commands/README.md` (published as okfctl.dev/reference/commands/) is
+generated from the cobra command tree. Don't edit it by hand. Change the
+command's `Short`, `Long`, `Example`, or flag usage in `cmd/`, then regenerate:
+
+```sh
+go generate ./cmd    # or: go run ./cmd/gendocs
+```
+
+`TestCommandReference_NoDrift` fails when the committed file differs from a
+fresh regeneration. README.md links to the `#okfctl-<cmd>` anchors the
+generator writes, one `## okfctl <cmd>` heading per top-level command.
+
+Help text is read in a terminal and on the site, by someone who has only the
+text in front of them. Say the rule in plain words. Where the
+source helps, name the section in words, e.g. `(OKF spec, "Index files")`,
+never a bare section number. `TestHelpText_NoSectionSignsOrPRDCitations` fails
+on a `§` or `PRD` in any help string. The generator puts `<placeholder>`
+tokens and `--flags` in prose into inline code for the site, so write them
+plain in the Go source.
+
 ## What a good PR body contains
 
 - **Why** the change exists—the problem, not just the diff.

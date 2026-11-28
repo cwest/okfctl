@@ -40,7 +40,7 @@ func newGraphExportCmd() *cobra.Command {
 		Short: "Print the link graph as JSON or Graphviz DOT",
 		Long: "graph export prints the bundle's link graph for another tool to draw or check. " +
 			"Each node is a concept with its path, title, type, and top-level directory. Orphans " +
-			"are flagged. Each edge is a link or path field from one concept to another (§6.4).\n\n" +
+			"are flagged. Each edge is a link or path field from one concept to another.\n\n" +
 			"JSON is the default. --format dot writes Graphviz DOT. Pipe that to dot -Tsvg for a " +
 			"picture. It never edits a file.",
 		Example: "  # Print the graph of the bundle in the current directory as JSON\n" +

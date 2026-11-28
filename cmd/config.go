@@ -33,7 +33,7 @@ func newConfigCmd() *cobra.Command {
 			"$OKFCTL_CONFIG_HOME to choose its directory; without it okfctl uses the okfctl " +
 			"directory under your OS's user config directory. Plugins read the file too " +
 			"(okfctl-search looks up model_path there). Names you save with `okfctl registry` " +
-			"go in it as keys that start with `registry.`. No bundle content lands in it.",
+			"go in it as keys that start with `registry.`.",
 	}
 	c.AddCommand(&cobra.Command{
 		Use: "set <key> <value>", Short: "Set a config value", Args: cobra.ExactArgs(2),

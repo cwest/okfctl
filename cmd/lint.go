@@ -77,8 +77,8 @@ func newLintCmd() *cobra.Command {
 			"validate with a node no other node links to, or with a node that names another and " +
 			"doesn't link it. lint prints one line per finding, then a count. It exits 0 by " +
 			"default. Run lint --strict in CI and it exits 1 on any finding.\n\n" +
-			"It never edits a file. None of its findings makes a bundle non-conformant under " +
-			"§11.1. These are its checks:\n\n" +
+			"It never edits a file. No finding makes a bundle fail the spec, so validate can " +
+			"pass where lint doesn't. These are its checks:\n\n" +
 			"    orphan                   nothing links to the node, not index.md or log.md either\n" +
 			"    missing-xref             the body names another node's title but doesn't link it\n" +
 			"    broken-link              a link or path field finds no node, but one with that\n" +
@@ -88,23 +88,23 @@ func newLintCmd() *cobra.Command {
 			"    type-hygiene             type values that differ only by case or a plural s\n" +
 			"    tag-hygiene              tags that fold to one spelling (case, separators, or a\n" +
 			"                             plural of a tag already in use)\n" +
-			"    status-lifecycle         a status §5.4 doesn't define, so the node isn't stable\n" +
+			"    status-lifecycle         a status the spec doesn't define, so the node isn't stable\n" +
 			"    spec-version             a per-node okf_spec_version key (the version belongs\n" +
-			"                             on the bundle-root index.md, §8.1)\n" +
-			"    source-missing-resource  a sources entry with no resource (§5.1)\n" +
-			"    timestamp-form           a §5 timestamp that's neither an RFC 3339 date-time\n" +
+			"                             on the bundle-root index.md)\n" +
+			"    source-missing-resource  a sources entry with no resource\n" +
+			"    timestamp-form           a timestamp that's neither an RFC 3339 date-time\n" +
 			"                             with an offset nor a plain date\n" +
-			"    verified-event           a verified event missing by or at (§5.2)\n" +
+			"    verified-event           a verified event missing by or at\n" +
 			"    superseded-by            a superseded_by that finds no concept, or sits on a\n" +
 			"                             node that isn't deprecated\n" +
 			"    footnote-definition      a footnote label defined twice, or a definition with\n" +
-			"                             no text (§4.2)\n\n" +
+			"                             no text\n\n" +
 			"A link to a file that exists nowhere isn't a finding. The spec treats it as " +
-			"knowledge no one has written (§6.1). analyze lists it under coverage. The two " +
+			"knowledge no one has written yet. analyze lists it under coverage. The two " +
 			"hygiene checks group spellings that look alike, but two tags can look alike and " +
 			"still mean different things. Read the finding first and rename later. An " +
-			"unparseable stale_after gets a timestamp-form finding and never counts as fresh " +
-			"(§5.5).\n\n" +
+			"unparseable stale_after gets a timestamp-form finding and never counts as " +
+			"fresh.\n\n" +
 			"--semantic adds two checks that read the index okfctl-search index build writes. " +
 			"similar-unlinked flags two nodes that read alike with no link between them. " +
 			"no-semantic-neighbors flags a node with nothing close to it. Nodes added since the " +
@@ -182,8 +182,8 @@ func newLintCmd() *cobra.Command {
 	c.Flags().BoolVar(&jsonOut, "json", false, "emit findings as a machine-readable JSON array (sorted path, then check) instead of the human report")
 	c.Flags().IntVar(&coverageThreshold, "coverage-threshold", 0, "min distinct nodes that must mention a term to report a coverage gap (default 3)")
 	c.Flags().BoolVar(&semantic, "semantic", false, "also run similarity checks against the index built by 'okfctl-search index build'")
-	c.Flags().Float64Var(&similarityThreshold, "similarity-threshold", 0, "cosine score at/above which two unlinked nodes are reported (default 0.80; implies --semantic data)")
-	c.Flags().Float64Var(&isolationFloor, "isolation-floor", 0, "score a node's best neighbor must reach to count as connected (default 0.20)")
+	c.Flags().Float64Var(&similarityThreshold, "similarity-threshold", 0, "cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)")
+	c.Flags().Float64Var(&isolationFloor, "isolation-floor", 0, "score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)")
 	noIgnore = addNoIgnoreFlag(c)
 	return c
 }
