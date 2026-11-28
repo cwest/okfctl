@@ -16,6 +16,7 @@ Each guide works through one job:
 - [Hold notes of one type to your team's rules with type templates](guides/templates.md)
 - [Update `index.md` and fix freshness drift](guides/index-and-freshness.md)
 - [Check curation health with `lint` and `analyze`, and fail CI with `--strict`](guides/curation-health.md)
+- [Check that each node shows where it came from with `eval transparency`, and write a worksheet for checking its claims with `eval sample`](guides/trust-evaluation.md)
 - [Search by text, by graph, and by meaning with `okfctl-search`](guides/search.md)
 - [Migrate a bundle to OKF v0.3](guides/migrating.md)
 - [See how okfctl reads an older or unknown OKF version](guides/versions.md)

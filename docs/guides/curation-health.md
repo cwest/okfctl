@@ -142,39 +142,10 @@ feed the findings to a script.
 
 ### Checking whether the content is right
 
-`eval` sorts trust into four questions, named TACA for their initials:
-
-- **Transparency**: can a reader see where the facts came from?
-- **Accuracy**: does each claim match its source?
-- **Calibration**: do the grades hold up when someone checks again?
-- **Alignment**: does the node answer the question it set out to?
-
-okfctl can answer only the first one by itself. For the other three a person has
-to read the sources. `eval sample` writes a worksheet for that person (or for a
-model you run yourself):
-
-```text
-$ okfctl eval sample --sample 1 --format md mykb | head -9
-# TACA spot-check worksheet
-
-_okfctl extracted the context below; fill in each empty slot. okfctl does not judge truth — you (or an LLM judge) do._
-
-## wine/acidity.md
-
-- **Title:** Acidity
-- **Grade:** epistemic=verified authority=— trust-tier=unverified
-- **Sources:** https://en.wikipedia.org/wiki/Acids_in_wine
-```
-
-okfctl copied in what it could read off the node, its title, grade, and
-sources. `trust-tier=unverified` means no one has signed off on this node.
-Below the part shown here, the worksheet has an Accuracy, an Alignment, and a
-Calibration section, each with blank `(fill in)` slots.
-
-The sample is repeatable. Run the same command twice and you get the same
-nodes, and `--seed` picks another set. In a pull request job,
-`--changed-since origin/main` builds the worksheet from just the nodes the
-branch touched.
+okfctl can't tell whether a claim matches its source. `eval sample` writes a
+worksheet for a person, or a model you run yourself, to check that. The
+[trust evaluation guide](trust-evaluation.md) covers both `eval` commands in
+full: every check, the trust tier, and how to read and fill in the worksheet.
 
 ## `analyze`: where is the bundle thin?
 

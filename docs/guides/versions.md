@@ -113,7 +113,7 @@ $ okfctl eval sample --sample 1 trust | grep trust_tier
     "trust_tier": "human-reviewed",
 ```
 
-`eval sample` prints a worksheet as JSON for people who grade notes by hand.
+[`eval sample`](trust-evaluation.md) prints a worksheet as JSON for people who grade notes by hand.
 The `grep` pulls out the tier. Now rewrite the content on November 20 and
 don't sign off again:
 

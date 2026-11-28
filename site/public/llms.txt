@@ -20,6 +20,7 @@ opt-in.
 - [Authoring a bundle](https://okfctl.dev/guides/authoring/): From an empty directory to a bundle that passes `validate`.
 - [Type templates](https://okfctl.dev/guides/templates/): okfctl's own addition to OKF. A template is an ordinary node that lists the fields and sections notes of one type need; `node new` scaffolds from it and `validate --templates --strict` fails CI on drift.
 - [Curation health](https://okfctl.dev/guides/curation-health/): `lint`, `analyze`, and `--strict` in CI.
+- [Trust evaluation](https://okfctl.dev/guides/trust-evaluation/): okfctl's own checks on top of OKF. `eval transparency --strict` fails CI when a node has no grade, cites nothing, or cites a node that doesn't exist; `eval sample` writes a worksheet for a person or a model to check accuracy, alignment, and calibration.
 - [Migrating to OKF v0.3](https://okfctl.dev/guides/migrating/): `migrate` plan, dry-run, then apply, for v0.1 and v0.2 bundles.
 - [OKF versions](https://okfctl.dev/guides/versions/): Older or unknown spec versions.
 

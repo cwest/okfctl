@@ -41,7 +41,9 @@ func newEvalCmd() *cobra.Command {
 			"makes sure citations to other nodes in the bundle resolve. Put it in CI.\n\n" +
 			"eval sample is for the other three. It picks nodes and writes a worksheet with what " +
 			"okfctl could read from each one, leaving the judgment blank for you to fill in, by " +
-			"hand or with a model you run yourself.",
+			"hand or with a model you run yourself.\n\n" +
+			"The grades, the checks, and the worksheet are okfctl's own, not part of the OKF spec. " +
+			"The guide at https://okfctl.dev/guides/trust-evaluation/ walks through both commands on an example bundle.",
 	}
 	eval.AddCommand(newEvalTransparencyCmd())
 	eval.AddCommand(newEvalSampleCmd())
