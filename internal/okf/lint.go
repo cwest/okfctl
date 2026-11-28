@@ -26,7 +26,7 @@ import (
 // validate Finding (a spec-floor violation), a lint finding is curation
 // guidance — never a format failure.
 type LintFinding struct {
-	Check   string `json:"check"` // "orphan" | "missing-xref" | "coverage-gap" | "type-hygiene" | "tag-hygiene" | "broken-link" | "status-lifecycle" | "spec-version" | "source-missing-resource" | "timestamp-form" | "verified-event" | "superseded-by" | "footnote-definition"
+	Check   string `json:"check"` // "orphan" | "missing-xref" | "coverage-gap" | "type-hygiene" | "tag-hygiene" | "broken-link" | "status-lifecycle" | "spec-version" | "source-missing-resource" | "timestamp-form" | "verified-event" | "superseded-by" | "footnote-definition" | "footnote-ref-repeat"
 	Path    string `json:"path"`  // node path the finding is about ("" for bundle-level findings)
 	Message string `json:"message"`
 }
@@ -63,6 +63,7 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 	findings = append(findings, lintVerifiedEvents(b)...)
 	findings = append(findings, lintSupersededBy(b)...)
 	findings = append(findings, lintFootnoteDefinitions(b)...)
+	findings = append(findings, lintFootnoteRefRepeats(b)...)
 
 	sort.SliceStable(findings, func(i, j int) bool {
 		if findings[i].Path != findings[j].Path {

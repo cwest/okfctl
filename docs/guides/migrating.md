@@ -371,7 +371,8 @@ The summary's `titles:` line counts both kinds.
 
 The footnote holds the whole entry on one line, minus the leading label that
 became the id. Body references like `[1, 2]` or `[3]–[5]` turn into one footnote
-each. Code, links, and existing footnotes stay as they are.
+each. When entries in a range, list, or run like `[2][3]` share a source, that
+footnote appears once. Code, links, and existing footnotes stay as they are.
 
 An entry with two URLs turns into two sources. Given this list and a body that
 cites `[3]`:

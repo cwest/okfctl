@@ -366,5 +366,6 @@ compares meaning. Use the model if you mean to act on the findings.
 | `source-missing-resource` | a `sources` entry with no `resource`; tools skip it |
 | `spec-version` | a node with its own `okf_spec_version`; the version belongs only on the root `index.md` |
 | `footnote-definition` | a footnote label defined twice in one node, or a definition with no text |
+| `footnote-ref-repeat` | one label twice in a run of adjacent footnote refs, like `[^2][^3][^3]`; labels match case-insensitively, and the same label in two runs with text between them is fine |
 
 `okfctl lint --help` lists all the flags.
