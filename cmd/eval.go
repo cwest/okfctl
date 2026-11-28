@@ -195,6 +195,12 @@ func changedNodePaths(dir, ref string, b *okf.Bundle) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("resolve bundle dir: %w", err)
 	}
+	// `rev-parse --show-toplevel` reports the repo root with symlinks
+	// resolved, so resolve the bundle root the same way; otherwise a bundle
+	// reached through a symlink never relates to the paths git reports.
+	if real, evalErr := filepath.EvalSymlinks(abs); evalErr == nil {
+		abs = real
+	}
 	// ref sits in argv BEFORE the "--" separator, so a value like
 	// "--upload-pack=..." or "--output=..." would be parsed by git as an
 	// option, not a revision — a real option-injection surface for the
@@ -217,6 +223,9 @@ func changedNodePaths(dir, ref string, b *okf.Bundle) ([]string, error) {
 	base := abs
 	if rrErr == nil {
 		base = strings.TrimSpace(string(repoRoot))
+		if real, evalErr := filepath.EvalSymlinks(base); evalErr == nil {
+			base = real
+		}
 	}
 	seen := map[string]bool{}
 	var paths []string
