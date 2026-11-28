@@ -19,8 +19,9 @@ opt-in.
 - [Concepts](https://okfctl.dev/concepts/): Bundles, nodes, the link graph, plus the reserved `index.md` and `log.md` files.
 - [Authoring a bundle](https://okfctl.dev/guides/authoring/): From an empty directory to a bundle that passes `validate`.
 - [Type templates](https://okfctl.dev/guides/templates/): okfctl's own addition to OKF. A template is an ordinary node that lists the fields and sections notes of one type need; `node new` scaffolds from it and `validate --templates --strict` fails CI on drift.
+- [Inspecting and repairing nodes](https://okfctl.dev/guides/inspect-and-repair/): `node list` and `node show` print what OKF counts as a concept; `node refresh` sets a `modified` date git contradicts; `node promote` turns a folder's `index.md` note, which OKF ignores, into a node and rewrites the links to it.
 - [Curation health](https://okfctl.dev/guides/curation-health/): `lint`, `analyze`, and `--strict` in CI.
-- [Trust evaluation](https://okfctl.dev/guides/trust-evaluation/): okfctl's own checks on top of OKF. `eval transparency --strict` fails CI when a node has no grade, cites nothing, or cites a node that doesn't exist; `eval sample` writes a worksheet for a person or a model to check accuracy, alignment, and calibration.
+- [Trust evaluation](https://okfctl.dev/guides/trust-evaluation/): `eval transparency --strict` in CI and `eval sample` (not in the spec).
 - [Migrating to OKF v0.3](https://okfctl.dev/guides/migrating/): `migrate` plan, dry-run, then apply, for v0.1 and v0.2 bundles.
 - [OKF versions](https://okfctl.dev/guides/versions/): Older or unknown spec versions.
 
