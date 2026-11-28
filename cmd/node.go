@@ -129,7 +129,8 @@ func newNodeCmd() *cobra.Command {
 			"hidden. cat the file for that.\n\n" +
 			"show never writes. Any path that isn't a concept node exits 1 with \"node not " +
 			"found\", index.md and log.md included. The spec says neither is ever a concept " +
-			"(the two files every bundle reserves).",
+			"(the two files every bundle reserves).\n\n" +
+			"The guide at https://okfctl.dev/guides/inspect-and-repair/ walks through show, list, refresh, and promote.",
 		Example: "  $ okfctl bundle init reader\n" +
 			"  Initialized OKF bundle in reader\n" +
 			"  $ okfctl node new wine/oak --type Concept --title Oak --bundle reader\n" +
@@ -178,7 +179,8 @@ func newNodeCmd() *cobra.Command {
 			"grep.\n\n" +
 			"index.md and log.md never appear. Neither does a .md file with no type, " +
 			"such as a README.md. The spec doesn't count those as concepts, and " +
-			"`okfctl validate` warns about them. list only reads.",
+			"`okfctl validate` warns about them. list only reads.\n\n" +
+			"The guide at https://okfctl.dev/guides/inspect-and-repair/ walks through show, list, refresh, and promote.",
 		Example: "  $ okfctl bundle init catalog\n" +
 			"  Initialized OKF bundle in catalog\n" +
 			"  $ okfctl node new wine/tannin --type Concept --bundle catalog\n" +
@@ -457,7 +459,8 @@ func newNodeRefreshCmd() *cobra.Command {
 			"changes: it exits 1 and prints the commit's SHA. Add that SHA to " +
 			okf.DriftIgnoreRevsFile + " in the bundle root (it works like git blame " +
 			"--ignore-revs-file) and drift looks past the commit to the one before. --yes " +
-			"refreshes anyway.",
+			"refreshes anyway.\n\n" +
+			"The guide at https://okfctl.dev/guides/inspect-and-repair/ shows a node's file before and after a refresh.",
 		Example: "  $ okfctl bundle init ledger\n" +
 			"  Initialized OKF bundle in ledger\n" +
 			"  $ okfctl node new tannin --type Concept --bundle ledger\n" +
@@ -571,11 +574,12 @@ func newNodePromoteCmd() *cobra.Command {
 			"rewritten in both spellings, grape/index.md and grape/. One log.md line goes in per " +
 			"move. Then the index is rebuilt and grape/index.md is a generated list again.\n\n" +
 			"--dry-run prints each move and rewrite with nothing written.\n\n" +
-			"Run promote first. A rebuild deletes a subdirectory index.md, " +
-			"frontmatter and all, when its directory holds no other node. index build " +
-			"rebuilds, and so does each node command that changes the bundle. The root " +
+			"Run promote first. Until then, index build and each node command that changes the " +
+			"bundle leave such an index.md alone and warn about it. Only index build " +
+			"--overwrite-hand-written replaces it, and that drops the concept. The root " +
 			"index.md isn't touched; the spec lets it hold bundle metadata. A taken " +
-			"target name makes promote exit 1 with nothing changed.",
+			"target name makes promote exit 1 with nothing changed.\n\n" +
+			"The guide at https://okfctl.dev/guides/inspect-and-repair/ shows the files before and after a promote.",
 		Annotations: map[string]string{
 			transcriptAnnotation: "<!-- transcript: exit 1 okfctl validate handbook -->",
 		},

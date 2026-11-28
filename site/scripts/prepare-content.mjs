@@ -193,18 +193,26 @@ export const pages = [
     sidebarOrder: 3,
   },
   {
+    src: "guides/inspect-and-repair.md",
+    out: "guides/inspect-and-repair.md",
+    title: "Inspecting and repairing nodes",
+    sidebarLabel: "Inspect & repair nodes",
+    sidebarOrder: 4,
+    description: "List and read the nodes in an OKF bundle, fix modified dates that disagree with git, and turn a folder's index.md note into a node other OKF tools can see.",
+  },
+  {
     src: "guides/curation-health.md",
     out: "guides/curation-health.md",
     title: "Curation health: lint, analyze, and --strict in CI",
     sidebarLabel: "Curation health",
-    sidebarOrder: 4,
+    sidebarOrder: 5,
   },
   {
     src: "guides/search.md",
     out: "guides/search.md",
     title: "Search: core lexical/graph and the semantic plugin",
     sidebarLabel: "Search",
-    sidebarOrder: 5,
+    sidebarOrder: 6,
   },
   {
     src: "guides/graph.md",

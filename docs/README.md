@@ -15,6 +15,7 @@ Each guide works through one job:
 - [Start and author a bundle](guides/authoring.md)
 - [Hold notes of one type to your team's rules with type templates](guides/templates.md)
 - [Update `index.md` and fix freshness drift](guides/index-and-freshness.md)
+- [List and read nodes, fix stale dates, and turn a folder's `index.md` into a node](guides/inspect-and-repair.md)
 - [Check curation health with `lint` and `analyze`, and fail CI with `--strict`](guides/curation-health.md)
 - [Search by text, by graph, and by meaning with `okfctl-search`](guides/search.md)
 - [See the link graph with `serve` and `graph export`](guides/graph.md)
