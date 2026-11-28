@@ -52,8 +52,8 @@ func TestLint_TimestampForm_FlagsDateTimeWithoutOffset_Section5(t *testing.T) {
 			t.Errorf("%s: want one timestamp-form finding on a.md, got %+v", name, fs)
 			continue
 		}
-		if !strings.Contains(fs[0].Message, "§5") {
-			t.Errorf("%s: message should cite §5: %q", name, fs[0].Message)
+		if !strings.Contains(fs[0].Message, "not a valid OKF timestamp") {
+			t.Errorf("%s: message should name the OKF timestamp rule: %q", name, fs[0].Message)
 		}
 	}
 }
@@ -270,7 +270,7 @@ func TestLint_Status_UnknownValueMessageStatesSection5_4Meaning(t *testing.T) {
 		t.Fatalf("want one status-lifecycle finding, got %+v", fs)
 	}
 	msg := fs[0].Message
-	for _, want := range []string{"frobnicated", "not stable", "§5.4", "current"} {
+	for _, want := range []string{"frobnicated", "not stable", "OKF spec", "current"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message %q should contain %q", msg, want)
 		}

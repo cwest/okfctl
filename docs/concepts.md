@@ -78,7 +78,7 @@ $ printf '# Notes\n\nScratch file, no frontmatter.\n' > kb/notes.md
 $ printf -- '---\ntype: [Concept\n---\n' > kb/wine/broken.md
 $ okfctl validate kb
 FAIL wine/broken.md: unparseable frontmatter
-warning notes.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF v0.3 §3.2)
+warning notes.md: not a concept (no frontmatter); skipped, does not affect conformance
 okfctl: 1 conformance finding(s)
 $ rm kb/notes.md kb/wine/broken.md
 ```
@@ -290,7 +290,7 @@ resource: wine/acidity.md
 $ okfctl bundle info old
 nodes: 2
 reserved: 0
-okf_version: undeclared (v0.2 fallbacks apply, §12.1)
+okf_version: undeclared (v0.2 fallbacks apply)
 $ okfctl lint old
 OK: no lint findings
 $ printf -- '---\nokf_version: "0.3"\n---\n' > old/index.md

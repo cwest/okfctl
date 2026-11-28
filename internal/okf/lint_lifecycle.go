@@ -45,7 +45,7 @@ func lintStatusLifecycle(b *Bundle) []LintFinding {
 			Check: "status-lifecycle",
 			Path:  p,
 			Message: fmt.Sprintf(
-				"status-lifecycle: %s has status %q, which §5.4 does not define (draft|stable|deprecated); per §5.4 the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`",
+				"status-lifecycle: %s has status %q, which the OKF spec does not define (draft|stable|deprecated); the spec treats the concept as not stable, and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`",
 				p, val),
 		})
 	}

@@ -130,10 +130,10 @@ func lintTimestampForms(b *Bundle) []LintFinding {
 		}
 		for _, tf := range section5Timestamps(n) {
 			msg := fmt.Sprintf(
-				"timestamp-form: %s %s = %s is not a §5 timestamp (an RFC 3339 date-time with an offset, e.g. \"2026-06-30T14:00:00Z\", or a full-date, e.g. \"2026-06-30\"); a date-time without an offset is not valid",
+				"timestamp-form: %s %s = %s is not a valid OKF timestamp (an RFC 3339 date-time with an offset, e.g. \"2026-06-30T14:00:00Z\", or a full-date, e.g. \"2026-06-30\"); a date-time without an offset is not valid",
 				p, tf.key, renderValue(tf.val))
 			if tf.key == "stale_after" {
-				msg += "; §5.5: a stale_after that does not parse is treated as stale, never fresh"
+				msg += "; a stale_after that does not parse is treated as stale, never fresh"
 			}
 			out = append(out, LintFinding{Check: "timestamp-form", Path: p, Message: msg})
 		}

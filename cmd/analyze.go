@@ -169,11 +169,11 @@ func writeAnalyzeHuman(w io.Writer, rep okf.AnalyzeReport) {
 	for _, s := range rep.Lifecycle.Distribution {
 		mark := ""
 		if !s.Known {
-			mark = " (not a §5.4 value; not stable)"
+			mark = " (not a spec status; not stable)"
 		}
 		fmt.Fprintf(w, "  - %s: %d%s\n", s.Value, s.Count, mark)
 	}
-	fmt.Fprintf(w, "  (%d node(s) excluded from current knowledge: status not stable, §5.4)\n", len(rep.Lifecycle.NotCurrent))
+	fmt.Fprintf(w, "  (%d node(s) excluded from current knowledge: status not stable)\n", len(rep.Lifecycle.NotCurrent))
 	for _, n := range rep.Lifecycle.NotCurrent {
 		line := fmt.Sprintf("  - %s (status: %s", n.Path, n.Status)
 		if n.SupersededBy != "" {
@@ -186,7 +186,7 @@ func writeAnalyzeHuman(w io.Writer, rep okf.AnalyzeReport) {
 	// the age-based list is an advisory and is labeled so it never claims a
 	// node is stale.
 	fr := rep.Freshness
-	section("Stale — past stale_after or malformed stale_after (§5.5)", len(fr.StaleAfter), func() {
+	section("Stale — past stale_after or malformed stale_after", len(fr.StaleAfter), func() {
 		for _, s := range fr.StaleAfter {
 			if s.Malformed {
 				fmt.Fprintf(w, "  - %s (stale_after: %q is malformed; never fresh)\n", s.Path, s.StaleAfter)
