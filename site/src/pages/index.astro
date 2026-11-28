@@ -265,7 +265,7 @@ const pageDescription =
                       <span class="label">Copy</span>
                     </button>
                   </div>
-                  <div class="cmd cmd--note" data-install-win hidden>
+                  <div class="install-note" data-install-win hidden>
                     <p>Download the Windows <code class="mono">.zip</code> from the <a href={releasesUrl} rel="noopener">releases page</a>, then put <code class="mono">okfctl.exe</code> and <code class="mono">okfctl-search.exe</code> in a folder on your <code class="mono">PATH</code>.</p>
                   </div>
                 </div>
@@ -496,7 +496,7 @@ const pageDescription =
 <span class="o">uncited: concepts/tannin.md carries no citations (no sources, no # Citations, no internal reference)</span>
 <span class="o">4 transparency finding(s)</span>
 <span class="bad">okfctl: 4 transparency finding(s)</span></pre>
-                <p class="term-note">The two notes are valid OKF, and you'd still be wrong to trust them. Neither lists a source or links to another note (<code class="mono">uncited</code>), and neither has an <code class="mono">epistemic</code> or <code class="mono">authority</code> key saying how sure the writer was (<code class="mono">grade-missing</code>). okfctl can see that a source is listed. Reading the source to see if it backs the claim takes a person, and <code class="mono">okfctl eval sample</code> writes that person a worksheet.</p>
+                <p class="term-note">The two notes are valid OKF, but nothing in them says where the claims came from. Neither lists a source or links to another note (<code class="mono">uncited</code>), and neither has an <code class="mono">epistemic</code> or <code class="mono">authority</code> key saying how sure the writer was (<code class="mono">grade-missing</code>). okfctl can see that a source is listed. Reading the source to see if it backs the claim takes a person, and <code class="mono">okfctl eval sample</code> writes that person a worksheet.</p>
               </div>
 
               <div role="tabpanel" id="t-val" aria-labelledby="tab-val" tabindex="0" hidden>
@@ -506,7 +506,7 @@ const pageDescription =
 <span class="p">$</span> <span class="c">okfctl validate</span> <span class="f">mykb</span>
 <span class="bad">FAIL concepts/tannin.md: unparseable frontmatter</span>
 <span class="bad">okfctl: 1 conformance finding(s)</span></pre>
-                <p class="term-note">One stray bracket and the header is no longer YAML. <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#111-bundle-conformance" rel="noopener">The spec's conformance section</a> says a header has to parse. <code class="mono">validate</code> names the file and exits 1. It's one of very few things that do. Style problems go to <code class="mono">lint</code>.</p>
+                <p class="term-note">One stray bracket and the header is no longer YAML. <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#111-bundle-conformance" rel="noopener">The spec's conformance section</a> says a header has to parse. <code class="mono">validate</code> names the file and exits 1, and only two kinds of problem make it do that. Style problems go to <code class="mono">lint</code>.</p>
               </div>
 
               <div role="tabpanel" id="t-scale" aria-labelledby="tab-scale" tabindex="0" hidden>
@@ -526,7 +526,7 @@ const pageDescription =
 <span class="o">26 node(s), 61 internal link(s). Aging threshold: 180d.</span>
 <span class="p">$</span> <span class="c">okfctl lint</span> <span class="f">stackoverflow</span> | <span class="c">tail</span> <span class="f">-1</span>
 <span class="o">22 lint finding(s)</span></pre>
-                <p class="term-note">This is the <a href="https://github.com/open-knowledge-format/open-knowledge-format/tree/527e81aff55992be21507e97004286789126f88c/bundles/stackoverflow" rel="noopener">Stack Overflow sample bundle</a> from the OKF repository. Clone that repository and run these from its <code class="mono">bundles/</code> folder. It passes <code class="mono">validate</code> cleanly. <code class="mono">lint</code> still turns up 22 things to fix, mostly notes that name another note but never link to it, plus one tag spelled two different ways.</p>
+                <p class="term-note">This is the <a href="https://github.com/open-knowledge-format/open-knowledge-format/tree/527e81aff55992be21507e97004286789126f88c/bundles/stackoverflow" rel="noopener">Stack Overflow sample bundle</a> from the OKF repository. To try it, clone that repository and run the commands from its <code class="mono">bundles/</code> folder. <code class="mono">validate</code> has no complaints. <code class="mono">lint</code> finds 22: twenty-one places where a note names another note without linking to it, and one tag spelled two ways.</p>
               </div>
             </div>
 
@@ -557,7 +557,7 @@ const pageDescription =
             <article class="why-item">
               <div><span class="n">deleting</span><h3>Delete a note and see what it leaves behind</h3></div>
               <div>
-                <p><code class="mono" style="color:var(--fg)">node rm</code> deletes a note and names the notes it leaves with nothing linking to them. You decide if those still belong. Links that pointed at the deleted note stay where they are, and <code class="mono" style="color:var(--fg)">okfctl analyze</code> lists each one as a dangling link. (<code class="mono" style="color:var(--fg)">lint</code> won't flag them. The spec counts a link to a missing note as knowledge no one has written down, and okfctl agrees.)</p>
+                <p><code class="mono" style="color:var(--fg)">node rm</code> deletes a note and lists any note that no longer has a link pointing to it. You decide if those should stay. Links to the deleted note stay in place. <code class="mono" style="color:var(--fg)">lint</code> won't call them broken: it flags a link only when the note it wanted exists at some other path, as it does after a move. <code class="mono" style="color:var(--fg)">okfctl analyze</code> lists links to a note that exists nowhere, as notes still to be written.</p>
                 <p class="ev">Add <b>--dry-run</b> to <b>node mv</b> or <b>node rm</b> to see the changes with no file touched.</p>
               </div>
             </article>
@@ -566,7 +566,7 @@ const pageDescription =
               <div><span class="n">checking</span><h3>Decide which problems fail the build</h3></div>
               <div>
                 <p>Only two things fail <code class="mono" style="color:var(--fg)">validate</code>. One is a header that won't parse and the other is an <code class="mono" style="color:var(--fg)">index.md</code> or <code class="mono" style="color:var(--fg)">log.md</code> that ignores the layout the spec sets for <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#8-index-files" rel="noopener">index files</a> and <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#9-log-files" rel="noopener">log files</a>. Everything else is advice, reported with exit 0 until you add <code class="mono" style="color:var(--fg)">--strict</code>: broken links and unlinked mentions from <code class="mono" style="color:var(--fg)">lint</code>, missing sources from <code class="mono" style="color:var(--fg)">eval transparency</code>, and a note whose last git commit is newer than its <code class="mono" style="color:var(--fg)">modified</code> date.</p>
-                <p>One private knowledge base, 362 notes with 7,053 links between them, puts the first three of these commands on each pull request. One finding blocks the merge.</p>
+                <p>One private knowledge base, 362 notes with 7,053 links between them, runs <code class="mono" style="color:var(--fg)">validate</code>, <code class="mono" style="color:var(--fg)">index check</code>, and <code class="mono" style="color:var(--fg)">lint</code> from this list on each pull request. One finding blocks the merge.</p>
                 <pre class="ev">okfctl validate --strict ./mykb
 okfctl index check ./mykb
 okfctl lint --strict ./mykb

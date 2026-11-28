@@ -45,7 +45,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
 
 export const SECTION_SIGN_ALLOWLIST = new Set([
-  "index.html",
   "concepts/index.html",
   "guides/authoring/index.html",
   "guides/curation-health/index.html",
