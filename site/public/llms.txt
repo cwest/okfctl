@@ -17,7 +17,7 @@ opt-in.
 
 - [Command reference](https://okfctl.dev/reference/commands/): All commands and flags, each with an example, generated from the binary's help text.
 - [Concepts](https://okfctl.dev/concepts/): Bundles, nodes, the link graph, plus the reserved `index.md` and `log.md` files.
-- [OKF versions](https://okfctl.dev/versions/): How okfctl reads a bundle's declared OKF version, path resolution under v0.3, and trust tiers.
+- [OKF versions](https://okfctl.dev/versions/): Older or unknown spec versions.
 - [Authoring a bundle](https://okfctl.dev/guides/authoring/): From an empty directory to a bundle that passes `validate`.
 - [Curation health](https://okfctl.dev/guides/curation-health/): `lint`, `analyze`, and `--strict` in CI.
 - [Migrating to OKF v0.3](https://okfctl.dev/guides/migrating/): `migrate` plan, dry-run, then apply, for v0.1 and v0.2 bundles.
