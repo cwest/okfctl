@@ -158,7 +158,7 @@ okf_version: "0.3"
 `index build` rewrote the two index files. The root header came through
 untouched, and the bundle still declares its version. The
 [index and freshness guide](guides/index-and-freshness.md) lists what else a
-rebuild preserves. When you change a note by hand, record it with
+rebuild preserves. If you change a note by hand, record it with
 `okfctl log append`.
 
 ## Links connect nodes into a graph
@@ -262,7 +262,7 @@ okfctl: 2 drift warning(s)
 Plain `validate` passes. The spec floor never reads templates, and a header
 key the spec doesn't define (`x-acme-owner`, say) never fails it either.
 `--templates` reports what rollback is missing as warnings and still exits 0.
-Add `--strict` and the same warnings exit 1. Use that form in CI.
+Add `--strict` and the same warnings exit 1, the form to use in CI.
 `okfctl template list` prints the templates a bundle has.
 
 ## Next
