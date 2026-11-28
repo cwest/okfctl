@@ -1,19 +1,20 @@
 # Type templates
 
-The [OKF spec](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
-wants one thing from each note, its `type`. Open its sample playbook,
-`playbooks/freshness-alert.md`, and you'll see a `# Trigger` heading over a
-`# Steps` heading. You may want every playbook built that way, with an owner
-named at the top and a one-line description for the index. OKF won't hold
-anyone to it. The spec registers no types and requires no key but `type`.
+Write down how one type of note should look, as a type template, and okfctl
+starts new notes from it and tells you which old ones have drifted. The
+[OKF spec](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+won't do that for you. It wants one thing from each note, its `type`. Open its
+sample playbook, `playbooks/freshness-alert.md`, and you'll see a `# Trigger`
+heading over a `# Steps` heading. You may want every playbook laid out that
+way, with an owner named at the top and a one-line description for the index.
+OKF won't hold anyone to it. The spec registers no types and wants no key
+but `type`.
 
-okfctl will. You write the convention down as a type template, and okfctl
-starts new notes from it and tells you which old ones have drifted. Templates
-are okfctl's addition. The spec never mentions them, and you don't give up
-anything by using them. A template is an ordinary note in the bundle. Another
-OKF tool just sees one more concept with a type and keys it doesn't know, and
-the spec's "Frontmatter" section says readers have to accept unknown types and
-unknown keys. A bundle with templates in it is still plain OKF.
+Templates are okfctl's addition. The spec never mentions them, and you don't
+give up anything by using them. A template is an ordinary note in the bundle.
+Another OKF tool just sees one more concept with a type and keys it doesn't
+know, and the spec's "Frontmatter" section says readers have to accept unknown
+types and unknown keys. A bundle with templates in it is still plain OKF.
 
 okfctl reads templates in three places. `node new` starts a note from one,
 `validate --templates` reports notes that stray from theirs, and
@@ -116,9 +117,10 @@ because the template insists on them, and `tags` sits empty because it's only
 recommended. `node new` found the template in `templates/`, but the folder
 name means nothing to okfctl. It looks at every note in the bundle.
 
-`TODO` counts as a value. A note fresh from `node new` passes
-`validate --templates` while every field still says `TODO`. The check below catches a field someone deletes. To find the ones no one has filled in,
-search for the placeholder:
+`TODO` counts as a value. Even a note fresh from `node new` passes
+`validate --templates` while every field still says `TODO`. The check below
+catches a field someone deletes. To find the ones no one has filled in, grep
+for the placeholder:
 
 ```text
 $ grep -rl 'TODO' oncall/playbooks
@@ -176,10 +178,10 @@ OK: bundle conforms to the OKF spec floor and team templates
 
 ## Share one set of templates across bundles
 
-Any number of bundles can use one set of templates. Put the templates in a bundle of
-their own, then point the others at it with a `templates:` line in a file named
-`.okf` at the top of each bundle. The path starts from the bundle holding the
-`.okf`:
+Any number of bundles can use one set of templates. Put the templates in a
+bundle of their own, then point the others at it with a `templates:` line in a
+file named `.okf` at the top of each bundle. The path starts from the bundle
+holding the `.okf`:
 
 ```text
 $ okfctl bundle init vendorkb
@@ -193,8 +195,8 @@ Playbook	2 required field(s), 2 body section(s)	(source: ../oncall/templates/pla
 `--templates-from <dir>` on any of the four commands points at a different
 bundle for one run and overrides the `.okf` line.
 
-A bundle can still have a template of its own. When the two define one type, the
-local template wins, and `template list` marks the line:
+A bundle can still have a template of its own. When the two define one type,
+the local template wins and `template list` marks the line:
 
 ```text
 $ mkdir vendorkb/templates
@@ -252,8 +254,8 @@ $ rm oncall/playbooks/dns.md
 ```
 
 Two templates for one type don't raise an error either. okfctl sorts the
-note paths and the last one wins. A copy in `zz-drafts/` replaces the template
-you meant to use, silently:
+note paths and the last one wins. Put a copy in `zz-drafts/` and it replaces
+the template you meant to use, silently:
 
 ```text
 $ mkdir oncall/zz-drafts
@@ -279,8 +281,8 @@ Playbook	2 required field(s), 2 body section(s)	(source: templates/playbook.md)
 Templates live anywhere a note can. Folders whose names start with a dot
 aren't part of the bundle (okfctl never reads a template in `.drafts/`).
 
-`node new` can't write a dotted field today. A template that names
-`generated.by` gets a flat key called `generated.by` in the new note. Then
+`node new` can't write a dotted field today. Name `generated.by` in a
+template and the new note gets a flat key called `generated.by`. Then
 `validate --templates` reads that key as missing:
 
 ```text
