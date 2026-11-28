@@ -198,6 +198,7 @@ export default defineConfig({
             { label: "Index & freshness", slug: "guides/index-and-freshness" },
             { label: "Curation health", slug: "guides/curation-health" },
             { label: "Search", slug: "guides/search" },
+            { label: "Link graph", slug: "guides/graph" },
             { label: "Migrating", slug: "guides/migrating" },
             { label: "OKF versions", slug: "guides/versions" },
             { label: "Remote sources", slug: "guides/remote-sources" },
