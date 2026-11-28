@@ -204,6 +204,7 @@ export default defineConfig({
             { label: "OKF versions", slug: "guides/versions" },
             { label: "Remote sources", slug: "guides/remote-sources" },
             { label: "Plugins", slug: "guides/plugins" },
+            { label: "Agent skills", slug: "guides/agent-skills" },
           ],
         },
         {

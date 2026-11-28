@@ -24,6 +24,7 @@ opt-in.
 - [Trust evaluation](https://okfctl.dev/guides/trust-evaluation/): `eval transparency --strict` in CI and `eval sample` (not in the spec).
 - [Migrating to OKF v0.3](https://okfctl.dev/guides/migrating/): `migrate` plan, dry-run, then apply, for v0.1 and v0.2 bundles.
 - [OKF versions](https://okfctl.dev/guides/versions/): Older or unknown spec versions.
+- [Agent skills](https://okfctl.dev/guides/agent-skills/): Skills that teach an AI agent `okfctl`, packaged in `plugin.json`. Not part of OKF.
 
 ## Specification
 
