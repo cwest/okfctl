@@ -82,6 +82,32 @@ func TestRun_EndToEnd(t *testing.T) {
 			t.Errorf("want pass, got %v", err)
 		}
 	})
+	// A path with a space is one path. Split on whitespace, the fragment
+	// "docs/guides/frob.md" of "scratch docs/guides/frob.md" would look like
+	// a docs change and pass a PR that touched no docs.
+	t.Run("path with a space is not split into a docs path", func(t *testing.T) {
+		dir, sha := repo(t)
+		write(t, dir, "CHANGELOG.md", withEntry)
+		write(t, dir, "scratch docs/guides/frob.md", "# not docs\n")
+		git(t, dir, "add", "-A")
+		git(t, dir, "commit", "-q", "-m", "feat")
+		if err := run(dir, sha, ""); err == nil {
+			t.Error("want failure, got nil")
+		}
+	})
+	// A docs path with a space or a non-ASCII byte still counts. git quotes
+	// such names in its default output, which would hide them from the
+	// docs/ prefix match.
+	t.Run("docs path with a space or non-ASCII name passes", func(t *testing.T) {
+		dir, sha := repo(t)
+		write(t, dir, "CHANGELOG.md", withEntry)
+		write(t, dir, "docs/guides/café frob.md", "# Frob\n")
+		git(t, dir, "add", "-A")
+		git(t, dir, "commit", "-q", "-m", "feat")
+		if err := run(dir, sha, ""); err != nil {
+			t.Errorf("want pass, got %v", err)
+		}
+	})
 	t.Run("entry with the opt-out passes", func(t *testing.T) {
 		dir, sha := repo(t)
 		write(t, dir, "CHANGELOG.md", withEntry)

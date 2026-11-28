@@ -66,11 +66,24 @@ func run(repoDir, base, body string) error {
 	if err != nil {
 		return err
 	}
-	names, err := gitOut(repoDir, "diff", "--name-only", base+"...HEAD")
+	names, err := gitOut(repoDir, "diff", "-z", "--name-only", base+"...HEAD")
 	if err != nil {
 		return err
 	}
-	return lockstep.DocsGate([]byte(baseCL), headCL, strings.Fields(names), body)
+	return lockstep.DocsGate([]byte(baseCL), headCL, splitNUL(names), body)
+}
+
+// splitNUL splits `git diff -z --name-only` output into paths. Each path is
+// one NUL-terminated record, written raw: a space or newline stays inside its
+// path, and git does not quote a non-ASCII name as it does without -z.
+func splitNUL(out string) []string {
+	var paths []string
+	for _, p := range strings.Split(out, "\x00") {
+		if p != "" {
+			paths = append(paths, p)
+		}
+	}
+	return paths
 }
 
 func gitOut(dir string, args ...string) (string, error) {
