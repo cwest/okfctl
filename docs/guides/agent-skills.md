@@ -40,8 +40,8 @@ send work to each other, too. `okf-authoring` points broken links at
 
 At startup an agent reads only each skill's name and description. The Agent
 Skills format has clients read the rest of the file after a task matches. Tell
-yours to rename `tannin.md` to `tannins.md` and the matching description is
-`okf-authoring`'s.
+yours to rename `tannin.md` to `tannins.md` and `okf-authoring` is the skill
+whose description matches.
 
 CI runs the skills' commands. The doc test behind this page's examples also
 replays the command blocks in `skills/`, using okfctl compiled from that
@@ -140,8 +140,8 @@ $ okfctl lint --json mykb
 ]
 ```
 
-`validate` passed, meaning the bundle is valid OKF. `lint` exited 0 as well,
-with a finding in hand. Plain `lint` only advises. The skill warns
+`validate` passed, meaning the bundle is valid OKF. `lint` found a problem and
+still exited 0, because plain `lint` only advises. The skill warns
 about this case, and the agent goes by the findings and not the exit code.
 It reads `--json` output because there each finding carries its own `check` and
 `path`. For `missing-xref` the skill's table of findings says to link the

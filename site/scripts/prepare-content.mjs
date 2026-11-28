@@ -248,7 +248,7 @@ export const pages = [
     out: "guides/agent-skills.md",
     title: "Using okfctl from an AI agent",
     sidebarLabel: "Agent skills",
-    sidebarOrder: 10,
+    sidebarOrder: 11,
     description: "Install okfctl's four agent skills in any Agent Plugins client so an AI agent authors, checks, migrates, and searches OKF bundles with the right okfctl commands.",
   },
   {
