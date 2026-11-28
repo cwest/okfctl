@@ -264,12 +264,9 @@ $ git -C brew init -q
 $ git -C brew add -A
 $ git -C brew commit -q -m "Add the brewing notes"
 $ echo 'Grind just before you brew.' >> brew/grind.md
-$ okfctl eval sample --changed-since HEAD "$(pwd -P)/brew" | grep '"path"'
+$ okfctl eval sample --changed-since HEAD brew | grep '"path"'
     "path": "grind.md",
 ```
-
-With `pwd -P` okfctl sees the resolved path. Given a path through a symbolic
-link, like anything under `/tmp` on a Mac, `--changed-since` comes back empty.
 
 Only notes count. An edit to `index.md` or `log.md` adds nothing. Refs that
 start with `-` are refused. With neither `--sample` nor `--changed-since`, the

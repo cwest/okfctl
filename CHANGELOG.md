@@ -11,6 +11,14 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Fixed
+
+- `eval sample --changed-since` sampled nothing when the bundle path went
+  through a symbolic link, such as anything under `/tmp` on a Mac, and still
+  exited 0. git reports the repo root with symlinks resolved; okfctl now
+  resolves the bundle path the same way, so a logical path and the real path
+  give identical output.
+
 ## [0.12.0] - 2026-11-28
 
 `lint` gains a check, so a bundle that passed `lint --strict` on 0.11.0 can
