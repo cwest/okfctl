@@ -24,12 +24,12 @@ its plugin:
 ```text
 $ curl -sSL https://okfctl.dev/install.sh | sh
 ==> resolving latest release
-==> installing okfctl v0.11.0 for linux/arm64
-==> downloading okfctl_0.11.0_linux_arm64.tar.gz
+==> installing okfctl v0.12.0 for linux/arm64
+==> downloading okfctl_0.12.0_linux_arm64.tar.gz
 ==> downloading checksums.txt
 ==> checksum verified
 ==> installed okfctl and okfctl-search to /usr/local/bin
-okfctl 0.11.0 (commit 5a257827249fbfc77e0fd046f8295850941c4231, built 2026-11-28T10:48:43Z)
+okfctl 0.12.0 (commit 82336ac3b6509fc206606d1e6bc60f497afa3e9e, built 2026-11-28T18:00:35Z)
 $ okfctl plugin list
 okfctl-search	/usr/local/bin/okfctl-search
 ```
@@ -103,7 +103,7 @@ With Go 1.26.11 or later, install each program by its module path:
 $ go install github.com/cwest/okfctl@latest
 $ go install github.com/cwest/okfctl/cmd/okfctl-search@latest
 $ okfctl version
-okfctl v0.11.0 (commit none, built unknown)
+okfctl v0.12.0 (commit none, built unknown)
 ```
 
 You need the two commands, since the first one leaves out the search plugin. The
@@ -127,7 +127,7 @@ $ cosign verify-blob \
     checksums.txt
 Verified OK
 $ shasum -a 256 --ignore-missing -c checksums.txt
-okfctl_0.11.0_darwin_arm64.tar.gz: OK
+okfctl_0.12.0_darwin_arm64.tar.gz: OK
 ```
 
 `Verified OK` means the checksums file was signed by this repository's release
