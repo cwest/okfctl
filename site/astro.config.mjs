@@ -206,6 +206,7 @@ export default defineConfig({
           label: "Reference",
           items: [
             { label: "Command reference", slug: "reference/commands" },
+            { label: "okfctl-search reference", slug: "reference/okfctl-search" },
           ],
         },
       ],

@@ -12,18 +12,21 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-// Command gendocs regenerates the per-command markdown reference at
-// docs/commands/README.md from the live okfctl cobra tree. It is the single
-// sanctioned way to update that file — the committed copy is validated against a
-// fresh regeneration by cmd.TestCommandReference_NoDrift, so hand-editing it only
-// gets reverted by the next `go generate`.
+// Command gendocs regenerates the markdown command reference for every binary
+// the release ships: docs/commands/README.md for okfctl and
+// docs/commands/<plugin>.md for each bundled plugin. The list of binaries is
+// read from .goreleaser.yaml (builds[].binary), so a new bundled plugin gets a
+// reference the first time gendocs runs after it is added to the release. Each
+// committed file is validated against a fresh render by
+// refdocs.TestCommandReference_NoDrift, so hand-editing one only gets reverted
+// by the next run.
 //
 // Usage:
 //
 //	go generate ./cmd     # via the //go:generate directive in cmd/docs.go
 //	go run ./cmd/gendocs  # direct
 //
-// The output path is resolved relative to the module root (the parent of this
+// Paths are resolved relative to the module root (the parent of this
 // program's directory), so it works from any working directory.
 package main
 
@@ -33,34 +36,48 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/cwest/okfctl/cmd"
+	"github.com/cwest/okfctl/internal/refdocs"
 )
 
 func main() {
-	out := referencePath()
-	content := cmd.GenerateCommandReference(cmd.NewRootCmd())
-	// Generated docs are shareable reference files; 0o755/0o644 is intended.
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil { //nolint:gosec // G301: shareable generated-docs dir
-		fmt.Fprintln(os.Stderr, "gendocs:", err)
-		os.Exit(1)
+	root := moduleRoot()
+	yml, err := os.ReadFile(filepath.Join(root, ".goreleaser.yaml")) //nolint:gosec // G304: the module's own release config, resolved from this source file
+	if err != nil {
+		fail(err)
 	}
-	if err := os.WriteFile(out, []byte(content), 0o644); err != nil { //nolint:gosec // G306: shareable generated-docs file
-		fmt.Fprintln(os.Stderr, "gendocs:", err)
-		os.Exit(1)
+	bins, err := refdocs.ShippedBinaries(yml)
+	if err != nil {
+		fail(err)
 	}
-	fmt.Println("wrote", out)
+	for _, bin := range bins {
+		content, err := refdocs.Generate(bin)
+		if err != nil {
+			fail(err)
+		}
+		out := filepath.Join(root, refdocs.Path(bin))
+		// Generated docs are shareable reference files; 0o755/0o644 is intended.
+		if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil { //nolint:gosec // G301: shareable generated-docs dir
+			fail(err)
+		}
+		if err := os.WriteFile(out, []byte(content), 0o644); err != nil { //nolint:gosec // G306: shareable generated-docs file
+			fail(err)
+		}
+		fmt.Println("wrote", out)
+	}
 }
 
-// referencePath returns the absolute path of docs/commands/README.md, resolved
-// from this source file's location so it does not depend on the caller's cwd.
-// This file lives at <module>/cmd/gendocs/main.go, so the module root is three
-// directories up.
-func referencePath() string {
+func fail(err error) {
+	fmt.Fprintln(os.Stderr, "gendocs:", err)
+	os.Exit(1)
+}
+
+// moduleRoot returns the absolute module root, resolved from this source
+// file's location so it does not depend on the caller's cwd. This file lives
+// at <module>/cmd/gendocs/main.go, so the module root is three directories up.
+func moduleRoot() string {
 	_, self, _, ok := runtime.Caller(0)
 	if !ok {
-		fmt.Fprintln(os.Stderr, "gendocs: cannot resolve source path")
-		os.Exit(1)
+		fail(fmt.Errorf("cannot resolve source path"))
 	}
-	moduleRoot := filepath.Dir(filepath.Dir(filepath.Dir(self)))
-	return filepath.Join(moduleRoot, "docs", "commands", "README.md")
+	return filepath.Dir(filepath.Dir(filepath.Dir(self)))
 }

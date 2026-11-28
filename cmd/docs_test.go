@@ -15,8 +15,6 @@
 package cmd
 
 import (
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -56,38 +54,9 @@ func TestCommandReference_IsDeterministic(t *testing.T) {
 	}
 }
 
-// TestCommandReference_NoDrift is the CI drift gate. It regenerates the command
-// reference from the live cobra tree and compares it to the committed
-// docs/commands/README.md. When they differ, the committed reference is stale:
-// the fix is to regenerate it (see the error message), never to hand-edit the
-// committed file. This is what makes staleness impossible rather than merely
-// discouraged.
-func TestCommandReference_NoDrift(t *testing.T) {
-	path := commandReferencePath(t)
-	committed, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatalf("read committed command reference %s: %v", path, err)
-	}
-	generated := GenerateCommandReference(NewRootCmd())
-	if string(committed) != generated {
-		t.Errorf("committed command reference %s is out of date with the cobra tree.\n"+
-			"Regenerate it with:\n\n    go generate ./cmd\n\n"+
-			"(or: go run ./cmd/gendocs). Never hand-edit the committed file.", path)
-	}
-}
-
-// commandReferencePath returns the absolute path to the committed command
-// reference, resolved relative to this test file's package directory so the test
-// works regardless of the process working directory.
-func commandReferencePath(t *testing.T) string {
-	t.Helper()
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("getwd: %v", err)
-	}
-	// Tests run with the package dir (cmd/) as cwd; docs/ is one level up.
-	return filepath.Join(wd, "..", "docs", "commands", "README.md")
-}
+// The drift gate for this reference (and every bundled plugin's) lives in
+// internal/refdocs as TestCommandReference_NoDrift, which reads the shipped
+// binaries from .goreleaser.yaml.
 
 // TestHelpText_NoSectionSignsOrPRDCitations walks every command and asserts its
 // reader-facing help (Short, Long, Example, and flag usage) carries no bare

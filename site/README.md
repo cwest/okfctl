@@ -6,10 +6,14 @@ site published to <https://okfctl.dev> by `.github/workflows/docs.yml`.
 ## The one rule: this site RENDERS docs, it does not GENERATE them
 
 The command reference is authored exactly once, by `cmd/gendocs` in the Go tree,
-into `../docs/commands/README.md`. A CI drift gate
-(`cmd.TestCommandReference_NoDrift`) fails the build if that file falls out of
-sync with the live command tree, so a new flag cannot reach `main` without the
-reference already containing it.
+into `../docs/commands/README.md` for okfctl and `../docs/commands/<plugin>.md`
+for each bundled plugin (the binaries are read from `.goreleaser.yaml`). A CI
+drift gate (`internal/refdocs` `TestCommandReference_NoDrift`) fails the build if
+any of those files falls out of sync with its command tree, so a new flag cannot
+reach `main` without the reference already containing it. `internal/lockstep`
+fails the build when a bundled plugin's reference is not in
+`scripts/prepare-content.mjs` or the plugin has no entry under "Bundled plugins"
+in `../docs/guides/plugins.md`.
 
 This site's build **consumes that file verbatim**. `scripts/prepare-content.mjs`
 copies the user-facing docs under `../docs` into `src/content/docs/_generated/`,

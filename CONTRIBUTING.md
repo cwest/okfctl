@@ -105,8 +105,10 @@ command's `Short`, `Long`, `Example`, or flag usage in `cmd/`, then regenerate:
 go generate ./cmd    # or: go run ./cmd/gendocs
 ```
 
-`TestCommandReference_NoDrift` fails when the committed file differs from a
-fresh regeneration. README.md links to the `#okfctl-<cmd>` anchors the
+The same run writes `docs/commands/<plugin>.md` for every other binary
+`.goreleaser.yaml` ships (today `okfctl-search`). `TestCommandReference_NoDrift`
+in `internal/refdocs` fails when any committed reference differs from a fresh
+regeneration. README.md links to the `#okfctl-<cmd>` anchors the
 generator writes, one `## okfctl <cmd>` heading per top-level command.
 
 Help text is read in a terminal and on the site, by someone who has only the
