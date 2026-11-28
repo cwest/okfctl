@@ -217,3 +217,6 @@ the refusal, and then it rewrites the dates.
 
 The [curation health guide](curation-health.md) adds `lint --strict` and
 `eval transparency --strict`, the other two checks that belong in CI.
+
+[Inspecting and repairing nodes](inspect-and-repair.md) shows a note's file
+before and after `node refresh`.
