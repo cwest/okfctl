@@ -236,6 +236,8 @@ eval transparency is the gate. It looks for a grade and citations on each node a
 
 eval sample is for the other three. It picks nodes and writes a worksheet with what okfctl could read from each one, leaving the judgment blank for you to fill in, by hand or with a model you run yourself.
 
+The grades, the checks, and the worksheet are okfctl's own, not part of the OKF spec. The guide at https://okfctl.dev/guides/trust-evaluation/ walks through both commands on an example bundle.
+
 
 ### okfctl eval sample
 

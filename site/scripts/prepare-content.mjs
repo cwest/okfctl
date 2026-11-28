@@ -208,11 +208,19 @@ export const pages = [
     sidebarOrder: 5,
   },
   {
+    src: "guides/trust-evaluation.md",
+    out: "guides/trust-evaluation.md",
+    title: "Trust evaluation",
+    sidebarLabel: "Trust evaluation",
+    sidebarOrder: 6,
+    description: "Check that every node carries a grade and a source a reader can follow, fail CI when one doesn't, and write a worksheet for checking the claims against their sources.",
+  },
+  {
     src: "guides/search.md",
     out: "guides/search.md",
     title: "Search: core lexical/graph and the semantic plugin",
     sidebarLabel: "Search",
-    sidebarOrder: 6,
+    sidebarOrder: 7,
   },
   {
     src: "guides/graph.md",
