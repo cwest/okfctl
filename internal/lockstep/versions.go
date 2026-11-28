@@ -62,8 +62,9 @@ var semverRe = regexp.MustCompile(`(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?:-[0
 
 // notOkfctl matches the text just before a version that names some other
 // product's version. Add to it, with the product named, when a reader page has
-// to cite a third-party version.
-var notOkfctl = regexp.MustCompile(`(?:Agent Plugins |agent-plugins\.org/schemas/)$`)
+// to cite a third-party version. "Go " is the Go toolchain minimum the Install
+// page names.
+var notOkfctl = regexp.MustCompile(`(?:Agent Plugins |agent-plugins\.org/schemas/|\bGo )$`)
 
 // VersionMatch is one version string found on a line.
 type VersionMatch struct {
