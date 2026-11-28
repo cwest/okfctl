@@ -190,11 +190,35 @@ html[data-theme-choice="dark"] .theme-icon-dark{ display:block }
 .hero h1{ margin-block:var(--s-5) var(--s-5); max-width:15ch }
 .hero h1 em{ font-style:italic; font-weight:300; color:var(--accent) }
 .hero-actions{ display:flex; flex-wrap:wrap; gap:var(--s-3); margin-top:var(--s-5) }
-.hero-actions > .cmd{ flex:1 1 380px; min-width:0 }
+.hero-actions > .install{ flex:1 1 380px; min-width:0 }
+/* OS tabs above the install bar; the script unhides them, so no-JS keeps the
+   plain bar with the install-script default. */
+.install-tabs{ display:flex; gap:0 }
+.install-tabs[hidden]{ display:none }
+.install-tab{
+  font-family:var(--font-mono); font-size:var(--f--2); letter-spacing:var(--tr-caps); text-transform:uppercase;
+  color:var(--fg-subtle); padding:var(--s-2) var(--s-4); border:0; background:transparent; cursor:pointer;
+  border-bottom:2px solid transparent;
+}
+.install-tab:hover{ color:var(--fg) }
+.install-tab[aria-selected="true"]{ color:var(--accent); border-bottom-color:var(--accent) }
+.install-tab:focus-visible{ outline:2px solid var(--accent); outline-offset:-2px }
+/* With the tab row above the bar, pin the docs button to the bar's row. */
+.hero-actions{ align-items:flex-end }
+.cmd[hidden], .install-note[hidden]{ display:none }
+.install-note{
+  background:var(--term-bg); border:var(--rule) solid var(--border); border-radius:var(--r-md);
+  box-shadow:var(--elev); padding:var(--s-4); font-size:var(--f--1); line-height:1.5;
+  color:hsl(var(--h-ink) 18% 88%);
+}
+[data-theme="light"] .install-note{ border-color:hsl(var(--h-ink) 28% 22%) }
+.install-note p{ margin:0 }
+.install-note code{ font-family:var(--font-mono); color:hsl(var(--h-ink) 18% 88%) }
+.install-note a{ color:var(--t-accent); border-bottom:1px solid currentColor }
 /* The install command is `nowrap` by nature (it must be copyable verbatim),
    so below ~480px the bar itself scrolls instead of widening the document. */
 @media (max-width:520px){
-  .hero-actions > .cmd{ flex:1 1 100%; min-width:0 }
+  .hero-actions > .install{ flex:1 1 100%; min-width:0 }
   .cmd code{ white-space:nowrap; overflow-x:auto; padding-inline:var(--s-3) }
   .copy .label{ display:none }
   .copy{ padding-inline:var(--s-3) }

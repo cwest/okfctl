@@ -412,7 +412,7 @@ func planSourceIDs(plan *MigratePlan, nm *NodeMigration, n *Node, rel string, en
 	}
 	nm.RefKeys = refKeys
 	rewrites, unclear := scanCitationRefs(n.Body, nodeKeys, refKeys)
-	nm.Refs = summarizeRefs(rewrites)
+	nm.Refs = summarizeRefs(mergeRepeatingRuns(n.Body, rewrites))
 	for _, u := range unclear {
 		plan.Judgment = append(plan.Judgment, JudgmentItem{Path: rel, Kind: JudgmentCitationRef, Context: u})
 	}
@@ -444,6 +444,7 @@ func ownLabel(final []string, partIDs [][]string, att []entryAttachment, srcIDs 
 type refRewrite struct {
 	start, end int
 	old, new   string
+	ids        []string // the footnote labels new holds, in order
 }
 
 func summarizeRefs(rw []refRewrite) []RefEdit {
@@ -679,25 +680,134 @@ func scanCitationRefs(body string, nodeKeys map[string]bool, refKeys map[string]
 			unclear = append(unclear, ctx)
 			continue
 		}
-		var nb strings.Builder
+		var ids []string
 		for _, k := range keys {
 			id, ok := refKeys[k]
 			if !ok {
-				nb.Reset()
+				ids = nil
 				break
 			}
 			// A split entry maps to every part's id, space-separated (an
 			// id never holds whitespace; SourceIDSet.Claim refuses it).
-			for _, part := range strings.Fields(id) {
-				nb.WriteString("[^" + part + "]")
-			}
+			ids = append(ids, strings.Fields(id)...)
 		}
-		if nb.Len() == 0 {
+		if len(ids) == 0 {
 			continue // names an entry that has no source
 		}
-		rewrites = append(rewrites, refRewrite{start: s, end: e, old: old, new: nb.String()})
+		ids = dedupeIDs(ids)
+		rewrites = append(rewrites, refRewrite{start: s, end: e, old: old, new: footnoteRun(ids), ids: ids})
 	}
 	return rewrites, unclear
+}
+
+// dedupeIDs drops a repeated id, keeping first-occurrence order. Ids compare
+// case-folded, as GFM matches footnote labels. A range or list whose entries
+// share a source (one entry's second resource is another entry's source)
+// names that id twice; §4.2 attaches each source to the claim once.
+func dedupeIDs(ids []string) []string {
+	seen := make(map[string]bool, len(ids))
+	out := ids[:0:0]
+	for _, id := range ids {
+		if k := strings.ToLower(id); !seen[k] {
+			seen[k] = true
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// footnoteRun renders ids as adjacent footnote references.
+func footnoteRun(ids []string) string {
+	var b strings.Builder
+	for _, id := range ids {
+		b.WriteString("[^" + id + "]")
+	}
+	return b.String()
+}
+
+// mergeRepeatingRuns joins rewrites that touch (`[2][3]`, `[1]–[2][3]`) into
+// one rewrite when their footnotes together would repeat an id, and dedupes
+// it. A footnote already in place in the run (`[^1][4]`) stays as written and
+// its id is dropped from the rewrites beside it. A run that repeats nothing
+// keeps one rewrite per reference, so plans for bundles without shared
+// sources do not change. The planner and renderSourceIDs, which re-scans,
+// both apply it to the same body, so they agree; the list check in
+// citationListLoss scans with placeholder ids and does not.
+func mergeRepeatingRuns(body string, rw []refRewrite) []refRewrite {
+	if len(rw) == 0 {
+		return rw
+	}
+	// A run item is a planned rewrite or a footnote already in place.
+	type item struct {
+		start, end int
+		rw         *refRewrite
+		id         string
+	}
+	items := make([]item, 0, len(rw))
+	for i := range rw {
+		items = append(items, item{start: rw[i].start, end: rw[i].end, rw: &rw[i]})
+	}
+	masked := maskBody(body)
+	for _, l := range footnoteRefRe.FindAllStringSubmatchIndex(masked, -1) {
+		items = append(items, item{start: l[0], end: l[1], id: masked[l[2]:l[3]]})
+	}
+	sort.SliceStable(items, func(i, j int) bool { return items[i].start < items[j].start })
+
+	out := make([]refRewrite, 0, len(rw))
+	for i := 0; i < len(items); {
+		j := i + 1
+		for j < len(items) && items[j].start == items[j-1].end {
+			j++
+		}
+		run := items[i:j]
+		i = j
+		fixed := map[string]bool{}
+		var all []string
+		for _, it := range run {
+			if it.rw == nil {
+				fixed[strings.ToLower(it.id)] = true
+			} else {
+				all = append(all, it.rw.ids...)
+			}
+		}
+		repeats := len(dedupeIDs(all)) != len(all)
+		for _, id := range all {
+			repeats = repeats || fixed[strings.ToLower(id)]
+		}
+		if !repeats {
+			for _, it := range run {
+				if it.rw != nil {
+					out = append(out, *it.rw)
+				}
+			}
+			continue
+		}
+		// Each maximal stretch of adjacent rewrites becomes one rewrite
+		// holding the ids not already cited earlier in the run or by a
+		// footnote in place.
+		seen := fixed
+		for k := 0; k < len(run); {
+			if run[k].rw == nil {
+				k++
+				continue
+			}
+			m := k
+			var old strings.Builder
+			var ids []string
+			for ; m < len(run) && run[m].rw != nil; m++ {
+				old.WriteString(run[m].rw.old)
+				for _, id := range run[m].rw.ids {
+					if lk := strings.ToLower(id); !seen[lk] {
+						seen[lk] = true
+						ids = append(ids, id)
+					}
+				}
+			}
+			out = append(out, refRewrite{start: run[k].start, end: run[m-1].end, old: old.String(), new: footnoteRun(ids), ids: ids})
+			k = m
+		}
+	}
+	return out
 }
 
 // defLinePrefixRe matches the text a footnote definition may follow on its
@@ -755,7 +865,7 @@ func renderSourceIDs(raw []byte, nm NodeMigration) []byte {
 			nodeKeys[k] = true
 		}
 		rw, _ := scanCitationRefs(body, nodeKeys, nm.RefKeys)
-		for _, r := range rw {
+		for _, r := range mergeRepeatingRuns(body, rw) {
 			if planned[[2]string{r.old, r.new}] {
 				edits = append(edits, byteEdit{r.start, r.end, []byte(r.new)})
 			}

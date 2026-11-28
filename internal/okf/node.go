@@ -37,6 +37,10 @@ type Node struct {
 	// regenerates index.md MUST keep the existing root frontmatter, and §4 says
 	// it SHOULD NOT re-serialize values it did not change.
 	RawFrontmatter string
+	// BodyLine is the 1-based line of the source file that Body starts on, so
+	// a finding read from Body can name a file line. Zero when unknown (a Node
+	// built in memory); readers treat it as 1.
+	BodyLine int
 }
 
 // Type returns the node's type value ("" if absent or not a string).

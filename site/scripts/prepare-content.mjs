@@ -93,7 +93,7 @@ export const pages = [
     title: "Install",
     sidebarLabel: "Install",
     sidebarOrder: 0,
-    description: "Install okfctl and the okfctl-search plugin with Homebrew, Go, a prebuilt archive, or a Debian or RPM package, then check the release.",
+    description: "Install okfctl and its search plugin with the install script, Homebrew, a Windows or macOS or Linux archive, a Debian or RPM package, or go install.",
   },
   {
     src: "concepts.md",

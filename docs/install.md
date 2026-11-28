@@ -1,35 +1,56 @@
 # Install
 
-Each install method puts two programs on your machine: `okfctl` and the
-`okfctl-search` plugin. They're written in pure Go and run offline. Below is
-the install script on a new Linux machine, then the check that it worked:
+This page gets okfctl running on your machine. Each method here installs two
+programs: `okfctl` itself and `okfctl-search` (a plugin that adds semantic
+search). Each is a single file that works from anywhere on your `PATH`.
+
+Which method to use: if you manage tools with Homebrew, use
+[Homebrew](#homebrew), and `brew upgrade` will bring new releases. On any
+other Mac or Linux machine, use the install script. On Windows, download the
+`.zip` from the [releases page](#prebuilt-archives).
+
+## Install script
+
+The script works on macOS and Linux:
+
+```sh
+curl -sSL https://okfctl.dev/install.sh | sh
+```
+
+Here it is on a fresh Debian container, followed by a check that okfctl can see
+its plugin:
 
 <!-- transcript: skip installs from the network and prints a release build's version string -->
 ```text
 $ curl -sSL https://okfctl.dev/install.sh | sh
 ==> resolving latest release
-==> installing okfctl v0.5.0 for linux/arm64
-==> downloading okfctl_0.5.0_linux_arm64.tar.gz
+==> installing okfctl v0.11.0 for linux/arm64
+==> downloading okfctl_0.11.0_linux_arm64.tar.gz
 ==> downloading checksums.txt
 ==> checksum verified
 ==> installed okfctl and okfctl-search to /usr/local/bin
-okfctl 0.5.0 (commit d9901295a4b5e66108697e40632b6888f6da93e8, built 2026-11-27T13:25:03Z)
+okfctl 0.11.0 (commit 5a257827249fbfc77e0fd046f8295850941c4231, built 2026-11-28T10:48:43Z)
 $ okfctl plugin list
 okfctl-search	/usr/local/bin/okfctl-search
 ```
 
-The script picked the archive for the machine's OS and CPU and checked it
-against the release's `checksums.txt`. Then it copied the two programs into
-`/usr/local/bin` and ran `okfctl version` to print the last line you see.
-`okfctl plugin list` shows that okfctl found the search plugin next to it.
-This run was recorded at v0.5.0. The script installs whichever release is
-latest, so your version line names that one.
+Look for `checksum verified`. The script compares the archive it downloaded with
+the release's published checksums, and if they don't match it quits and
+installs nothing. The last line of the install is `okfctl version`, and it names
+whichever release is newest on the day you run the script. If
+`okfctl plugin list` finds `okfctl-search`, the plugin is in place.
 
-The script runs on macOS and Linux. When it can't write to `/usr/local/bin`,
-it tries `sudo`, and with no `sudo` it falls back to `~/.local/bin`. Set
-`OKFCTL_BIN_DIR` to pick the directory yourself, or `OKFCTL_VERSION` to a tag
-such as `v0.5.0` to pin a release other than the latest. On a checksum
-mismatch the script quits and installs nothing.
+The script installs to `/usr/local/bin`. If it can't write there it asks for
+`sudo`, and on a machine with no `sudo` it uses `~/.local/bin`. To pick the
+directory yourself, set `OKFCTL_BIN_DIR`. To install one particular release, set
+`OKFCTL_VERSION` to its tag:
+
+```sh
+curl -sSL https://okfctl.dev/install.sh | OKFCTL_VERSION=v0.11.0 sh
+```
+
+To upgrade, run the script again and it replaces the two files. To uninstall,
+delete `okfctl` and `okfctl-search` from the directory it installed them to.
 
 ## Homebrew
 
@@ -37,62 +58,66 @@ mismatch the script quits and installs nothing.
 brew install cwest/tap/okfctl
 ```
 
-This works on macOS and on Linux with [Homebrew](https://brew.sh). It links
-the two programs into Homebrew's `bin` directory.
+This works on macOS, and on Linux with [Homebrew](https://brew.sh) installed.
+Upgrade with `brew upgrade okfctl` and remove it with `brew uninstall okfctl`.
+
+## Prebuilt archives
+
+Download the file for your system from the
+[releases page](https://github.com/cwest/okfctl/releases). There are amd64 and
+arm64 builds of each (a `.zip` for Windows and a `.tar.gz` for macOS and Linux),
+and you get `okfctl`, `okfctl-search`, the license, and the README in each one.
+On Windows the two programs are `okfctl.exe` and `okfctl-search.exe`. Put them
+in a folder that's on your `PATH`.
+
+On macOS or Linux, unpack the two programs and move them onto your `PATH`. Set
+`VERSION` to the release you downloaded:
+
+```sh
+VERSION=0.11.0
+tar -xzf okfctl_${VERSION}_darwin_arm64.tar.gz okfctl okfctl-search
+sudo mv okfctl okfctl-search /usr/local/bin/
+```
+
+## Debian and RPM packages
+
+On Linux (amd64 or arm64) you can also install a `.deb` or `.rpm` from the
+releases page. Either package puts the two programs in `/usr/bin`:
+
+```sh
+VERSION=0.11.0
+sudo dpkg -i okfctl_${VERSION}_linux_amd64.deb         # Debian, Ubuntu
+sudo dnf install ./okfctl_${VERSION}_linux_amd64.rpm   # Fedora, RHEL
+```
+
+Use `dnf` for the RPM. The package has no GPG signature. `rpm -i` on its own
+refuses it, and `dnf install` accepts a file you downloaded. You can still check
+the package against the release checksums (see the next section).
 
 ## Go toolchain
 
-You need Go 1.26 or later. Install each program by its module path:
+With Go 1.26.11 or later, install each program by its module path:
 
 <!-- transcript: skip installs from the network and prints a release build's version string -->
 ```text
 $ go install github.com/cwest/okfctl@latest
 $ go install github.com/cwest/okfctl/cmd/okfctl-search@latest
 $ okfctl version
-okfctl v0.5.0 (commit none, built unknown)
+okfctl v0.11.0 (commit none, built unknown)
 ```
 
-`go install` doesn't stamp a commit or build date. The output says
-`none` and `unknown`. The version comes from the module tag, so `@latest`
-prints the newest release, not the v0.5.0 shown here. The programs land
-in `$(go env GOPATH)/bin`. Put that directory on your `PATH`.
+You need the two commands, since the first one leaves out the search plugin. The
+version line shows the release tag. Go doesn't record a commit or build date
+in this kind of build, and that's why those fields read `none` and `unknown`.
+The programs land in `$(go env GOPATH)/bin`. Put that directory on your `PATH`.
 
-## Prebuilt archives
+## Checking a download
 
-The [releases page](https://github.com/cwest/okfctl/releases) has amd64 and
-arm64 archives for Windows (as a `.zip`) and for macOS and Linux (as a
-`.tar.gz`). Each one has `okfctl` and `okfctl-search` in it, plus the
-license and the README. Each file name carries its release version; the
-commands on this page use 0.5.0 as an example, so put in the version you
-downloaded. Pull out the two programs and move them onto your `PATH`:
-
-```sh
-tar -xzf okfctl_0.5.0_darwin_arm64.tar.gz okfctl okfctl-search
-sudo mv okfctl okfctl-search /usr/local/bin/
-```
-
-## Debian and RPM packages
-
-There are `.deb` and `.rpm` packages too, for Linux on amd64 and arm64. Either
-one puts the two programs in `/usr/bin`.
-
-```sh
-sudo dpkg -i okfctl_0.5.0_linux_amd64.deb          # Debian, Ubuntu
-sudo dnf install ./okfctl_0.5.0_linux_amd64.rpm    # Fedora, RHEL
-```
-
-The RPM has no GPG signature. On Fedora 45, `rpm -i` by itself refuses it
-with `package okfctl-0.5.0-1.aarch64 does not verify: no signature`.
-`dnf install` on the downloaded file works. You can still check the package
-against the release checksums below.
-
-## Checking a release
-
-Each release has a `checksums.txt` with a SHA-256 for each archive and
-package. [cosign](https://github.com/sigstore/cosign) signs it with Sigstore's
-keyless signing. The signature lives in `checksums.txt.sigstore.json`.
-Download the two files next to your archive. Check the signature, then check the
-archive against the list:
+Checking is optional. Each release publishes `checksums.txt` (one SHA-256 per
+archive and package) and signs that file with
+[cosign](https://github.com/sigstore/cosign) using Sigstore's keyless signing.
+The signature is `checksums.txt.sigstore.json`. Put the two files in the folder
+that holds your archive, then check the signature and the checksums:
 
 ```text
 $ cosign verify-blob \
@@ -102,16 +127,17 @@ $ cosign verify-blob \
     checksums.txt
 Verified OK
 $ shasum -a 256 --ignore-missing -c checksums.txt
-okfctl_0.5.0_darwin_arm64.tar.gz: OK
+okfctl_0.11.0_darwin_arm64.tar.gz: OK
 ```
 
-`Verified OK` means this repository's release job on GitHub Actions signed the
-checksums file. The second command checks only the files you downloaded. On
-Linux, `sha256sum --ignore-missing -c checksums.txt` does the same. Each
-archive also has a software bill of materials (SBOM) next to it, named after
-the archive with `.sbom.json` on the end.
+`Verified OK` means the checksums file was signed by this repository's release
+job on GitHub Actions. The `OK` on the last line means your archive matches its
+entry in that file. (`--ignore-missing` skips the files you didn't download.)
+On Linux, `sha256sum --ignore-missing -c checksums.txt` does the same job. Each
+archive also has a software bill of materials (SBOM) beside it, named after the
+archive with `.sbom.json` added.
 
-## Building from a checkout
+## Building from source
 
 ```sh
 git clone https://github.com/cwest/okfctl.git
@@ -120,12 +146,10 @@ go build -o okfctl .
 go build -o okfctl-search ./cmd/okfctl-search
 ```
 
-Build from a checkout and `okfctl version` reports a Go pseudo-version like
-`v0.5.1-0.20261127154954-6759558a79d1`. It reports `dev` if Go can't read any
-version control information. Release builds set `CGO_ENABLED=0` for each
-binary. Do the same to get static binaries like the release ones:
+Built from a checkout, okfctl takes its version from git. `okfctl version` can
+show something like `v0.11.0+dirty` where a release build shows a plain number.
 
-```sh
-CGO_ENABLED=0 go build -o okfctl .
-CGO_ENABLED=0 go build -o okfctl-search ./cmd/okfctl-search
-```
+## Next
+
+Make your first bundle with the [authoring guide](guides/authoring.md). If OKF
+is new to you, read [Concepts](concepts.md) first.
