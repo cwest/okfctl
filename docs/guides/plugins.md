@@ -98,11 +98,11 @@ Did you mean this?
 
 ```
 
-`plugin list` prints each plugin's name and its path. With `--path` it looks in
-the directory you name. Leave that off and it reads your `PATH`. With a
-normal install you'll see `okfctl-search` in the list too. When two directories
-hold plugins with the same name, okfctl lists and runs the one first on
-your `PATH`.
+The list shows `okfctl-nodes` and its path, `bin/okfctl-nodes`. That's one line
+per plugin: name, then path. With `--path bin`, `plugin list` looked in `bin`.
+Without `--path`, okfctl reads your `PATH`, and a normal install lists
+`okfctl-search` as well. If two directories hold a plugin with the same name,
+okfctl lists and runs the one that comes first on your `PATH`.
 
 The typo `nodez` exited 1. Look at the suggestions: `node` is one of okfctl's
 commands, and `nodes` is the plugin you just installed.

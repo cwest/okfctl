@@ -364,10 +364,10 @@ renumber it.
 
 `migrate` sets a source's `title` only when the entry marks the work's name as
 link text, in quotes or italics, or as the page name after a leading URL.
-Authors, years, and URLs never go into `title`. What about a source whose
-`title` holds the whole citation? `migrate` makes sure a footnote holds that
-citation, then trims the `title` to the work's name. With no name to trim to, it
-deletes the `title`. The summary's `titles:` line counts both kinds.
+Authors, years, and URLs never go into `title`. If a source's `title` holds the
+whole citation, `migrate` makes sure a footnote holds it, then trims the `title`
+to the work's name. With no name to trim to, it deletes the `title`.
+The summary's `titles:` line counts both kinds.
 
 The footnote holds the whole entry on one line, minus the leading label that
 became the id. Body references like `[1, 2]` or `[3]–[5]` turn into one footnote
