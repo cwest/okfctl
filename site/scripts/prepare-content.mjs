@@ -252,6 +252,14 @@ export const pages = [
     sidebarOrder: 11,
   },
   {
+    src: "guides/agent-skills.md",
+    out: "guides/agent-skills.md",
+    title: "Using okfctl from an AI agent",
+    sidebarLabel: "Agent skills",
+    sidebarOrder: 11,
+    description: "Install okfctl's four agent skills in any Agent Plugins client so an AI agent authors, checks, migrates, and searches OKF bundles with the right okfctl commands.",
+  },
+  {
     // THE anti-drift page. Consumed verbatim from the CI-proven generated file.
     src: "commands/README.md",
     out: "reference/commands.md",

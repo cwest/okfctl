@@ -32,7 +32,9 @@ func newPluginCmd() *cobra.Command {
 		Long: "A plugin is any executable named okfctl-<name> on your PATH. When okfctl has no " +
 			"command called <name>, `okfctl <name>` runs okfctl-<name> with the rest of your " +
 			"arguments and exits with its status. git and kubectl do the same. okfctl's own " +
-			"commands always beat a plugin with the same name.",
+			"commands always beat a plugin with the same name.\n\n" +
+			"This is not the Agent Plugins package that gives okfctl's skills to an AI agent. " +
+			"The guide at https://okfctl.dev/guides/agent-skills/ covers that.",
 	}
 	c.AddCommand(newPluginListCmd())
 	c.AddCommand(newPluginInstallCmd())
