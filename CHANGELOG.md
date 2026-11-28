@@ -11,6 +11,31 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+`lint` gains a check, so a bundle that passed `lint --strict` on 0.11.0 can
+fail on this release. On the knowledge base at `929273e` the new check
+reports 14 runs in 11 nodes. Each one names a source twice; earlier
+`migrate` runs wrote them.
+
+### Added
+
+- `lint` has a `footnote-ref-repeat` check. It reports a run of
+  adjacent footnote references that names one label twice, like `[^5][^5]`
+  or `[^2][^3][^3]`, and gives the file line. Labels match
+  case-insensitively. The same label in two runs split by text is fine.
+  `lint --strict` fails on it; `validate` doesn't, since the spec allows it.
+
+### Fixed
+
+- `migrate` repeated a footnote when a range, list, or run of references
+  named two entries that share a source. With entry `[2]` naming its own
+  page and `[3]`'s, `[1]–[3]` became `[^1][^2][^3][^3]`. Now each source's
+  footnote appears once, in first-occurrence order: `[^1][^2][^3]`. The same
+  goes for a run like `[2][3]`, and for a reference next to a footnote
+  already in place (`[^1][4]`). A bare `[2]` still becomes `[^2][^3]`. On the
+  knowledge base at `929273e` the plan doesn't change. On
+  `topic/prose-citations-casey` at `b294001`, the one edit, `[1]–[6]` in the
+  skilltree decision node, now plans as `[^1][^2][^3][^4][^5][^6]`.
+
 ## [0.11.0] - 2026-11-28
 
 `lint` gains a check, so a bundle that passed `lint --strict` on 0.10.1 can
