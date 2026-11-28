@@ -31,12 +31,7 @@ import (
 // whose version strings nobody checks. TestStaleVersions_RealRepo fails on an
 // entry whose file no longer needs it, so the fix that cleans a page has to
 // remove its entry.
-var staleVersionAllowlist = map[string]string{
-	// docs/install.md (the Install page) shows a v0.5.0 install run. The page is
-	// being rewritten by the okfctl.dev home-and-install writing pass; that PR
-	// re-records the run at the current release and removes this entry.
-	"docs/install.md": "Install page rewrite in flight",
-}
+var staleVersionAllowlist = map[string]string{}
 
 // readerGlobs are the reader-facing surfaces whose version strings must be
 // current: README, the published docs, the generated references, the site's
@@ -62,8 +57,9 @@ var semverRe = regexp.MustCompile(`(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?:-[0
 
 // notOkfctl matches the text just before a version that names some other
 // product's version. Add to it, with the product named, when a reader page has
-// to cite a third-party version.
-var notOkfctl = regexp.MustCompile(`(?:Agent Plugins |agent-plugins\.org/schemas/)$`)
+// to cite a third-party version. "Go " is the Go toolchain minimum the Install
+// page names.
+var notOkfctl = regexp.MustCompile(`(?:Agent Plugins |agent-plugins\.org/schemas/|\bGo )$`)
 
 // VersionMatch is one version string found on a line.
 type VersionMatch struct {
