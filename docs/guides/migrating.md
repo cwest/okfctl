@@ -1,9 +1,9 @@
 # Migrating a bundle to OKF v0.3
 
-Read this if your bundle was written for OKF v0.1 or v0.2 or never said which
-version it follows. `okfctl migrate` moves it to v0.3 in four steps. You plan,
-preview, apply, and then settle whatever it couldn't do by itself. Nothing on
-disk changes until you apply. The plan is a JSON file you can read ahead of
+Got a bundle written to OKF v0.1 or v0.2, or one that never said which version
+it follows? `okfctl migrate` moves it to v0.3. You plan, preview, apply, and
+then settle by hand whatever it couldn't do. Nothing on disk changes until you
+apply. The plan is a JSON file you can read ahead of
 time, and one bundle always gets one plan.
 
 Two things changed between versions, and they're what `migrate` fixes:
@@ -267,8 +267,8 @@ With each count at zero, it's safe to run in CI.
 
 ## When a citation has nothing to link to
 
-Some sources can't be opened by a reader, like notes you kept, a test you ran, a
-private tool. OKF still lets them be sources, and a source's `resource` can hold a
+Some sources can't be opened by a reader, like your own notes and test runs and
+private tools. OKF still lets them be sources, and a source's `resource` can hold a
 short description in words in place of a link
 ([how the spec defines sources](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#51-provenance-sources)).
 `migrate` never writes that description for you. You add it to the plan file,
@@ -362,12 +362,12 @@ gets `cite-1`, `cite-2`, and so on. Case doesn't count when labels are compared,
 and `[S1]` and `[s1]` would collide. `migrate` refuses that node and doesn't
 renumber it.
 
-How the title is picked: a source gets a `title` only if its entry marks the
-work's name with the text of a link, a title in quotes or italics, or the page name
-after a leading URL. Authors, years, and URLs never go into `title`. Some
-bundles already have a `title` that holds the whole citation. `migrate` cuts it
-to the work's name, or drops it if the entry names no work, but only after a
-footnote holds the entry. Each one counts on the summary's `titles:` line.
+`migrate` sets a source's `title` only when the entry marks the work's name as
+link text, in quotes or italics, or as the page name after a leading URL.
+Authors, years, and URLs never go into `title`. What about a source whose
+`title` holds the whole citation? `migrate` makes sure a footnote holds that
+citation, then trims the `title` to the work's name. With no name to trim to, it
+deletes the `title`. The summary's `titles:` line counts both kinds.
 
 The footnote holds the whole entry on one line, minus the leading label that
 became the id. Body references like `[1, 2]` or `[3]–[5]` turn into one footnote

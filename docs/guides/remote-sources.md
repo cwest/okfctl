@@ -1,7 +1,7 @@
 # Remote sources: `registry` and `connect`
 
-Read this if a bundle you use lives in someone else's git repository,
-say your team's notes. There's no okfctl server or account involved.
+Some bundles live in someone else's git repository, like your team's notes, and
+this guide shows how to read them. There's no okfctl server or account involved.
 `okfctl connect` calls your own `git` to clone the repository the first time and
 to pull new changes after that. `okfctl registry` saves short names for the URLs,
 the way `git remote` does. You type `okfctl connect team-notes` and okfctl looks

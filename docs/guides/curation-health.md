@@ -1,8 +1,8 @@
 # Curation health: `lint`, `analyze`, and `--strict` in CI
 
-Read this if your bundle lives in git and you want CI to flag the things a reader
-trips over. Maybe a link points at a file that moved, a note mentions a
-topic and never links to it, or nodes have no source behind them. `validate`
+If your bundle lives in git, CI can flag the things a reader trips over, like a
+link to a file that moved, a note that mentions a topic and never links to it,
+and a node with no source behind it. `validate`
 won't flag any of that (a bundle with a broken link is still valid OKF), but
 three other commands will. `lint` checks links and frontmatter. `eval
 transparency` checks that each node says where its facts came from. `analyze`
@@ -96,7 +96,7 @@ was meant as a confidence grade, like "verified", it goes in `epistemic`.
 
 `timestamp-form` caught `2026-06-20 10:00:00`. It has no time zone, and ten in
 the morning in Tokyo and in Chicago are hours apart. Write
-`2026-06-20T10:00:00Z`, or just the date. `lint` reads each timestamp field the
+`2026-06-20T10:00:00Z` or just the date. `lint` reads each timestamp field the
 spec defines this way, and a `stale_after` it can't parse makes the node count
 as stale.
 
@@ -128,8 +128,8 @@ okfctl: 4 transparency finding(s)
 
 Look at which nodes show up. Oak and acidity each have `epistemic: verified` and
 a source, and they're not on the list. Legs has neither. Body cites nothing and
-has its grade misspelled. With `--strict` you get the same four lines and
-exit 1.
+has its grade misspelled. Add `--strict` and the four lines stay the same, but
+the command exits 1.
 
 OKF has no fixed list of grades. okfctl makes one from your bundle out of any
 value at least two nodes use (`--grade-vocabulary-floor`, default 2). Two nodes

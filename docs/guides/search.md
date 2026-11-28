@@ -181,8 +181,8 @@ an index the model built. It refused and exited 1. An index answers only
 to the embedder that made it. Pass `--embedder model2vec` on each command or
 rebuild when you switch.
 
-Two more refusals are on purpose. With no model path set,
-`--embedder model2vec` exits 1 and tells you how to set one. It also never falls
+One more refusal is on purpose. With no model path set,
+`--embedder model2vec` exits 1 and tells you how to set one. It never falls
 back to `hash`, because results from the wrong embedder would look like an
 answer.
 

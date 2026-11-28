@@ -4,8 +4,8 @@ A plugin adds a command to okfctl. Any program named `okfctl-<name>` on your
 `PATH` turns into `okfctl <name>`. It works the way
 [`git`](https://git-scm.com/docs/git) and
 [`kubectl`](https://kubernetes.io/docs/tasks/extend-kubectl/kubectl-plugins/)
-plugins work too. Read this if you want to use the plugin that ships with
-okfctl or write your own (a team report or a CI check or a shortcut for
+plugins work. Below are the plugin that ships with okfctl and the steps to
+write your own (a team report or a CI check or a shortcut for
 something you type all the time).
 
 ## The plugin that comes with okfctl
