@@ -68,7 +68,7 @@ There's no `.okf` sidecar. `reserved: 3` above counts the root index, the
 `concepts/index.md` that `node new` added, and `log.md`.
 
 Bundles with no declared version report `okf_version: undeclared (v0.2
-fallbacks apply)`. Upgrade it with `okfctl migrate` (see
+fallbacks apply, §12.1)`. Upgrade it with `okfctl migrate` (see
 `okf-migrate-plan`).
 
 ## Add and read nodes

@@ -138,8 +138,8 @@ func TestConformance_V03S32_TypelessMDWarns(t *testing.T) {
 	var paths []string
 	for _, f := range w {
 		paths = append(paths, f.Path)
-		if !strings.Contains(f.Message, "does not affect conformance") {
-			t.Errorf("warning for %s must say it does not affect conformance: %q", f.Path, f.Message)
+		if !strings.Contains(f.Message, "§3.2") {
+			t.Errorf("warning for %s must cite §3.2: %q", f.Path, f.Message)
 		}
 	}
 	want := "blank.md,notes.md,wine/README.md"

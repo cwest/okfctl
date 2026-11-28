@@ -71,7 +71,7 @@ func TestConformance_Validate_Section12_VersionConflictWarnsNeverFails(t *testin
 func TestConformance_BundleInfo_Section12_DeclaredVersusAssumed(t *testing.T) {
 	undeclared := writeTree(t, map[string]string{"index.md": "# KB\n"})
 	out, err := runOKF(t, "bundle", "info", undeclared)
-	if err != nil || !strings.Contains(out, "okf_version: undeclared (v0.2 fallbacks apply)") {
+	if err != nil || !strings.Contains(out, "okf_version: undeclared (v0.2 fallbacks apply, §12.1)") {
 		t.Fatalf("undeclared bundle: got err=%v\n%s", err, out)
 	}
 	declared := writeTree(t, map[string]string{"index.md": "---\nokf_version: \"0.3\"\n---\n\n# KB\n"})

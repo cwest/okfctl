@@ -80,7 +80,7 @@ func ValidateWarnings(b *Bundle) []Finding {
 		}
 		out = append(out, Finding{
 			Path:    path,
-			Message: "not a concept (" + reason + "); skipped, does not affect conformance",
+			Message: "not a concept (" + reason + "); skipped, does not affect conformance (OKF v0.3 §3.2)",
 		})
 	}
 	return out

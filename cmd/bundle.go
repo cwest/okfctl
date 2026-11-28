@@ -92,7 +92,7 @@ func newBundleCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			version, src := "undeclared", "v0.2 fallbacks apply"
+			version, src := "undeclared", "v0.2 fallbacks apply, §12.1"
 			if b.OkfVersionSource != okf.VersionUndeclared {
 				version, src = b.DeclaredOkfVersion, "declared in "+b.OkfVersionSource
 			}
