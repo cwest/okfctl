@@ -123,7 +123,7 @@ wine/acidity.md
 ```
 
 To fail CI on an orphan, you don't need `jq`. `okfctl lint --strict` does it
-from the same count (see the
+by the same rule (see the
 [curation health guide](curation-health.md)).
 
 `--format dot` prints Graphviz input. The graph reads left to right,
@@ -168,9 +168,9 @@ okfctl: unknown format "png" (want json or dot)
 
 Orphans are notes no other file links to. Each line on an index or in a
 log counts as a link here, even if `index.md` and `log.md` never get dots
-of their own. That's why Oak and Nebbiolo aren't dashed with no arrow pointing
-at them: `node new` put each on its folder's index. You listed Acidity
-nowhere. Rebuild the index and Acidity joins the rest:
+of their own. That's why Oak and Nebbiolo aren't dashed, even though no
+arrow in the picture points at them: `node new` put each on its folder's
+index. You listed Acidity nowhere. Rebuild the index and Acidity joins the rest:
 
 ```text
 $ okfctl index build cellar
