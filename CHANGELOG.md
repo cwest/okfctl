@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-11-28
+
 `lint` gains a check, so a bundle that passed `lint --strict` on 0.11.0 can
 fail on this release. On the knowledge base at `929273e` the new check
 reports 14 runs in 11 nodes. Each one names a source twice; earlier
@@ -23,6 +25,24 @@ reports 14 runs in 11 nodes. Each one names a source twice; earlier
   or `[^2][^3][^3]`, and gives the file line. Labels match
   case-insensitively. The same label in two runs split by text is fine.
   `lint --strict` fails on it; `validate` doesn't, since the spec allows it.
+  (#278)
+- `okfctl-search`, the search plugin that ships with okfctl, has a command
+  reference, generated from its own command tree like okfctl's:
+  `docs/commands/okfctl-search.md`, published at
+  https://okfctl.dev/reference/okfctl-search/. The plugins guide lists it
+  under "Bundled plugins". (#280)
+
+### Changed
+
+- Messages from `validate`, `lint`, `analyze`, `migrate`, and the other
+  commands no longer cite a bare spec section number such as `(§6.2)`. Each
+  one either drops the citation, when the text already states the rule, or
+  names the spec heading in words, like `(OKF spec, "Path fields")`. Only
+  the wording changes: finding names (`footnote-definition:`,
+  `broken-link:`, and the rest) and finding counts are the same, so a script
+  that matches on a finding name keeps working. On the knowledge base,
+  `validate --strict` reports 0 and `lint --strict` reports 14, before and
+  after. (#282)
 
 ### Fixed
 
@@ -34,7 +54,18 @@ reports 14 runs in 11 nodes. Each one names a source twice; earlier
   already in place (`[^1][4]`). A bare `[2]` still becomes `[^2][^3]`. On the
   knowledge base at `929273e` the plan doesn't change. On
   `topic/prose-citations-casey` at `b294001`, the one edit, `[1]–[6]` in the
-  skilltree decision node, now plans as `[^1][^2][^3][^4][^5][^6]`.
+  skilltree decision node, now plans as `[^1][^2][^3][^4][^5][^6]`. (#278)
+- The command reference page dropped each `<placeholder>` in help prose, so
+  "mv takes the node at `<old>` to `<new>`" read "mv takes the node at to".
+  Bare flags came out with an en dash (`–strict`), which fails when pasted
+  into a terminal. The page now sets placeholders, flags, and quoted
+  environment assignments in inline code; `--help` still prints them raw.
+  Help text no longer cites the PRD or bare spec section numbers, and says
+  each rule in words. Three help claims now match the binary: `index build`
+  also keeps the root H1 and a subdirectory link's description; the list of
+  nodes `node rm` reports orphaned differs from `lint`'s orphan check, because
+  `index.md` still lists them; `--similarity-threshold` and
+  `--isolation-floor` apply only with `--semantic`. (#277)
 
 ## [0.11.0] - 2026-11-28
 
@@ -815,7 +846,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/cwest/okfctl/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/cwest/okfctl/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/cwest/okfctl/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/cwest/okfctl/compare/v0.9.0...v0.10.0

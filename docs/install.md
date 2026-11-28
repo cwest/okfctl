@@ -46,7 +46,7 @@ directory yourself, set `OKFCTL_BIN_DIR`. To install one particular release, set
 `OKFCTL_VERSION` to its tag:
 
 ```sh
-curl -sSL https://okfctl.dev/install.sh | OKFCTL_VERSION=v0.11.0 sh
+curl -sSL https://okfctl.dev/install.sh | OKFCTL_VERSION=v0.12.0 sh
 ```
 
 To upgrade, run the script again and it replaces the two files. To uninstall,
@@ -74,7 +74,7 @@ On macOS or Linux, unpack the two programs and move them onto your `PATH`. Set
 `VERSION` to the release you downloaded:
 
 ```sh
-VERSION=0.11.0
+VERSION=0.12.0
 tar -xzf okfctl_${VERSION}_darwin_arm64.tar.gz okfctl okfctl-search
 sudo mv okfctl okfctl-search /usr/local/bin/
 ```
@@ -85,7 +85,7 @@ On Linux (amd64 or arm64) you can also install a `.deb` or `.rpm` from the
 releases page. Either package puts the two programs in `/usr/bin`:
 
 ```sh
-VERSION=0.11.0
+VERSION=0.12.0
 sudo dpkg -i okfctl_${VERSION}_linux_amd64.deb         # Debian, Ubuntu
 sudo dnf install ./okfctl_${VERSION}_linux_amd64.rpm   # Fedora, RHEL
 ```
@@ -147,7 +147,7 @@ go build -o okfctl-search ./cmd/okfctl-search
 ```
 
 Built from a checkout, okfctl takes its version from git. `okfctl version` can
-show something like `v0.11.0+dirty` where a release build shows a plain number.
+show something like `v0.12.0+dirty` where a release build shows a plain number.
 
 ## Next
 

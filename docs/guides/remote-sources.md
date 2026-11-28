@@ -1,14 +1,21 @@
 # Remote sources: `registry` and `connect`
 
-okfctl treats a bundle that lives somewhere else the way git treats a remote.
-Name a git URL with `okfctl registry`. After that, `okfctl connect` with the
-name clones the bundle if you don't have it and pulls it if you do. What
-follows is that loop, start to finish, against a bundle with one node.
+Some bundles live in someone else's git repository, like your team's notes, and
+this guide shows how to read them. There's no okfctl server or account involved.
+`okfctl connect` calls your own `git` to clone the repository the first time and
+to pull new changes after that. `okfctl registry` saves short names for the URLs,
+the way `git remote` does. You type `okfctl connect team-notes` and okfctl looks
+up the URL.
+
+You could do the same with `git clone` and `git pull`. `connect` does it in one
+command that knows which of the two to run, and it refuses to touch a directory
+that isn't a copy of that bundle.
 
 ## Connect to a bundle
 
-The remote in this example is a bare git repository at `./wine.git`. HTTPS and
-SSH URLs work too, as does anything else `git clone` accepts.
+The remote here is a git repository at `./wine.git` that has a bundle with one
+node. HTTPS and SSH URLs work the same way, and so does any other URL that
+`git clone` accepts.
 
 <!-- transcript: setup
 $ okfctl bundle init upstream
@@ -31,12 +38,16 @@ reserved: 3
 okf_version: 0.3 (declared in index.md)
 ```
 
-`registry add` stored the name and the URL. `connect wine` looked the name up
-and ran `git clone`. The new directory takes its name from the source, as with
-`git clone` (a trailing `.git` is dropped). What you get is an ordinary
-checkout that okfctl's other commands work on like any bundle.
+`registry add` saved the name `wine` for the URL. `connect wine` looked up the
+name and cloned the repository to a new directory, also called `wine`. Like
+`git clone`, it names the directory after the URL and drops a trailing `.git`.
+`bundle info` shows what came down: one node. You now have an ordinary git
+checkout, and okfctl's other commands work on it like any bundle.
 
-Someone pushes a second node to the remote. Run `connect` again:
+## Get new changes
+
+Someone adds a second node and pushes it to the remote. Run the same command
+again:
 
 <!-- transcript: setup
 $ okfctl node new wine/oak.md --type Reference --title "Oak" --bundle upstream
@@ -53,14 +64,15 @@ reserved: 3
 okf_version: 0.3 (declared in index.md)
 ```
 
-This time `wine` was a checkout of that source. `connect` ran
-`git pull --ff-only` and got the new node. With `--ff-only` the pull never
-rewrites your history: if your copy has diverged from the remote, the pull
-fails and nothing in your copy changes.
+This time `wine` was a copy of that repository. `connect` ran
+`git pull --ff-only` and the node count went from 1 to 2. With `--ff-only` the
+pull never rewrites your history. Say you made commits of your own that the
+remote doesn't have. Then the pull fails and nothing in your copy changes. Sort it out
+with git and run `connect` again.
 
 ## What `connect` won't touch
 
-Point `connect` at a directory with something else in it and it refuses:
+Point `connect` at a directory that holds something else and it refuses:
 
 <!-- transcript: exit 1 okfctl connect wine upstream -->
 ```text
@@ -69,10 +81,10 @@ okfctl: destination upstream exists, is not empty, and is not a checkout of this
 ```
 
 `upstream` has files in it and isn't a clone of `./wine.git`. `connect` exits 1
-and doesn't change anything there. If the directory is empty or isn't there,
-you get a fresh clone.
+and changes nothing there. An empty directory gets a fresh clone, and so does a
+path that doesn't exist.
 
-## Managing names
+## Manage the names
 
 ```text
 $ okfctl registry show wine
@@ -83,12 +95,14 @@ $ okfctl registry list
 no remote sources registered
 ```
 
-Run `registry add` with a name that's taken and it points that name at the new
-URL. `registry rm` is short for `registry remove`. The names sit in okfctl's
-config file as `registry.<name>` keys, so `okfctl config list` shows them.
+`registry show` prints the URL for one name. `registry remove` (or `registry rm`
+for short) forgets the name and never deletes the cloned directory. Run
+`registry add` with a name that's taken and it points the name at the new URL.
+okfctl writes the names to its settings file as keys that start with
+`registry.`. `okfctl config list` shows them too.
 
-You don't need the registry at all. Give `connect` a URL, plus a directory if
-you want to choose one:
+You don't need to save a name at all. Give `connect` a URL, plus a directory if
+you want to pick one:
 
 ```sh
 okfctl connect https://github.com/acme/kb.git ./kb
@@ -96,6 +110,6 @@ okfctl connect https://github.com/acme/kb.git ./kb
 
 ## Private repositories
 
-okfctl does no authentication. `connect` calls your own `git`. Any URL that
-`git clone` gets to with your SSH agent or credential helper works here as well.
-There's no okfctl server to sign in to.
+okfctl never asks for passwords or tokens. `connect` calls your own `git`, and
+any repository you can clone now (with your SSH key or git's credential helper)
+works here with no extra steps.

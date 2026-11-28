@@ -45,8 +45,6 @@ const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
 
 export const SECTION_SIGN_ALLOWLIST = new Set([
-  "guides/curation-health/index.html",
-  "guides/migrating/index.html",
 ]);
 
 // readerText reduces a page to the prose a reader sees: no scripts, styles,

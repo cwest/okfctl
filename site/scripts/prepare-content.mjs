@@ -25,13 +25,15 @@
 // cannot happen. The site's only job is to render a file CI has already proven
 // fresh.
 //
-// Every page written here is derived from an existing source file with only a
-// frontmatter header added. INTERNAL docs (docs/PRD.md, docs/plans/, docs/specs/,
+// Every page written here is derived from an existing source file with a
+// frontmatter header added and two reader-only adjustments: the replay test's
+// `<!-- transcript: ... -->` directives are dropped, and relative links to other
+// published docs point at their site routes. No prose changes. INTERNAL docs (docs/PRD.md, docs/plans/, docs/specs/,
 // docs/adr/) are never touched — only user-facing content is published.
 
 import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,6 +70,71 @@ function withFrontmatter({ title, slug, sidebarLabel, sidebarOrder, description 
   // page H1, so drop the source's leading H1 to avoid a duplicate heading.
   const trimmed = body.replace(/^\uFEFF?#[^\n]*\n+/, "");
   return lines.join("\n") + trimmed;
+}
+
+// stripTranscriptDirectives removes the `<!-- transcript: ... -->` comments the
+// doc replay test reads. They tell the test how to set up and check a block;
+// a reader has no use for them, and Markdown passes HTML comments straight
+// into the page source. Lines inside fenced code blocks are left alone.
+export function stripTranscriptDirectives(markdown) {
+  const out = [];
+  let fence = null;
+  let inDirective = false;
+  for (const line of markdown.split("\n")) {
+    const trimmed = line.trim();
+    if (inDirective) {
+      if (trimmed.endsWith("-->")) inDirective = false;
+      continue;
+    }
+    const f = trimmed.match(/^(```|~~~)/);
+    if (f) {
+      if (fence === null) fence = f[1];
+      else if (trimmed.startsWith(fence)) fence = null;
+      out.push(line);
+      continue;
+    }
+    if (fence === null && trimmed.startsWith("<!-- transcript:")) {
+      if (!trimmed.endsWith("-->")) inDirective = true;
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+// rewriteDocLinks turns a relative link to another published doc
+// (`[guide](index-and-freshness.md#anchor)`) into that page's clean route
+// (`/guides/index-and-freshness/#anchor`). On GitHub the .md link works; on
+// the site the same href would resolve under the current page's route and
+// 404. Links inside fenced code blocks and inline code are left alone, and so
+// is any link whose target isn't a published doc.
+export function rewriteDocLinks(markdown, fromSrc, pageList = pages) {
+  const routes = new Map(pageList.map((p) => [p.src, `/${slugFor(p.out)}/`]));
+  const fromDir = posix.dirname(fromSrc);
+  const rewrite = (text) =>
+    text.replace(/\]\(([^)\s#]+\.md)(#[^)\s]*)?\)/g, (m, target, frag = "") => {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) return m;
+      const route = routes.get(posix.normalize(posix.join(fromDir, target)));
+      return route ? `](${route}${frag})` : m;
+    });
+  const out = [];
+  let fence = null;
+  for (const line of markdown.split("\n")) {
+    const f = line.trim().match(/^(```|~~~)/);
+    if (f) {
+      if (fence === null) fence = f[1];
+      else if (line.trim().startsWith(fence)) fence = null;
+      out.push(line);
+      continue;
+    }
+    if (fence !== null) {
+      out.push(line);
+      continue;
+    }
+    // Rewrite only outside inline code spans.
+    out.push(line.split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part : rewrite(part))).join(""));
+  }
+  return out.join("\n");
 }
 
 // Each entry maps ONE user-facing source doc to ONE published page. The source
@@ -219,7 +286,8 @@ async function main() {
     // Publish at the clean slug derived from `out`; the file stays under the
     // private _generated/ staging dir but its URL drops that prefix.
     const slug = slugFor(page.out);
-    await writeFile(outPath, withFrontmatter({ ...page, slug }, body), "utf8");
+    const published = rewriteDocLinks(stripTranscriptDirectives(body), page.src);
+    await writeFile(outPath, withFrontmatter({ ...page, slug }, published), "utf8");
     console.log(`prepared ${page.src} -> _generated/${page.out} (published at /${slug}/)`);
   }
 
