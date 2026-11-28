@@ -22,6 +22,7 @@ opt-in.
 - [Curation health](https://okfctl.dev/guides/curation-health/): `lint`, `analyze`, and `--strict` in CI.
 - [Migrating to OKF v0.3](https://okfctl.dev/guides/migrating/): `migrate` plan, dry-run, then apply, for v0.1 and v0.2 bundles.
 - [OKF versions](https://okfctl.dev/guides/versions/): Older or unknown spec versions.
+- [Agent skills](https://okfctl.dev/guides/agent-skills/): okfctl's own addition to OKF. Four Agent Skills (`okf-authoring`, `okf-curation-health`, `okf-migrate-plan`, `okf-semantic-search`) ship as an Agent Plugins 1.0.0 package from the repo's root `plugin.json`; the `okfctl` binary is a separate install.
 
 ## Specification
 

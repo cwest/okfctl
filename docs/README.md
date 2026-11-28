@@ -21,6 +21,7 @@ Each guide works through one job:
 - [See how okfctl reads an older or unknown OKF version](guides/versions.md)
 - [Pull in remote bundles with `registry` and `connect`](guides/remote-sources.md)
 - [Extend okfctl with plugins](guides/plugins.md)
+- [Give an AI agent okfctl's skills](guides/agent-skills.md)
 
 The [command reference](commands/README.md) has an entry for each command, and
 a test checks it against the code. `okfctl <cmd> --help` prints the same text.
