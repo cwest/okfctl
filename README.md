@@ -108,7 +108,7 @@ $ printf '%s\n' '---' 'type: Recipe' 'title: Mulled wine' 'x-acme-owner: casey' 
 $ okfctl validate mykb
 OK: bundle conforms to the OKF spec floor
 $ okfctl node new concepts/cork.md --title "Cork" --bundle mykb
-okfctl: --type is required (OKF §4.1 / §11: every node needs a non-empty type)
+okfctl: --type is required: every node needs a non-empty type (OKF spec, "Frontmatter")
 ```
 
 `validate` passed the recipe because the spec tells a tool to accept types and

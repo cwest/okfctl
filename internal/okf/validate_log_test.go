@@ -229,7 +229,7 @@ func TestValidate_NonRootIndexEmptyBlockFails(t *testing.T) {
 	writeValidBundleShell(t, dir)
 	writeFile(t, dir, "sub/index.md", "---\n---\n\n# Sub\n")
 	f := validateBundleAt(t, dir)
-	if !hasFindingMessage(f, "sub/index.md", "index files contain no frontmatter (§8); only the bundle-root index may carry frontmatter (§8.1)") {
+	if !hasFindingMessage(f, "sub/index.md", "index files contain no frontmatter; only the bundle-root index may carry frontmatter (OKF spec, \"Index files\")") {
 		t.Errorf("V6: non-root empty block must FAIL §8; got %v", findingMessagesFor(f, "sub/index.md"))
 	}
 }

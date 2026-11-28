@@ -180,7 +180,7 @@ $ mkdir -p corp/gke
 $ printf -- '---\ntype: Concept\ntitle: GKE\n---\n\n# GKE\n' > corp/gke/index.md
 $ printf -- '---\ntype: Concept\ntitle: Overview\n---\n\n# Overview\n\nSee [GKE](gke/).\n' > corp/overview.md
 $ okfctl validate ./corp
-FAIL gke/index.md: index files contain no frontmatter (§8); only the bundle-root index may carry frontmatter (§8.1)
+FAIL gke/index.md: index files contain no frontmatter; only the bundle-root index may carry frontmatter (OKF spec, "Index files")
 okfctl: 1 conformance finding(s)
 $ okfctl node promote corp --dry-run
 would promote gke/index.md -> gke/gke.md

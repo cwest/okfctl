@@ -27,8 +27,8 @@ func newBundleCmd() *cobra.Command {
 		Use:   "init [dir]",
 		Short: "Create a bundle with index.md and log.md, declared OKF v0.3",
 		Long: "init creates a bundle in dir (the current directory if you leave dir off) and " +
-			"makes the directory when it's missing. It writes the two reserved files (OKF §3.1). " +
-			"The root index.md declares okf_version \"0.3\" in its frontmatter (§8.1, §12). " +
+			"makes the directory when it's missing. It writes the two files every bundle reserves. " +
+			"The root index.md declares okf_version \"0.3\" in its frontmatter. " +
 			"log.md starts with a placeholder line.\n\n" +
 			"There are no concept nodes at first. Add them with `okfctl node new`; index.md " +
 			"and log.md change with each node you add.\n\n" +
@@ -67,12 +67,12 @@ func newBundleCmd() *cobra.Command {
 		Short: "Show a bundle's node count and declared OKF version",
 		Long: "info prints three lines about the bundle in dir (the current directory by " +
 			"default): how many concept nodes it has, how many reserved files (index.md and " +
-			"log.md at each level, OKF §3.1), and the okf_version it declares (§12). In the " +
+			"log.md at each level), and the okf_version it declares. In the " +
 			"example wine/ gets an index.md of its own, so one node in a subdirectory makes " +
 			"three reserved files.\n\n" +
-			"The version comes from the frontmatter of the bundle-root index.md (§8.1). When " +
+			"The version comes from the frontmatter of the bundle-root index.md. When " +
 			"that has none, info reads the older .okf sidecar file. If neither declares one, " +
-			"info prints undeclared. okfctl then applies the v0.2 fallbacks §12.1 allows.\n\n" +
+			"info prints undeclared. okfctl then reads it the way a v0.2 bundle is read.\n\n" +
 			"info only reads. To find out if the bundle conforms, run `okfctl validate`.",
 		Example: "  $ okfctl bundle init cellar\n" +
 			"  Initialized OKF bundle in cellar\n" +

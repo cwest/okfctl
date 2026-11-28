@@ -144,7 +144,7 @@ func validateReservedIndex(path string, n *Node) []Finding {
 	if path != "index.md" {
 		// §8.1 bundle metadata is bundle-root-only; a non-root index may carry
 		// no frontmatter block at all (empty or keyed).
-		return append(out, Finding{Path: path, Message: "index files contain no frontmatter (§8); only the bundle-root index may carry frontmatter (§8.1)"})
+		return append(out, Finding{Path: path, Message: "index files contain no frontmatter; only the bundle-root index may carry frontmatter (OKF spec, \"Index files\")"})
 	}
 	// Bundle-root index (v0.3 §8.1): every key is optional, so an empty block
 	// or one without okf_version is conformant. Only a concept key the spec

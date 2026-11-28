@@ -1,18 +1,7 @@
 # Command reference
 
-**This page is generated from the command tree. Don't edit it by hand.**
-Regenerate it with `go generate ./cmd` (or `go run ./cmd/gendocs`); a
-CI check (`TestCommandReference_NoDrift`) fails when the committed file drifts
-from the binary, so the reference can't go stale.
-
-`okfctl <cmd> --help` is the authoritative, always-current form for any
-command — it prints the same description, flags, and runnable example straight
-from the binary. This page mirrors it in one place, one section per
-command, so it's browsable and linkable (README links to the `#okfctl-<cmd>`
-anchors below).
-
-Run `okfctl help` for the top-level list, or `okfctl <cmd> --help` for any
-entry below.
+This page lists every okfctl command with what it does, an example, and its
+flags. `okfctl <cmd> --help` prints the same entry in your terminal.
 
 ## okfctl analyze
 
@@ -20,11 +9,11 @@ Report where a bundle is thin, stale, or poorly connected
 
 analyze shows where a bundle is thin or stale or poorly connected, to help you pick what to write or check next. It prints a section for each question with the nodes that answer it, then a count of actionable signals.
 
-Coverage lists links to nodes no one has written, plus nodes shorter than --thin-lines lines and nodes with zero citations or one. Freshness lists nodes past their stale_after (§5.5) and nodes not checked in --aging-days days, plus time-sensitive nodes that have aged. Connectivity lists orphans and nodes with one link. Clusters lists any tag on --cluster-min or more nodes with no overview node. Structure lists titles and file names close enough to be one node. It also tallies the epistemic grades and status values it finds, for you to read.
+Coverage lists links to nodes no one has written, plus nodes shorter than `--thin-lines` lines and nodes with zero citations or one. Freshness lists nodes past their stale_after date and nodes not checked in `--aging-days` days, plus time-sensitive nodes that have aged. Connectivity lists orphans and nodes with one link. Clusters lists any tag on `--cluster-min` or more nodes with no overview node. Structure lists titles and file names close enough to be one node. It also tallies the epistemic grades and status values it finds, for you to read.
 
-It never edits a file. It exits 0 whenever the report completes, however many signals it finds. It has no --strict flag; lint --strict is the gate for CI.
+It never edits a file. It exits 0 whenever the report completes, however many signals it finds. It has no `--strict` flag; lint `--strict` is the gate for CI.
 
---json prints the same report for a script.
+`--json` prints the same report for a script.
 
 ```
 okfctl analyze [bundle-dir] [flags]
@@ -50,7 +39,7 @@ Flags:
       --cluster-min int                 min nodes sharing a tag to flag a synthesis cluster (default 3)
       --coverage-threshold int          min distinct nodes mentioning a term to report a coverage gap (default 3)
       --json                            emit machine-readable JSON instead of the human report
-      --no-ignore                       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore                       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --thin-lines int                  body line count below which a node is thin (default 15)
       --time-sensitive-fraction float   flag a time-sensitive node once its age >= fraction*aging-days (default 0.5); undated marked nodes are always flagged
 ```
@@ -65,9 +54,9 @@ Create a bundle or summarize one
 
 Show a bundle's node count and declared OKF version
 
-info prints three lines about the bundle in dir (the current directory by default): how many concept nodes it has, how many reserved files (index.md and log.md at each level, OKF §3.1), and the okf_version it declares (§12). In the example wine/ gets an index.md of its own, so one node in a subdirectory makes three reserved files.
+info prints three lines about the bundle in dir (the current directory by default): how many concept nodes it has, how many reserved files (index.md and log.md at each level), and the okf_version it declares. In the example wine/ gets an index.md of its own, so one node in a subdirectory makes three reserved files.
 
-The version comes from the frontmatter of the bundle-root index.md (§8.1). When that has none, info reads the older .okf sidecar file. If neither declares one, info prints undeclared. okfctl then applies the v0.2 fallbacks §12.1 allows.
+The version comes from the frontmatter of the bundle-root index.md. When that has none, info reads the older .okf sidecar file. If neither declares one, info prints undeclared. okfctl then reads it the way a v0.2 bundle is read.
 
 info only reads. To find out if the bundle conforms, run `okfctl validate`.
 
@@ -93,7 +82,7 @@ okf_version: 0.3 (declared in index.md)
 
 Create a bundle with index.md and log.md, declared OKF v0.3
 
-init creates a bundle in dir (the current directory if you leave dir off) and makes the directory when it's missing. It writes the two reserved files (OKF §3.1). The root index.md declares okf_version "0.3" in its frontmatter (§8.1, §12). log.md starts with a placeholder line.
+init creates a bundle in dir (the current directory if you leave dir off) and makes the directory when it's missing. It writes the two files every bundle reserves. The root index.md declares okf_version "0.3" in its frontmatter. log.md starts with a placeholder line.
 
 There are no concept nodes at first. Add them with `okfctl node new`; index.md and log.md change with each node you add.
 
@@ -152,7 +141,7 @@ okfctl completion fish > ~/.config/fish/completions/okfctl.fish
 
 Read and write okfctl's own settings
 
-config reads and writes config.json, okfctl's settings file. Set $OKFCTL_CONFIG_HOME to choose its directory; without it okfctl uses the okfctl directory under your OS's user config directory. Plugins read the file too (okfctl-search looks up model_path there). Names you save with `okfctl registry` go in it as keys that start with `registry.`. No bundle content lands in it.
+config reads and writes config.json, okfctl's settings file. Set $OKFCTL_CONFIG_HOME to choose its directory; without it okfctl uses the okfctl directory under your OS's user config directory. Plugins read the file too (okfctl-search looks up model_path there). Names you save with `okfctl registry` go in it as keys that start with `registry.`.
 
 
 ### okfctl config get
@@ -245,7 +234,7 @@ eval checks how far you can trust a bundle's nodes, using the four TACA dimensio
 
 eval transparency is the gate. It looks for a grade and citations on each node and makes sure citations to other nodes in the bundle resolve. Put it in CI.
 
-eval sample is for the other three. It picks nodes and writes a worksheet with what okfctl could read from each one, leaving the judgment blank for you to fill in, by hand or with a model you run yourself. okfctl never judges a claim true or false. It would have to read the source or call a model to do it.
+eval sample is for the other three. It picks nodes and writes a worksheet with what okfctl could read from each one, leaving the judgment blank for you to fill in, by hand or with a model you run yourself.
 
 
 ### okfctl eval sample
@@ -256,7 +245,7 @@ sample picks a few nodes and writes a worksheet for the three checks okfctl can'
 
 okfctl copies in everything it can read from each node (title, grades, trust tier, sources, candidate claims) and leaves the answer slots empty. You fill them in by hand or with a model.
 
-On a pull request, use --changed-since <ref> to take the nodes changed since that git ref. Otherwise --sample N takes N at random. Run it again with the same --seed to get the same nodes back. With neither flag you get nothing. JSON is the default. Use --format md for a worksheet people will read.
+On a pull request, use `--changed-since` `<ref>` to take the nodes changed since that git ref. Otherwise `--sample` N takes N at random. Run it again with the same `--seed` to get the same nodes back. With neither flag you get nothing. JSON is the default. Use `--format` md for a worksheet people will read.
 
 ```
 okfctl eval sample [bundle-dir] [flags]
@@ -277,7 +266,7 @@ Flags:
 ```
       --changed-since string   sample only nodes changed since this git ref (e.g. origin/main)
       --format string          output format: json (machine eval-set) or md (human worksheet) (default "json")
-      --no-ignore              walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore              walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --sample int             size of a deterministic random sample (ignored when --changed-since is set)
       --seed int               seed for reproducible --sample selection (default: a fixed seed)
 ```
@@ -287,7 +276,7 @@ Flags:
 
 Check that each node has a grade and citations, and that internal citations resolve
 
-transparency checks that each node shows where it came from. It prints one line per finding, then a count. It exits 0 by default. With --strict it exits 1 on any finding.
+transparency checks that each node shows where it came from. It prints one line per finding, then a count. It exits 0 by default. With `--strict` it exits 1 on any finding.
 
 It never edits a file.
 
@@ -325,7 +314,7 @@ Flags:
 ```
       --grade-vocabulary-floor int   min nodes carrying a grade value for it to count as corpus vocabulary (default 2)
       --json                         emit findings as a machine-readable JSON array (sorted path, then check)
-      --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --strict                       exit non-zero if there are any findings (default: advisory, exit 0)
 ```
 
@@ -339,9 +328,9 @@ Export the bundle's link graph
 
 Print the link graph as JSON or Graphviz DOT
 
-graph export prints the bundle's link graph for another tool to draw or check. Each node is a concept with its path, title, type, and top-level directory. Orphans are flagged. Each edge is a link or path field from one concept to another (§6.4).
+graph export prints the bundle's link graph for another tool to draw or check. Each node is a concept with its path, title, type, and top-level directory. Orphans are flagged. Each edge is a link or path field from one concept to another.
 
-JSON is the default. --format dot writes Graphviz DOT. Pipe that to dot -Tsvg for a picture. It never edits a file.
+JSON is the default. `--format` dot writes Graphviz DOT. Pipe that to dot -Tsvg for a picture. It never edits a file.
 
 ```
 okfctl graph export [bundle-dir] [flags]
@@ -364,7 +353,7 @@ Flags:
 
 ```
       --format string   output format: json or dot (default "json")
-      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -377,17 +366,15 @@ Rebuild or check the generated index.md files
 
 Rewrite every index.md to list the bundle's current nodes
 
-build writes an index.md into the bundle root and into each directory under it that has concept nodes in it (OKF §8). Each lists its directory's nodes by title (plus the description where a node has one) and then links to the subdirectories. In the example a node moved with mv(1) leaves the index stale: check exits 1 until build fixes it.
+build writes an index.md into the bundle root and into each directory under it that has concept nodes in it. Each lists its directory's nodes by title (plus the description where a node has one) and then links to the subdirectories. In the example a node moved with mv(1) leaves the index stale: check exits 1 until build fixes it.
 
-You'll seldom need it.
+You'll seldom need it: six node commands (new, mv, rm, edit, refresh, promote) rebuild the index when they finish. build is for the times you add, move, or delete node files yourself.
 
-Six node commands (new, mv, rm, edit, refresh, promote) rebuild the index when they finish. build is for the times you add, move, or delete node files yourself.
+Each subdirectory's link ends with a short summary (concept count, types, the tags common to most of its nodes, a subtree total for deeper trees) that tells you what a branch holds. `--shape-tag-min` and `--shape-tag-max` tune the tag list. `--no-shape` drops the summary.
 
-Each subdirectory's link ends with a short summary (concept count, types, the tags common to most of its nodes, a subtree total for deeper trees) that tells you what a branch holds. --shape-tag-min and --shape-tag-max tune the tag list. --no-shape drops the summary.
+A rebuild keeps the root index.md's frontmatter (where the bundle's okf_version, title, and description live) and its H1, plus any description you add after a subdirectory link. Everything else in each index.md okfctl wrote is rewritten from scratch, and an index.md okfctl wrote in a directory with no nodes left is deleted.
 
-Only the root index.md's frontmatter survives a rebuild (that frontmatter is where the bundle's okf_version, title, and description live, §8.1). Everything below it in each index.md okfctl wrote is rewritten from scratch, and an index.md okfctl wrote in a directory with no nodes left is deleted.
-
-An index.md with anything okfctl doesn't write (an intro paragraph, notes, your own heading, frontmatter on a subdirectory index) is left alone: build names it on stderr and exits 1. Move the prose into a node, or rerun with --overwrite-hand-written to replace the file (the root frontmatter and H1 still survive). A subdirectory index.md with frontmatter is a concept stored where §8 puts an index (validate fails it); `okfctl node promote` moves it out of the way first.
+An index.md with anything okfctl doesn't write (an intro paragraph, notes, your own heading, frontmatter on a subdirectory index) is left alone: build names it on stderr and exits 1. Move the prose into a node, or rerun with `--overwrite-hand-written` to replace the file (the root frontmatter and H1 still survive). A subdirectory index.md with frontmatter is a concept stored where the spec puts an index (validate fails it); `okfctl node promote` moves it out of the way first.
 
 ```
 okfctl index build [dir] [flags]
@@ -422,7 +409,7 @@ okf_version: "0.3"
 Flags:
 
 ```
-      --no-ignore                walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore                walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --no-shape                 omit the subdirectory shape suffix (concept count, types, shared tags, subtree total)
       --overwrite-hand-written   also rewrite (or remove) index.md files okfctl did not generate; the bundle-root frontmatter and H1 are still kept
       --shape-tag-max int        cap the shared-tag list at this many tags (most-shared-first, ellipsis on truncation) (default 12)
@@ -434,13 +421,13 @@ Flags:
 
 Exit 1 if any index.md is out of date, without writing
 
-check renders each index.md the way `okfctl index build` would and compares the result with what's on disk (OKF §8). It writes nothing. When every file matches it prints "OK: index.md is current" and exits 0. Otherwise it names the first file that's missing, stale, or left in a directory with no nodes, then exits 1. In the example the node written with printf hasn't reached the index.
+check renders each index.md the way `okfctl index build` would and compares the result with what's on disk. It writes nothing. When every file matches it prints "OK: index.md is current" and exits 0. Otherwise it names the first file that's missing, stale, or left in a directory with no nodes, then exits 1. In the example the node written with printf hasn't reached the index.
 
-Put check in CI. lint --strict won't flag a stale index.
+Put check in CI: lint `--strict` won't flag a stale index.
 
-Pass the --shape-tag-min, --shape-tag-max, and --no-shape flags you built with. Build with --no-shape and check with the default flags: any index that links a subdirectory reads as stale.
+Pass the `--shape-tag-min`, `--shape-tag-max`, and `--no-shape` flags you built with. Build with `--no-shape` and check with the default flags: any index that links a subdirectory reads as stale.
 
-check doesn't fix anything. build does. When the file at fault is one okfctl didn't write, the report says so: build leaves that file alone, so fix it by hand or rebuild with --overwrite-hand-written.
+check doesn't fix anything. build does. When the file at fault is one okfctl didn't write, the report says so: build leaves that file alone, so fix it by hand or rebuild with `--overwrite-hand-written`.
 
 ```
 okfctl index check [dir] [flags]
@@ -465,7 +452,7 @@ OK: index.md is current
 Flags:
 
 ```
-      --no-ignore           walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore           walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --no-shape            omit the subdirectory shape suffix (concept count, types, shared tags, subtree total)
       --shape-tag-max int   cap the shared-tag list at this many tags (most-shared-first, ellipsis on truncation) (default 12)
       --shape-tag-min int   a shared tag prints only when at least this many of a directory's own concepts carry it (default 2)
@@ -476,9 +463,9 @@ Flags:
 
 Report what a curator should look at: orphans, unlinked mentions, broken links, hygiene
 
-lint reports what a careful curator would want a second look at. You can pass validate with a node no other node links to, or with a node that names another and doesn't link it. lint prints one line per finding, then a count. It exits 0 by default. Run lint --strict in CI and it exits 1 on any finding.
+lint reports what a careful curator would want a second look at. You can pass validate with a node no other node links to, or with a node that names another and doesn't link it. lint prints one line per finding, then a count. It exits 0 by default. Run lint `--strict` in CI and it exits 1 on any finding.
 
-It never edits a file. None of its findings makes a bundle non-conformant under §11.1. These are its checks:
+It never edits a file. No finding makes a bundle fail the spec, so validate can pass where lint doesn't. These are its checks:
 
     orphan                   nothing links to the node, not index.md or log.md either
     missing-xref             the body names another node's title but doesn't link it
@@ -489,21 +476,21 @@ It never edits a file. None of its findings makes a bundle non-conformant under 
     type-hygiene             type values that differ only by case or a plural s
     tag-hygiene              tags that fold to one spelling (case, separators, or a
                              plural of a tag already in use)
-    status-lifecycle         a status §5.4 doesn't define, so the node isn't stable
+    status-lifecycle         a status the spec doesn't define, so the node isn't stable
     spec-version             a per-node okf_spec_version key (the version belongs
-                             on the bundle-root index.md, §8.1)
-    source-missing-resource  a sources entry with no resource (§5.1)
-    timestamp-form           a §5 timestamp that's neither an RFC 3339 date-time
+                             on the bundle-root index.md)
+    source-missing-resource  a sources entry with no resource
+    timestamp-form           a timestamp that's neither an RFC 3339 date-time
                              with an offset nor a plain date
-    verified-event           a verified event missing by or at (§5.2)
+    verified-event           a verified event missing by or at
     superseded-by            a superseded_by that finds no concept, or sits on a
                              node that isn't deprecated
     footnote-definition      a footnote label defined twice, or a definition with
-                             no text (§4.2)
+                             no text
 
-A link to a file that exists nowhere isn't a finding. The spec treats it as knowledge no one has written (§6.1). analyze lists it under coverage. The two hygiene checks group spellings that look alike, but two tags can look alike and still mean different things. Read the finding first and rename later. An unparseable stale_after gets a timestamp-form finding and never counts as fresh (§5.5).
+A link to a file that exists nowhere isn't a finding. The spec treats it as knowledge no one has written yet. analyze lists it under coverage. The two hygiene checks group spellings that look alike, but two tags can look alike and still mean different things. Read the finding first and rename later. An unparseable stale_after gets a timestamp-form finding and never counts as fresh.
 
---semantic adds two checks that read the index okfctl-search index build writes. similar-unlinked flags two nodes that read alike with no link between them. no-semantic-neighbors flags a node with nothing close to it. Nodes added since the last build aren't in the index. lint can't check them and names them in one stale-index finding. lint loads no model to do this. It reads the index. With no index on disk, lint exits 1 and says to build one.
+`--semantic` adds two checks that read the index okfctl-search index build writes. similar-unlinked flags two nodes that read alike with no link between them. no-semantic-neighbors flags a node with nothing close to it. Nodes added since the last build aren't in the index. lint can't check them and names them in one stale-index finding. lint loads no model to do this. It reads the index. With no index on disk, lint exits 1 and says to build one.
 
 ```
 okfctl lint [bundle-dir] [flags]
@@ -529,11 +516,11 @@ Flags:
 
 ```
       --coverage-threshold int       min distinct nodes that must mention a term to report a coverage gap (default 3)
-      --isolation-floor float        score a node's best neighbor must reach to count as connected (default 0.20)
+      --isolation-floor float        score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)
       --json                         emit findings as a machine-readable JSON array (sorted path, then check) instead of the human report
-      --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --semantic                     also run similarity checks against the index built by 'okfctl-search index build'
-      --similarity-threshold float   cosine score at/above which two unlinked nodes are reported (default 0.80; implies --semantic data)
+      --similarity-threshold float   cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)
       --strict                       exit non-zero if there are any findings (default: advisory, exit 0)
 ```
 
@@ -547,11 +534,11 @@ Add to or print the bundle's log.md change history
 
 Add a line to today's entry in log.md
 
-append adds --message as one line under today's date in the log.md at the root of dir (the current directory by default), and writes today's date heading first if the log doesn't have one, because dates run newest first (OKF §9). No log.md? append creates it. The example prints <DATE> where your run prints today's date.
+append adds `--message` as one line under today's date in the log.md at the root of dir (the current directory by default), and writes today's date heading first if the log doesn't have one, because dates run newest first. No log.md? append creates it. In the example, `<DATE>` stands for today's date.
 
 You need it only for changes made outside okfctl. Six node commands (new, mv, rm, edit, refresh, promote) write their own line.
 
-Whatever sits above the first date heading, your title included, is left alone. The placeholder line `okfctl bundle init` wrote goes away, and older okfctl bullets with their date inline move under a date heading of their own. Only the first line of a message gets in. Leave off --message and append exits 1.
+Whatever sits above the first date heading, your title included, is left alone. The placeholder line `okfctl bundle init` wrote goes away, and older okfctl bullets with their date inline move under a date heading of their own. Only the first line of a message gets in. Leave off `--message` and append exits 1.
 
 ```
 okfctl log append [dir] [flags]
@@ -582,9 +569,9 @@ Flags:
 
 Print log.md as it is on disk
 
-show prints the root log.md of dir (the current directory by default) byte for byte, to read or to pipe into another tool. In the example two nodes get created and one gets moved. All three land under one date heading, newest first (OKF §9).
+show prints the root log.md of dir (the current directory by default) byte for byte, to read or to pipe into another tool. In the example two nodes get created and one gets moved. All three land under one date heading, newest first.
 
-show never writes. It won't reformat the file or check it against §9; `okfctl validate` does that. A log.md in a subdirectory is ignored. With no log.md at all, show prints nothing and exits 0.
+show never writes. It won't reformat the file or check its layout; `okfctl validate` does that. A log.md in a subdirectory is ignored. With no log.md at all, show prints nothing and exits 0.
 
 ```
 okfctl log show [dir]
@@ -615,13 +602,13 @@ $ okfctl log show diary
 
 Upgrade a v0.1 or v0.2 bundle to OKF v0.3: plan, preview, apply
 
-migrate moves a bundle that declares OKF v0.1 or v0.2 (or none) to v0.3 in place. Run it twice. The first run writes a plan file and changes nothing else. The next one, with --apply, makes those edits and declares okf_version "0.3" in the bundle-root index.md (§8.1). Then it validates the result. With --dry-run, apply prints the diff it would write and writes nothing.
+migrate moves a bundle that declares OKF v0.1 or v0.2 (or none) to v0.3 in place. Run it twice. The first run writes a plan file and changes nothing else. The next one, with `--apply`, makes those edits and declares okf_version "0.3" in the bundle-root index.md. Then it validates the result. With `--dry-run`, apply prints the diff it would write and writes nothing.
 
-A rule makes each edit. For a v0.1 bundle (Appendix B), timestamp turns into generated.at. Any body # Citations entry that names one follow-able resource is copied to the sources list, titled with the cited work's name when the entry marks one (never the full entry text, §5.1). An entry with no URL but one DOI, arXiv id, PubMed id, or ISBN (checksum verified) gets a resource built from it, offline: doi.org, arxiv.org, pubmed.ncbi.nlm.nih.gov, or openlibrary.org. Nothing is fetched to check it. Each converted entry's source gets an id (its plain key, else its list number, else cite-<n>; unique with case folded), the entry's full text becomes the footnote definition [^id], and body [k] references become [^id] (§5.1, §4.2). A source title that holds its whole entry is cut to the work's name, or removed when the entry names none, once that footnote holds the text. A title that opens with the entry's [key] but was annotated past the entry's text has that text added to the footnote first, then is cut the same way. An entry that names two or more resources is split into one source per resource (a code-span URL counts only when the entry names no resource outside code and the span is that URL alone), with ids <id>, <id>-2, <id>-3; the first holds the full entry text as its footnote, a later one its link text or resource, and each body [k] becomes [^id][^id-2]... A resource that two entries name stays one source: the first entry that names it alone owns it (else the first that splits), and every other entry's [k] cites that source's id too; an entry splits into the parts it owns, and its first owned part holds its text. Once every entry's text opens the footnote definition of one of its sources (alone, or followed by a moved title annotation) and every resource it names is a source's resource, the body # Citations list is removed (§4.2); otherwise it stays. The v0.2 changes (§13.1) give a leading / to any link or path field that resolves only from the bundle root (§12.1). It then points at the same file under v0.3 (§6). They also respell a §5 timestamp that has an offset but isn't in RFC 3339 form.
+A rule makes each edit. For a v0.1 bundle, timestamp turns into generated.at. Any body # Citations entry that names one follow-able resource is copied to the sources list, titled with the cited work's name when the entry marks one (never the full entry text). An entry with no URL but one DOI, arXiv id, PubMed id, or ISBN (checksum verified) gets a resource built from it, offline: doi.org, arxiv.org, pubmed.ncbi.nlm.nih.gov, or openlibrary.org. Nothing is fetched to check it. Each converted entry's source gets an id (its plain key, else its list number, else `cite-<n>`; unique with case folded), the entry's full text becomes the footnote definition [^id], and body [k] references become [^id]. A source title that holds its whole entry is cut to the work's name, or removed when the entry names none, once that footnote holds the text. A title that opens with the entry's [key] but was annotated past the entry's text has that text added to the footnote first, then is cut the same way. An entry that names two or more resources is split into one source per resource (a code-span URL counts only when the entry names no resource outside code and the span is that URL alone), with ids `<id>`, `<id>-2`, `<id>-3`; the first holds the full entry text as its footnote, a later one its link text or resource, and each body [k] becomes [^id][^id-2]... A resource that two entries name stays one source: the first entry that names it alone owns it (else the first that splits), and every other entry's [k] cites that source's id too; an entry splits into the parts it owns, and its first owned part holds its text. Once every entry's text opens the footnote definition of one of its sources (alone, or followed by a moved title annotation) and every resource it names is a source's resource, the body # Citations list is removed; otherwise it stays. For v0.3, a leading / goes on any link or path field that resolves only from the bundle root, so it still points at the same file. A timestamp that has an offset but isn't in RFC 3339 form is respelled.
 
-Judgment items are the cases no rule can settle. prose-citation marks a citation with no resource, or whose every resource another entry owns, so it names no work of its own (§5.1). missing-actor marks a timestamp rename with no actor (§7). timestamp-no-offset is a date-time with no offset (§5, §13.2), and timestamp-invalid is a §5 value where no date can be found. source-title-unnamed marks an entry whose untitled source gets no name, source-title-conflict one that names a different work than its source's title, and source-title-unpreserved a whole-entry title kept because no footnote holds its text. citation-ref-unclear marks a body [k] near the word "brief", "citation", or "node", or a link, in the same paragraph, list item, or table row, or the label of an undefined [text][k], or a [k] that opens a line before a colon ([^k]: would be a footnote definition); citation-unattached a second entry for one resource, and source-id-collision a node whose ids would collide. citations-kept marks a # Citations list that removing would lose something from, and names each entry and what it would lose. All of them wait for you to decide them. To resolve a prose-citation item, write a "resource" (an absolute URL, a bundle path, or a plain-words scope descriptor, §5.1), and optionally a "title", on the item in the plan file, and plan again with --resolve <that plan>: the entry converts like any other. Apply refuses a plan whose items carry a resource it has not planned. While a prose-citation or missing-actor item is left, apply holds the version: those items need the v0.1 fallbacks §12.1 grants only to bundles declaring 0.2 or older (or nothing). --force-declare on the first run overrides the hold.
+Judgment items are the cases no rule can settle. prose-citation marks a citation with no resource, or whose every resource another entry owns, so it names no work of its own. missing-actor marks a timestamp rename with no actor. timestamp-no-offset is a date-time with no offset, and timestamp-invalid is a timestamp where no date can be found. source-title-unnamed marks an entry whose untitled source gets no name, source-title-conflict one that names a different work than its source's title, and source-title-unpreserved a whole-entry title kept because no footnote holds its text. citation-ref-unclear marks a body [k] near the word "brief", "citation", or "node", or a link, in the same paragraph, list item, or table row, or the label of an undefined [text][k], or a [k] that opens a line before a colon ([^k]: would be a footnote definition); citation-unattached a second entry for one resource, and source-id-collision a node whose ids would collide. citations-kept marks a # Citations list that removing would lose something from, and names each entry and what it would lose. All of them wait for you to decide them. To resolve a prose-citation item, write a "resource" (an absolute URL, a bundle path, or a plain-words scope descriptor), and optionally a "title", on the item in the plan file, and plan again with `--resolve` `<that plan>`: the entry converts like any other. Apply refuses a plan whose items carry a resource it has not planned. While a prose-citation or missing-actor item is left, apply holds the version: okfctl reads those items the old way only in a bundle that declares 0.2 or older (or nothing). `--force-declare` on the first run overrides the hold.
 
-migrate never refuses a bundle on v0.3, on a later version, or on one okfctl doesn't know. It never rewrites one to an older version (§12). No step needs a model.
+migrate never refuses a bundle on v0.3, on a later version, or on one okfctl doesn't know. It never rewrites one to an older version.
 
 ```
 okfctl migrate <bundle> [flags]
@@ -648,8 +635,8 @@ Flags:
 ```
       --apply                 phase 2: read the plan and apply it (default is phase 1: plan only)
       --dry-run               with --apply: write nothing; print the diff the real apply would write
-      --force-declare         phase 1: declare v0.3 even while prose-citation or missing-actor items remain (they lose the §12.1 fallback)
-      --generated-by string   actor (§7) recorded as generated.by for each timestamp rename
+      --force-declare         phase 1: declare v0.3 even while prose-citation or missing-actor items remain (okfctl then stops reading them the v0.2 way)
+      --generated-by string   actor (who or what made the change) recorded as generated.by for each timestamp rename
       --plan string           migration plan file (written in phase 1, read in phase 2) (default "migrate-plan.json")
       --resolve string        phase 1: plan file whose prose-citation items carry a resource (and optional title) to convert those entries with; may be the --plan file itself
 ```
@@ -664,13 +651,13 @@ Create, move, remove, edit, and read concept nodes
 
 Open a node in your editor, then validate and log the change
 
-edit opens the node at <path> in your editor and waits for it to close. The editor is $OKFCTL_EDITOR, then $VISUAL, then $EDITOR (vi if none is set). The .md suffix is optional. In the example the editor is true: it exits right away.
+edit opens the node at `<path>` in your editor and waits for it to close. The editor is $OKFCTL_EDITOR, then $VISUAL, then $EDITOR (vi if none is set). The .md suffix is optional. The example sets OKFCTL_EDITOR=true, a program that exits at once, as if you closed the editor without changing anything.
 
-After the editor closes, edit validates the whole bundle (OKF §11.1) and, if that passes with the node's type still set, sets modified to now, adds "edited <path>" to log.md, and rebuilds each index.md. created stays as it was. A node changed in your editor without okfctl keeps its old modified date. validate reports that later as git drift.
+After the editor closes, edit validates the whole bundle and, if that passes with the node's type still set, sets modified to now, adds "edited `<path>`" to log.md, and rebuilds each index.md. created stays as it was. A node changed in your editor without okfctl keeps its old modified date. validate reports that later as git drift.
 
-A failed check prints the findings and exits 1. So does an emptied type (the file is no longer a concept, §3.2). Either way your change stays on disk and nothing else is touched. Fix it and run edit again.
+A failed check prints the findings and exits 1. So does an emptied type (the file is no longer a concept). Either way your change stays on disk and nothing else is touched. Fix it and run edit again.
 
-The variable's whole value is taken as one program name. OKFCTL_EDITOR="code --wait" fails. Put the arguments in a short script and name the script there.
+The variable's whole value is taken as one program name. `OKFCTL_EDITOR="code --wait"` fails. Put the arguments in a short script and name the script there.
 
 edit won't open index.md or log.md.
 
@@ -706,9 +693,9 @@ Flags:
 
 List every concept node with its type, sorted by path
 
-list prints one line per concept node in the bundle given by --bundle (the current directory by default), sorted by path, with the node's type in the second column (PRD §7.3). Use it to see what a bundle holds, or to find nodes of one type with grep.
+list prints one line per concept node in the bundle given by `--bundle` (the current directory by default), sorted by path, with the node's type in the second column. Use it to see what a bundle holds, or to find nodes of one type with grep.
 
-index.md and log.md never appear (OKF §3.1). Neither does a .md file with no type, such as a README.md. The spec doesn't count those as concepts (§3.2), and `okfctl validate` warns about them. list only reads.
+index.md and log.md never appear. Neither does a .md file with no type, such as a README.md. The spec doesn't count those as concepts, and `okfctl validate` warns about them. list only reads.
 
 ```
 okfctl node list [flags]
@@ -740,13 +727,13 @@ Flags:
 
 Move or rename a node and rewrite every link that points at it
 
-mv takes the node at <old> to <new> in the bundle --bundle names (the current directory by default, with the .md suffix optional on either path). Links find their target by path (OKF §6). So mv rewrites each link in the bundle that pointed at the old path, README files included: one that started with / still starts with / while a relative one gets worked out again from its own file. Then mv adds "moved <old> -> <new>" to log.md and rebuilds each index.md.
+mv takes the node at `<old>` to `<new>` in the bundle `--bundle` names (the current directory by default, with the .md suffix optional on either path). Links find their target by path. So mv rewrites each link in the bundle that pointed at the old path, README files included: one that started with / still starts with / while a relative one gets worked out again from its own file. Then mv adds "moved `<old>` -> `<new>`" to log.md and rebuilds each index.md.
 
-Try --dry-run first: it prints the move and each rewrite with nothing written.
+Try `--dry-run` first: it prints the move and each rewrite with nothing written.
 
 The links in the moved node stay as written. Relative ones that worked from the old directory can point at nothing from the new one. `okfctl lint` reports them as broken-link.
 
-With a file at <new>, mv exits 1 and changes nothing. It won't move index.md or log.md, nor put a node at either name.
+With a file at `<new>`, mv exits 1 and changes nothing. It won't move index.md or log.md, nor put a node at either name.
 
 ```
 okfctl node mv <old> <new> [flags]
@@ -783,11 +770,11 @@ Flags:
 
 Create a concept node, then update log.md and index.md
 
-new writes a concept node at <path> in the bundle --bundle names (the current directory by default). The .md suffix is optional. You have to pass --type (a file with no type isn't a concept, OKF §4.1, §3.2). Any value works. The spec leaves the list of types open. The node gets that type and created and modified timestamps, plus the --title if you gave one. With no title, the heading is the file name.
+new writes a concept node at `<path>` in the bundle `--bundle` names (the current directory by default). The .md suffix is optional. You have to pass `--type` (a file with no type isn't a concept). Any value works. The spec leaves the list of types open. The node gets that type and created and modified timestamps, plus the `--title` if you gave one. With no title, the heading is the file name.
 
-Then new adds "created <path>" to log.md and rebuilds each index.md, and that's why `okfctl index check` passes right after. If the --bundle directory is missing, new makes it and declares no okf_version.
+Then new adds "created `<path>`" to log.md and rebuilds each index.md, and that's why `okfctl index check` passes right after. If the `--bundle` directory is missing, new makes it and declares no okf_version.
 
-With a type template for --type in the bundle, the node starts from that template's fields and body headings (PRD §9.3). Templates live in the bundle itself or in another bundle named by the .okf templates key or --templates-from (PRD §9.2). Run `okfctl template list` to see them.
+With a type template for `--type` in the bundle, the node starts from that template's fields and body headings. Templates live in the bundle itself or in another bundle named by the .okf templates key or `--templates-from`. Run `okfctl template list` to see them.
 
 Overwriting a node, writing outside the bundle, and a path that starts with a dot all exit 1.
 
@@ -804,7 +791,7 @@ Example:
 $ okfctl bundle init shelf
 Initialized OKF bundle in shelf
 $ okfctl node new tannin --bundle shelf
-okfctl: --type is required (OKF §4.1 / §11: every node needs a non-empty type)
+okfctl: --type is required: every node needs a non-empty type (OKF spec, "Frontmatter")
 $ okfctl node new tannin --type Concept --title Tannin --bundle shelf
 Created shelf/tannin.md
 $ cat shelf/tannin.md
@@ -824,9 +811,9 @@ Flags:
 
 ```
       --bundle string           bundle directory to operate on (default ".")
-      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key (PRD §9.2)
+      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key
       --title string            title for the new node (omitted from frontmatter when empty)
-      --type string             type to assign the new node (required; any non-empty value, OKF §4.1)
+      --type string             type to assign the new node (required; any non-empty value)
 ```
 
 
@@ -834,11 +821,11 @@ Flags:
 
 Turn each subdirectory index.md that holds a concept into its own node
 
-promote fixes a concept written as a subdirectory's index.md, which validate fails. OKF §8 says an index file there has no frontmatter. promote moves each one to a node beside it named after the directory, so grape/index.md turns into grape/grape.md. --name picks another name. The body and created carry over as they were. Links to the old place get rewritten in both spellings, grape/index.md and grape/. One log.md line goes in per move. Then the index is rebuilt and grape/index.md is a generated list again.
+promote fixes a concept written as a subdirectory's index.md, which validate fails. The spec says an index file there has no frontmatter. promote moves each one to a node beside it named after the directory, so grape/index.md turns into grape/grape.md. `--name` picks another name. The body and created carry over as they were. Links to the old place get rewritten in both spellings, grape/index.md and grape/. One log.md line goes in per move. Then the index is rebuilt and grape/index.md is a generated list again.
 
---dry-run prints each move and rewrite with nothing written.
+`--dry-run` prints each move and rewrite with nothing written.
 
-Run promote first. A rebuild deletes a subdirectory index.md, frontmatter and all, when its directory holds no other node. index build rebuilds, and so does each node command that changes the bundle. The root index.md isn't touched; §8.1 lets it hold bundle metadata. A taken target name makes promote exit 1 with nothing changed.
+Run promote first. A rebuild deletes a subdirectory index.md, frontmatter and all, when its directory holds no other node. index build rebuilds, and so does each node command that changes the bundle. The root index.md isn't touched; the spec lets it hold bundle metadata. A taken target name makes promote exit 1 with nothing changed.
 
 ```
 okfctl node promote <bundle> [flags]
@@ -854,7 +841,7 @@ $ mkdir handbook/grape
 $ printf -- '---\ntype: Concept\ntitle: Grape\n---\n\nThe fruit.\n' > handbook/grape/index.md
 $ printf -- '---\ntype: Concept\ntitle: Tannin\n---\n\nTannin comes from [grape](grape/) skins.\n' > handbook/tannin.md
 $ okfctl validate handbook
-FAIL grape/index.md: index files contain no frontmatter (§8); only the bundle-root index may carry frontmatter (§8.1)
+FAIL grape/index.md: index files contain no frontmatter; only the bundle-root index may carry frontmatter (OKF spec, "Index files")
 okfctl: 1 conformance finding(s)
 $ okfctl node promote --dry-run handbook
 would promote grape/index.md -> grape/grape.md
@@ -881,11 +868,11 @@ Flags:
 
 Set modified to each node's last git commit date
 
-refresh fixes the git drift `okfctl validate` warns about: a node whose modified timestamp disagrees with the day git last committed it. Each drifting node gets that commit day as its modified date and a "refreshed <path>" line in log.md. The index is rebuilt once at the end. created and the body don't change. Put a path after the bundle to fix one node.
+refresh fixes the git drift `okfctl validate` warns about: a node whose modified timestamp disagrees with the day git last committed it. Each drifting node gets that commit day as its modified date and a "refreshed `<path>`" line in log.md. The index is rebuilt once at the end. created and the body don't change. Put a path after the bundle to fix one node.
 
-The example commits a node created today with a January date. validate warns. --dry-run lists the change and writes nothing. After refresh makes it, validate passes. Outside a git repository nothing drifts, and refresh exits 0 having done nothing.
+The example commits a node created today with a January date. validate warns. `--dry-run` lists the change and writes nothing. After refresh makes it, validate passes. Outside a git repository nothing drifts, and refresh exits 0 having done nothing.
 
-A bulk commit (a migration, a reformat) is the case to watch. Refreshing from it would stamp its date on every node it touched and wipe out their real history. So refresh stops when one commit accounts for half or more of a plan of 10 or more changes: it exits 1 and prints the commit's SHA. Add that SHA to .okf-drift-ignore-revs in the bundle root (it works like git blame --ignore-revs-file) and drift looks past the commit to the one before. --yes refreshes anyway.
+A bulk commit (a migration, a reformat) is the case to watch. Refreshing from it would stamp its date on every node it touched and wipe out their real history. So refresh stops when one commit accounts for half or more of a plan of 10 or more changes: it exits 1 and prints the commit's SHA. Add that SHA to .okf-drift-ignore-revs in the bundle root (it works like git blame `--ignore-revs-file`) and drift looks past the commit to the one before. `--yes` refreshes anyway.
 
 ```
 okfctl node refresh <bundle> [path] [flags]
@@ -925,13 +912,13 @@ Flags:
 
 Delete a node and list the nodes it leaves with no inbound links
 
-rm deletes the node at <path> from the bundle --bundle names (the current directory by default). The .md suffix is optional. Then it adds "removed <path>" to log.md, rebuilds each index.md, and prints the orphans: nodes the deleted one linked to that nothing else links to now (OKF §6.4). In the example oak was tannin's only link.
+rm deletes the node at `<path>` from the bundle `--bundle` names (the current directory by default). The .md suffix is optional. Then it adds "removed `<path>`" to log.md, rebuilds each index.md, and lists as orphaned each node the deleted one linked to that no other node links to now. Its directory's index.md still lists it, so lint doesn't report it as an orphan. In the example oak was tannin's only link.
 
-Run it with --dry-run first to print the same list and leave the node in place.
+Run it with `--dry-run` first to print the same list and leave the node in place.
 
-Links that pointed at the deleted node stay as they were. The spec allows a broken link (§6.1, §11.2), and afterward validate and lint pass. Only `okfctl analyze` mentions them, as dangling forward-links. To find them yourself, grep the bundle for the old path first.
+Links that pointed at the deleted node stay as they were. The spec allows a broken link, and afterward validate and lint pass. Only `okfctl analyze` mentions them, as dangling forward-links. To find them yourself, grep the bundle for the old path first.
 
-rm won't delete index.md or log.md (§3.1); it exits 1.
+rm won't delete index.md or log.md; it exits 1.
 
 ```
 okfctl node rm <path> [flags]
@@ -967,9 +954,9 @@ Flags:
 
 Print one node's path, type, and body
 
-show prints a node's path and type, then its Markdown body, from the bundle --bundle names (the current directory by default). The .md suffix is optional. The type gets a line of its own: you see what kind of concept you're reading before the body starts (PRD §7.3). The rest of the frontmatter (title, timestamps, sources) stays hidden. cat the file for that.
+show prints a node's path and type, then its Markdown body, from the bundle `--bundle` names (the current directory by default). The .md suffix is optional. The type gets a line of its own: you see what kind of concept you're reading before the body starts. The rest of the frontmatter (title, timestamps, sources) stays hidden. cat the file for that.
 
-show never writes. Any path that isn't a concept node exits 1 with "node not found", index.md and log.md included. The spec says neither is ever a concept (§3.1).
+show never writes. Any path that isn't a concept node exits 1 with "node not found", index.md and log.md included. The spec says neither is ever a concept (the two files every bundle reserves).
 
 ```
 okfctl node show <path> [flags]
@@ -1004,18 +991,18 @@ Flags:
 
 ## okfctl plugin
 
-Find and install okfctl-<name> plugins
+Find and install `okfctl-<name>` plugins
 
-A plugin is any executable named okfctl-<name> on your PATH. When okfctl has no command called <name>, `okfctl <name>` runs okfctl-<name> with the rest of your arguments and exits with its status. git and kubectl do the same. okfctl's own commands always beat a plugin with the same name.
+A plugin is any executable named `okfctl-<name>` on your PATH. When okfctl has no command called `<name>`, `okfctl <name>` runs `okfctl-<name>` with the rest of your arguments and exits with its status. git and kubectl do the same. okfctl's own commands always beat a plugin with the same name.
 
 
 ### okfctl plugin install
 
-Copy an okfctl-<name> executable into okfctl's plugins directory
+Copy an `okfctl-<name>` executable into okfctl's plugins directory
 
-plugin install copies an executable named okfctl-<name> into okfctl's plugins directory: $OKFCTL_CONFIG_HOME/plugins if that's set, otherwise okfctl/plugins under your OS's user config directory. --dir picks another directory. The copy gets mode 755 and replaces any plugin with the same name there.
+plugin install copies an executable named `okfctl-<name>` into okfctl's plugins directory: $OKFCTL_CONFIG_HOME/plugins if that's set, otherwise okfctl/plugins under your OS's user config directory. `--dir` picks another directory. The copy gets mode 755 and replaces any plugin with the same name there.
 
-A source that isn't named okfctl-<name> exits 1. install doesn't touch your PATH. If the directory isn't on it, install prints a note. Add the directory yourself so `okfctl <name>` and `okfctl plugin list` can find the plugin.
+A source that isn't named `okfctl-<name>` exits 1. install doesn't touch your PATH. If the directory isn't on it, install prints a note. Add the directory yourself so `okfctl <name>` and `okfctl plugin list` can find the plugin.
 
 ```
 okfctl plugin install <source> [flags]
@@ -1040,9 +1027,9 @@ Flags:
 
 ### okfctl plugin list
 
-List okfctl-<name> plugin executables found on PATH
+List `okfctl-<name>` plugin executables found on PATH
 
-plugin list prints each okfctl-<name> executable it finds on your PATH, with its path. When two directories hold the same name, the first one on PATH is the one `okfctl <name>` runs. --path scans a different list of directories.
+plugin list prints each `okfctl-<name>` executable it finds on your PATH, with its path. When two directories hold the same name, the first one on PATH is the one `okfctl <name>` runs. `--path` scans a different list of directories.
 
 list only reads. When it finds no plugins it says so on stderr and exits 0.
 
@@ -1152,11 +1139,11 @@ okfctl registry show knowledge
 
 Find nodes by text or by link distance, with no model or index
 
-search finds the nodes that contain your query in one of four fields (title, tags, type, body) and prints each with its path, type, and matching fields. Case doesn't matter. It needs no model or index. --field narrows it to one of those fields. No match prints nothing and exits 0.
+search finds the nodes that contain your query in one of four fields (title, tags, type, body) and prints each with its path, type, and matching fields. Case doesn't matter. It needs no model or index. `--field` narrows it to one of those fields. No match prints nothing and exits 0.
 
---neighbors <node-path> asks a different question: which nodes sit within --depth links of that node, following links either way.
+`--neighbors` `<node-path>` asks a different question: which nodes sit within `--depth` links of that node, following links either way.
 
-It never edits a file. To search by meaning, install the okfctl-search plugin and run `okfctl-search --semantic "query"` (PRD §8).
+It never edits a file. To search by meaning, install the okfctl-search plugin and run `okfctl-search --semantic "query"`.
 
 ```
 okfctl search [query] [bundle-dir] [flags]
@@ -1182,7 +1169,7 @@ Flags:
       --field string       lexical match fields: any|title|tag|type|body (default "any")
       --json               emit results as JSON
       --neighbors string   graph mode: node path to traverse from
-      --no-ignore          walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore          walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -1192,7 +1179,7 @@ Draw the bundle's link graph in your browser
 
 serve runs a web server on 127.0.0.1:8080 that draws the bundle's link graph in your browser, where you can click a node to see its type and links and filter the graph by type or by top-level directory. Dashed nodes are orphans. The page is part of the binary.
 
-serve loads the bundle at startup and never edits it. Restart it to pick up a change. It listens only on your own machine unless you pass --addr.
+serve loads the bundle at startup and never edits it. Restart it to pick up a change. It listens only on your own machine unless you pass `--addr`.
 
 ```
 okfctl serve [bundle-dir] [flags]
@@ -1228,9 +1215,9 @@ List each type template's target type, field and section counts, and source
 
 template list prints one line for each type template the bundle uses: the type it governs, how many fields and body sections it asks for, and its source file. With no templates it prints a notice and exits 0.
 
-A template can sit in the bundle itself or in a separate template bundle named by `templates: <path>` in the bundle's .okf file. --templates-from points at a different one for this run. If the bundle and the referenced one both define a type, the local template wins and its line ends with [shadows referenced template].
+A template can sit in the bundle itself or in a separate template bundle named by `templates: <path>` in the bundle's .okf file. `--templates-from` points at a different one for this run. If the bundle and the referenced one both define a type, the local template wins and its line ends with [shadows referenced template].
 
-list only reads. Templates are okfctl's own convention (PRD §9) and not part of the OKF spec. They never change what plain validate accepts. If the referenced template bundle can't be read, list exits 1 and names the path.
+list only reads. Templates are okfctl's own convention and not part of the OKF spec. They never change what plain validate accepts. If the referenced template bundle can't be read, list exits 1 and names the path.
 
 ```
 okfctl template list [bundle-dir] [flags]
@@ -1252,7 +1239,7 @@ okfctl template list --templates-from ../okf-type-templates ./bundles/knowledge
 Flags:
 
 ```
-      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key (PRD §9.2)
+      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key
 ```
 
 
@@ -1262,7 +1249,7 @@ Print one type template's fields and body sections
 
 template show prints the template that governs one type: its source file, its required and recommended fields, and its body sections. `okfctl node new --type` scaffolds new nodes from it. `okfctl validate --templates` warns if a node drifts from it.
 
-It finds templates the way template list does, so your own `Type Template` node beats one from the bundle named by the .okf `templates:` key or by --templates-from. If no template governs the type, show exits 1. It never changes the bundle.
+It finds templates the way template list does, so your own `Type Template` node beats one from the bundle named by the .okf `templates:` key or by `--templates-from`. If no template governs the type, show exits 1. It never changes the bundle.
 
 ```
 okfctl template show <target-type> [bundle-dir] [flags]
@@ -1284,7 +1271,7 @@ okfctl template show Runbook --templates-from ../okf-type-templates ./bundles/kn
 Flags:
 
 ```
-      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key (PRD §9.2)
+      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key
 ```
 
 
@@ -1292,13 +1279,13 @@ Flags:
 
 Check a bundle against the OKF spec floor, and optionally your team's type templates
 
-validate checks a bundle against the floor every OKF bundle has to meet (§11.1). Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and log.md has to follow §8 and §9. A floor failure prints FAIL and always exits 1.
+validate checks a bundle against the floor every OKF bundle has to meet. Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and log.md has to follow the spec's layout for it. A floor failure prints FAIL and always exits 1.
 
-It never edits a file. A .md file with no frontmatter or no type isn't a concept (OKF v0.3 §3.2). validate warns about it and the run still passes. It also warns about drift: a node whose modified date disagrees with its last git commit (outside a git repo it's silent), or an okf_version in the legacy .okf sidecar that disagrees with the one in index.md (§8.1, §12).
+It never edits a file. A .md file with no frontmatter or no type isn't a concept to the spec. validate warns about it and the run still passes. It also warns about drift: a node whose modified date disagrees with its last git commit (outside a git repo it's silent), or an okf_version in the legacy .okf sidecar that disagrees with the one in index.md.
 
-Drift is advice: the run exits 0 unless you pass --strict.
+Drift is advice: the run exits 0 unless you pass `--strict`.
 
---templates checks each node against your team's type template (PRD §9.4) and reports where a node strays as more drift. The templates can live in another bundle, named by the .okf templates: key or by --templates-from (PRD §9.2). An unknown type or an extra key never fails the floor (§11.2).
+`--templates` checks each node against your team's type template and reports where a node strays as more drift. The templates can live in another bundle, named by the .okf templates: key or by `--templates-from`. An unknown type or an extra key never fails the floor.
 
 ```
 okfctl validate [bundle-dir] [flags]
@@ -1323,10 +1310,10 @@ okfctl validate --templates --templates-from ../okf-type-templates ./mykb
 Flags:
 
 ```
-      --no-ignore               walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle (OKF v0.3 §3.2)
+      --no-ignore               walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --strict                  exit non-zero on any drift (git drift and, with --templates, template drift); default: advisory, exit 0
-      --templates               also run the opt-in type-template overlay (PRD §9.4), reporting drift as warnings
-      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key (PRD §9.2)
+      --templates               also run the opt-in type-template overlay, reporting drift as warnings
+      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key
 ```
 
 

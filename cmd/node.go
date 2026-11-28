@@ -35,7 +35,7 @@ func newNodeCmd() *cobra.Command {
 		Short: "Create a concept node, then update log.md and index.md",
 		Long: "new writes a concept node at <path> in the bundle --bundle names (the current " +
 			"directory by default). The .md suffix is optional. You have to pass --type (a file " +
-			"with no type isn't a concept, OKF §4.1, §3.2). Any value works. The spec " +
+			"with no type isn't a concept). Any value works. The spec " +
 			"leaves the list of types open. The node gets that type and created and modified " +
 			"timestamps, plus the --title if you gave one. With no title, the heading is the " +
 			"file name.\n\n" +
@@ -43,8 +43,8 @@ func newNodeCmd() *cobra.Command {
 			"why `okfctl index check` passes right after. If the --bundle directory is missing, " +
 			"new makes it and declares no okf_version.\n\n" +
 			"With a type template for --type in the bundle, the node starts from that template's " +
-			"fields and body headings (PRD §9.3). Templates live in the bundle itself or in " +
-			"another bundle named by the .okf templates key or --templates-from (PRD §9.2). Run " +
+			"fields and body headings. Templates live in the bundle itself or in " +
+			"another bundle named by the .okf templates key or --templates-from. Run " +
 			"`okfctl template list` to see them.\n\n" +
 			"Overwriting a node, writing outside the bundle, and a path that starts with a dot " +
 			"all exit 1.\n\n" +
@@ -55,7 +55,7 @@ func newNodeCmd() *cobra.Command {
 		Example: "  $ okfctl bundle init shelf\n" +
 			"  Initialized OKF bundle in shelf\n" +
 			"  $ okfctl node new tannin --bundle shelf\n" +
-			"  okfctl: --type is required (OKF §4.1 / §11: every node needs a non-empty type)\n" +
+			"  okfctl: --type is required: every node needs a non-empty type (OKF spec, \"Frontmatter\")\n" +
 			"  $ okfctl node new tannin --type Concept --title Tannin --bundle shelf\n" +
 			"  Created shelf/tannin.md\n" +
 			"  $ cat shelf/tannin.md\n" +
@@ -72,7 +72,7 @@ func newNodeCmd() *cobra.Command {
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if typ == "" {
-				return fmt.Errorf("--type is required (OKF §4.1 / §11: every node needs a non-empty type)")
+				return fmt.Errorf("--type is required: every node needs a non-empty type (OKF spec, \"Frontmatter\")")
 			}
 			// If a template governs this type, scaffold from it (PRD §9.3); otherwise
 			// create a plain conformant node (unchanged path). Templates resolve
@@ -112,7 +112,7 @@ func newNodeCmd() *cobra.Command {
 			return nil
 		},
 	}
-	newC.Flags().StringVar(&typ, "type", "", "type to assign the new node (required; any non-empty value, OKF §4.1)")
+	newC.Flags().StringVar(&typ, "type", "", "type to assign the new node (required; any non-empty value)")
 	newC.Flags().StringVar(&title, "title", "", "title for the new node (omitted from frontmatter when empty)")
 	newC.Flags().StringVar(&dir, "bundle", ".", "bundle directory to operate on")
 	newC.Flags().StringVar(&templatesFrom, "templates-from", "", templatesFromFlagUsage)
@@ -125,11 +125,11 @@ func newNodeCmd() *cobra.Command {
 		Long: "show prints a node's path and type, then its Markdown body, from the bundle --bundle " +
 			"names (the current directory by default). The .md suffix is optional. The type gets " +
 			"a line of its own: you see what kind of concept you're reading before the body " +
-			"starts (PRD §7.3). The rest of the frontmatter (title, timestamps, sources) stays " +
+			"starts. The rest of the frontmatter (title, timestamps, sources) stays " +
 			"hidden. cat the file for that.\n\n" +
 			"show never writes. Any path that isn't a concept node exits 1 with \"node not " +
 			"found\", index.md and log.md included. The spec says neither is ever a concept " +
-			"(§3.1).",
+			"(the two files every bundle reserves).",
 		Example: "  $ okfctl bundle init reader\n" +
 			"  Initialized OKF bundle in reader\n" +
 			"  $ okfctl node new wine/oak --type Concept --title Oak --bundle reader\n" +
@@ -173,11 +173,11 @@ func newNodeCmd() *cobra.Command {
 		Use:   "list",
 		Short: "List every concept node with its type, sorted by path",
 		Long: "list prints one line per concept node in the bundle given by --bundle (the current " +
-			"directory by default), sorted by path, with the node's type in the second column " +
-			"(PRD §7.3). Use it to see what a bundle holds, or to find nodes of one type with " +
+			"directory by default), sorted by path, with the node's type in the second column. " +
+			"Use it to see what a bundle holds, or to find nodes of one type with " +
 			"grep.\n\n" +
-			"index.md and log.md never appear (OKF §3.1). Neither does a .md file with no type, " +
-			"such as a README.md. The spec doesn't count those as concepts (§3.2), and " +
+			"index.md and log.md never appear. Neither does a .md file with no type, " +
+			"such as a README.md. The spec doesn't count those as concepts, and " +
 			"`okfctl validate` warns about them. list only reads.",
 		Example: "  $ okfctl bundle init catalog\n" +
 			"  Initialized OKF bundle in catalog\n" +
@@ -216,7 +216,7 @@ func newNodeCmd() *cobra.Command {
 		Short: "Move or rename a node and rewrite every link that points at it",
 		Long: "mv takes the node at <old> to <new> in the bundle --bundle names (the current " +
 			"directory by default, with the .md suffix optional on either path). Links find their " +
-			"target by path (OKF §6). So mv rewrites each link in the bundle that pointed " +
+			"target by path. So mv rewrites each link in the bundle that pointed " +
 			"at the old path, README files included: one that started with / still starts with " +
 			"/ while a relative one gets worked out again from its own file. Then mv adds \"moved " +
 			"<old> -> <new>\" to log.md and rebuilds each index.md.\n\n" +
@@ -278,14 +278,15 @@ func newNodeCmd() *cobra.Command {
 		Short: "Delete a node and list the nodes it leaves with no inbound links",
 		Long: "rm deletes the node at <path> from the bundle --bundle names (the current directory " +
 			"by default). The .md suffix is optional. Then it adds \"removed <path>\" to log.md, " +
-			"rebuilds each index.md, and prints the orphans: nodes the deleted one linked to that " +
-			"nothing else links to now (OKF §6.4). In the example oak was tannin's only link.\n\n" +
+			"rebuilds each index.md, and lists as orphaned each node the deleted one linked to " +
+			"that no other node links to now. Its directory's index.md still lists it, so lint " +
+			"doesn't report it as an orphan. In the example oak was tannin's only link.\n\n" +
 			"Run it with --dry-run first to print the same list and leave the node in place.\n\n" +
 			"Links that pointed at the deleted node stay as they were. The spec allows a broken " +
-			"link (§6.1, §11.2), and afterward validate and lint pass. Only `okfctl analyze` " +
+			"link, and afterward validate and lint pass. Only `okfctl analyze` " +
 			"mentions them, as dangling forward-links. To find them yourself, grep the bundle " +
 			"for the old path first.\n\n" +
-			"rm won't delete index.md or log.md (§3.1); it exits 1.",
+			"rm won't delete index.md or log.md; it exits 1.",
 		Example: "  $ okfctl bundle init rack\n" +
 			"  Initialized OKF bundle in rack\n" +
 			"  $ okfctl node new tannin --type Concept --bundle rack\n" +
@@ -337,14 +338,15 @@ func newNodeCmd() *cobra.Command {
 		Short: "Open a node in your editor, then validate and log the change",
 		Long: "edit opens the node at <path> in your editor and waits for it to close. The editor " +
 			"is $OKFCTL_EDITOR, then $VISUAL, then $EDITOR (vi if none is set). The .md suffix " +
-			"is optional. In the example the editor is true: it exits right away.\n\n" +
-			"After the editor closes, edit validates the whole bundle (OKF §11.1) and, if that " +
+			"is optional. The example sets OKFCTL_EDITOR=true, a program that exits at once, " +
+			"as if you closed the editor without changing anything.\n\n" +
+			"After the editor closes, edit validates the whole bundle and, if that " +
 			"passes with the node's type still set, sets modified to now, adds \"edited <path>\" " +
 			"to log.md, and rebuilds each index.md. created stays as it was. A node changed in " +
 			"your editor without okfctl keeps its old modified date. validate reports that later " +
 			"as git drift.\n\n" +
 			"A failed check prints the findings and exits 1. So does an emptied type (the file " +
-			"is no longer a concept, §3.2). Either way your change stays on disk and nothing " +
+			"is no longer a concept). Either way your change stays on disk and nothing " +
 			"else is touched. Fix it and run edit again.\n\n" +
 			"The variable's whole value is taken as one program name. OKFCTL_EDITOR=\"code " +
 			"--wait\" fails. Put the arguments in a short script and name the script there.\n\n" +
@@ -562,7 +564,7 @@ func newNodePromoteCmd() *cobra.Command {
 		Use:   "promote <bundle>",
 		Short: "Turn each subdirectory index.md that holds a concept into its own node",
 		Long: "promote fixes a concept written as a subdirectory's index.md, which validate " +
-			"fails. OKF §8 says an index file there has no frontmatter. promote " +
+			"fails. The spec says an index file there has no frontmatter. promote " +
 			"moves each one to a node beside it named after the directory, so grape/index.md " +
 			"turns into grape/grape.md. --name picks another name. The body and created carry over " +
 			"as they were. Links to the old place get " +
@@ -572,7 +574,7 @@ func newNodePromoteCmd() *cobra.Command {
 			"Run promote first. A rebuild deletes a subdirectory index.md, " +
 			"frontmatter and all, when its directory holds no other node. index build " +
 			"rebuilds, and so does each node command that changes the bundle. The root " +
-			"index.md isn't touched; §8.1 lets it hold bundle metadata. A taken " +
+			"index.md isn't touched; the spec lets it hold bundle metadata. A taken " +
 			"target name makes promote exit 1 with nothing changed.",
 		Annotations: map[string]string{
 			transcriptAnnotation: "<!-- transcript: exit 1 okfctl validate handbook -->",
@@ -583,7 +585,7 @@ func newNodePromoteCmd() *cobra.Command {
 			"  $ printf -- '---\\ntype: Concept\\ntitle: Grape\\n---\\n\\nThe fruit.\\n' > handbook/grape/index.md\n" +
 			"  $ printf -- '---\\ntype: Concept\\ntitle: Tannin\\n---\\n\\nTannin comes from [grape](grape/) skins.\\n' > handbook/tannin.md\n" +
 			"  $ okfctl validate handbook\n" +
-			"  FAIL grape/index.md: index files contain no frontmatter (§8); only the bundle-root index may carry frontmatter (§8.1)\n" +
+			"  FAIL grape/index.md: index files contain no frontmatter; only the bundle-root index may carry frontmatter (OKF spec, \"Index files\")\n" +
 			"  okfctl: 1 conformance finding(s)\n" +
 			"  $ okfctl node promote --dry-run handbook\n" +
 			"  would promote grape/index.md -> grape/grape.md\n" +
