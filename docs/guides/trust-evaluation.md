@@ -116,8 +116,9 @@ use, for each of the two keys. Roast and grind each say `epistemic: verified`.
 With two notes using it, `verified` passes. Values only one note uses are probably typos,
 like `verifed`. In a bundle with five notes a legitimate grade that one note
 happens to use looks just the same. `--grade-vocabulary-floor` sets the count
-(the default is 2). Set it to 1 and the check never fires. Any value in use
-has at least one note:
+(the default is 2). Set it to 1 and the check never fires: any value in use
+has at least one note. With the floor at 1 the two one-off grades pass and
+three findings are left:
 
 ```text
 $ okfctl eval transparency --grade-vocabulary-floor 1 brew
@@ -267,9 +268,8 @@ $ okfctl eval sample --changed-since HEAD "$(pwd -P)/brew" | grep '"path"'
     "path": "grind.md",
 ```
 
-I used `pwd -P` to hand over the real path. On a path through a symbolic
-link, like anything under `/tmp` on a Mac, `--changed-since` comes back empty
-today.
+With `pwd -P` okfctl sees the resolved path. Given a path through a symbolic
+link, like anything under `/tmp` on a Mac, `--changed-since` comes back empty.
 
 Only notes count. An edit to `index.md` or `log.md` adds nothing. Refs that
 start with `-` are refused. With neither `--sample` nor `--changed-since`, the
@@ -321,8 +321,8 @@ $ okfctl analyze brew | sed -n '/uncited nodes/,/^$/p'
 
 Bloom is on this list because `analyze` counts only `sources` entries and the
 old `# Citations` list. `eval transparency` lets a link to another note stand
-in for a source. I think of it as two questions. `eval` wants any trail at all
-to follow. `analyze` is hunting for the notes that need more sourcing. Its
+in for a source. `eval` wants any trail at all to follow. `analyze` is
+hunting for the notes that need more sourcing. Its
 report goes on to list notes with one source each. It counts the `epistemic`
 values in use too. Like `eval sample`, it never fails a build.
 
