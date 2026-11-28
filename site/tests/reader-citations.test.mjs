@@ -47,9 +47,7 @@ const dist = join(here, "..", "dist");
 export const SECTION_SIGN_ALLOWLIST = new Set([
   "concepts/index.html",
   "guides/authoring/index.html",
-  "guides/curation-health/index.html",
   "guides/index-and-freshness/index.html",
-  "guides/migrating/index.html",
 ]);
 
 // readerText reduces a page to the prose a reader sees: no scripts, styles,
