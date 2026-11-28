@@ -31,7 +31,7 @@
 // published docs point at their site routes. No prose changes. INTERNAL docs (docs/PRD.md, docs/plans/, docs/specs/,
 // docs/adr/) are never touched — only user-facing content is published.
 
-import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rm, cp } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -223,18 +223,26 @@ export const pages = [
     sidebarOrder: 7,
   },
   {
+    src: "guides/graph.md",
+    out: "guides/graph.md",
+    title: "Seeing the link graph",
+    sidebarLabel: "Link graph",
+    sidebarOrder: 8,
+    description: "Draw a bundle's link graph in your browser with okfctl serve, or export it as JSON or Graphviz DOT with okfctl graph export, and spot orphan notes in both.",
+  },
+  {
     src: "guides/migrating.md",
     out: "guides/migrating.md",
     title: "Migrating a bundle to OKF v0.3",
     sidebarLabel: "Migrating",
-    sidebarOrder: 8,
+    sidebarOrder: 9,
   },
   {
     src: "guides/versions.md",
     out: "guides/versions.md",
     title: "How okfctl reads a bundle's OKF version",
     sidebarLabel: "OKF versions",
-    sidebarOrder: 9,
+    sidebarOrder: 10,
     description: "How okfctl finds the OKF version a bundle declares, how paths and trust tiers read under v0.3, and what happens with an older or unknown version.",
   },
   {
@@ -242,21 +250,21 @@ export const pages = [
     out: "guides/remote-sources.md",
     title: "Remote sources: registry and connect",
     sidebarLabel: "Remote sources",
-    sidebarOrder: 10,
+    sidebarOrder: 11,
   },
   {
     src: "guides/plugins.md",
     out: "guides/plugins.md",
     title: "Extending okfctl with plugins",
     sidebarLabel: "Plugins",
-    sidebarOrder: 11,
+    sidebarOrder: 12,
   },
   {
     src: "guides/agent-skills.md",
     out: "guides/agent-skills.md",
     title: "Using okfctl from an AI agent",
     sidebarLabel: "Agent skills",
-    sidebarOrder: 12,
+    sidebarOrder: 13,
     description: "Install okfctl's four agent skills in any Agent Plugins client so an AI agent authors, checks, migrates, and searches OKF bundles with the right okfctl commands.",
   },
   {
@@ -322,6 +330,11 @@ async function main() {
     await writeFile(outPath, withFrontmatter({ ...page, slug }, published), "utf8");
     console.log(`prepared ${page.src} -> _generated/${page.out} (published at /${slug}/)`);
   }
+
+  // Images a page shows (`![...](../assets/x.png)`) live in docs/assets/. The
+  // pages are written under _generated/ with the same layout as docs/, so a
+  // copy of docs/assets/ beside them keeps each relative image path working.
+  await cp(join(docsRoot, "assets"), join(genRoot, "assets"), { recursive: true });
 
   console.log(`prepare-content: wrote ${pages.length} pages to ${genRoot}`);
 }

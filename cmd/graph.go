@@ -42,7 +42,9 @@ func newGraphExportCmd() *cobra.Command {
 			"Each node is a concept with its path, title, type, and top-level directory. Orphans " +
 			"are flagged. Each edge is a link or path field from one concept to another.\n\n" +
 			"JSON is the default. --format dot writes Graphviz DOT. Pipe that to dot -Tsvg for a " +
-			"picture. It never edits a file.",
+			"picture. It never edits a file.\n\n" +
+			"The export formats and the orphan flag are okfctl's own, not part of the OKF spec. " +
+			"The guide at https://okfctl.dev/guides/graph/ shows a real use for each format.",
 		Example: "  # Print the graph of the bundle in the current directory as JSON\n" +
 			"  okfctl graph export\n\n" +
 			"  # Print a bundle elsewhere as Graphviz DOT\n" +
