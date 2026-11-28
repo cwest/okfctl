@@ -38,7 +38,7 @@ type PromoteChange struct {
 
 // PromotableIndexes returns the sorted bundle-relative paths of every NON-ROOT
 // index.md that carries a non-empty frontmatter block — the exact shape
-// validateReserved flags as "index files contain no frontmatter (§8)". The
+// validateReserved flags (§8: an index file carries no frontmatter). The
 // bundle-root index.md is excluded (its §8.1 bundle metadata is legal), and
 // a non-root index with no frontmatter is already conformant and excluded. A
 // non-root index whose frontmatter failed to parse (Frontmatter == nil) is a

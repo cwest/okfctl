@@ -117,8 +117,8 @@ func renderValue(v any) string {
 }
 
 // lintTimestampForms flags a §5 timestamp key whose value is not a §5 form.
-// v0.3 §5: "No other form is valid", and §13.2: "A date-time without an offset
-// stays invalid." The value is kept (§11.2 rule 4) and the bundle stays
+// v0.3 §5 says no other form is valid, and §13.2 says a date-time without an
+// offset stays invalid. The value is kept (§11.2 rule 4) and the bundle stays
 // conformant, so this is advisory curation guidance. For stale_after the
 // message also states the §5.5 consequence: the concept is never fresh.
 func lintTimestampForms(b *Bundle) []LintFinding {
@@ -130,10 +130,10 @@ func lintTimestampForms(b *Bundle) []LintFinding {
 		}
 		for _, tf := range section5Timestamps(n) {
 			msg := fmt.Sprintf(
-				"timestamp-form: %s %s = %s is not a §5 timestamp (an RFC 3339 date-time with an offset, e.g. \"2026-06-30T14:00:00Z\", or a full-date, e.g. \"2026-06-30\"); a date-time without an offset is not valid",
+				"timestamp-form: %s %s = %s is not an OKF timestamp (an RFC 3339 date-time with an offset, e.g. \"2026-06-30T14:00:00Z\", or a full-date, e.g. \"2026-06-30\"); a date-time without an offset is not valid",
 				p, tf.key, renderValue(tf.val))
 			if tf.key == "stale_after" {
-				msg += "; §5.5: a stale_after that does not parse is treated as stale, never fresh"
+				msg += "; a stale_after that does not parse is treated as stale, never fresh"
 			}
 			out = append(out, LintFinding{Check: "timestamp-form", Path: p, Message: msg})
 		}
@@ -173,7 +173,7 @@ func lintVerifiedEvents(b *Bundle) []LintFinding {
 				Check: "verified-event",
 				Path:  p,
 				Message: fmt.Sprintf(
-					"verified-event: %s verified[%d] = %s has no %s; §5.2 requires both by and at, so consumers ignore this event and it does not count toward the trust tier",
+					"verified-event: %s verified[%d] = %s has no %s; a verified event needs both by and at, so consumers ignore this event and it does not count toward the trust tier",
 					p, i, renderValue(ev), strings.Join(missing, " or ")),
 			})
 		}
@@ -184,7 +184,7 @@ func lintVerifiedEvents(b *Bundle) []LintFinding {
 // lintSupersededBy checks the v0.3 §5.4 `superseded_by` path field:
 //   - it has a meaning only with `status: deprecated`, so on any other status
 //     it is a curation slip;
-//   - it is "one path (§6.2) to the concept that replaces this concept", so a
+//   - §5.4 makes it one path (§6.2) to the concept that replaces this one, so a
 //     value that is not a string, is not a path, or resolves to no concept in
 //     the bundle gives a consumer that follows it nowhere to go.
 //
@@ -216,11 +216,11 @@ func lintSupersededBy(b *Bundle) []LintFinding {
 			out = append(out, LintFinding{Check: "superseded-by", Path: p, Message: "superseded-by: " + p + " " + msg})
 		}
 		if st := n.Status(); st != "deprecated" {
-			add(fmt.Sprintf("sets superseded_by but has status %q; §5.4: superseded_by has a meaning only with status: deprecated", st))
+			add(fmt.Sprintf("sets superseded_by but has status %q; superseded_by has a meaning only with status: deprecated", st))
 		}
 		val, ok := raw.(string)
 		if !ok {
-			add(fmt.Sprintf("superseded_by = %s is not a path; §5.4: it is one path (§6.2) to the replacing concept", renderValue(raw)))
+			add(fmt.Sprintf("superseded_by = %s is not a path; it must be one path to the replacing concept", renderValue(raw)))
 			continue
 		}
 		r := b.ResolvePathField(p, val)
@@ -228,7 +228,7 @@ func lintSupersededBy(b *Bundle) []LintFinding {
 		case RefURL, RefExternal, RefEmpty:
 			continue
 		case RefDescriptor, RefAnchor:
-			add(fmt.Sprintf("superseded_by = %q is not a path; §5.4: it is one path (§6.2) to the replacing concept", val))
+			add(fmt.Sprintf("superseded_by = %q is not a path; it must be one path to the replacing concept", val))
 			continue
 		}
 		if r.IsConcept {
@@ -237,7 +237,7 @@ func lintSupersededBy(b *Bundle) []LintFinding {
 		if danglingRef(r) && brokenLinkHint(b, byBase, p, val) != "" {
 			continue // reported by broken-link
 		}
-		add(fmt.Sprintf("superseded_by = %q resolves to %s, which is not a concept in the bundle; §5.4: consumers that filter to current knowledge follow it to the replacing concept", val, r.Path))
+		add(fmt.Sprintf("superseded_by = %q resolves to %s, which is not a concept in the bundle; consumers that filter to current knowledge follow it to the replacing concept", val, r.Path))
 	}
 	return out
 }

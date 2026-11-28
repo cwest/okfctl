@@ -95,7 +95,7 @@ func TestValidate_Section8_1_RootIndexConceptKeyFlagged(t *testing.T) {
 		writeConceptBundle(t, dir, "---\nokf_version: \"0.3\"\ntitle: Acme\n"+key+"\n---\n\n# Acme\n")
 		msgs := findingMessagesFor(validateBundleAt(t, dir), "index.md")
 		name, _, _ := strings.Cut(key, ":")
-		if len(msgs) != 1 || !strings.Contains(msgs[0], "§8.1") || !strings.HasSuffix(msgs[0], ": "+name) {
+		if len(msgs) != 1 || !strings.Contains(msgs[0], `(OKF spec, "Bundle metadata")`) || !strings.HasSuffix(msgs[0], ": "+name) {
 			t.Errorf("§8.1: root index carrying concept key %q must yield exactly one §8.1 finding naming it; got %v", name, msgs)
 		}
 	}

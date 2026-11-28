@@ -109,7 +109,7 @@ func TestMigrate_ForceDeclareBumpsMarkers_Section12_1(t *testing.T) {
 	if err != nil {
 		t.Fatalf("plan: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "declare v0.3 (forced: 1 prose-citation/missing-actor item(s) lose the §12.1 fallback)") {
+	if !strings.Contains(out, "declare v0.3 (forced: 1 prose-citation/missing-actor item(s) lose the v0.2 fallback)") {
 		t.Fatalf("forced plan summary:\n%s", out)
 	}
 	if out, err := runOKF(t, "migrate", dir, "--apply", "--plan", planPath); err != nil {
