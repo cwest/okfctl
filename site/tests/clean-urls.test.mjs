@@ -40,6 +40,7 @@ const CLEAN_ROUTES = [
   "guides/authoring",
   "guides/templates",
   "guides/index-and-freshness",
+  "guides/inspect-and-repair",
   "guides/curation-health",
   "guides/search",
   "guides/migrating",

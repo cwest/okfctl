@@ -699,6 +699,8 @@ list prints one line per concept node in the bundle given by `--bundle` (the cur
 
 index.md and log.md never appear. Neither does a .md file with no type, such as a README.md. The spec doesn't count those as concepts, and `okfctl validate` warns about them. list only reads.
 
+The guide at https://okfctl.dev/guides/inspect-and-repair/ walks through show, list, refresh, and promote.
+
 ```
 okfctl node list [flags]
 ```
@@ -827,7 +829,9 @@ promote fixes a concept written as a subdirectory's index.md, which validate fai
 
 `--dry-run` prints each move and rewrite with nothing written.
 
-Run promote first. A rebuild deletes a subdirectory index.md, frontmatter and all, when its directory holds no other node. index build rebuilds, and so does each node command that changes the bundle. The root index.md isn't touched; the spec lets it hold bundle metadata. A taken target name makes promote exit 1 with nothing changed.
+Run promote first. Until then, index build and each node command that changes the bundle leave such an index.md alone and warn about it. Only index build `--overwrite-hand-written` replaces it, and that drops the concept. The root index.md isn't touched; the spec lets it hold bundle metadata. A taken target name makes promote exit 1 with nothing changed.
+
+The guide at https://okfctl.dev/guides/inspect-and-repair/ shows the files before and after a promote.
 
 ```
 okfctl node promote <bundle> [flags]
@@ -875,6 +879,8 @@ refresh fixes the git drift `okfctl validate` warns about: a node whose modified
 The example commits a node created today with a January date. validate warns. `--dry-run` lists the change and writes nothing. After refresh makes it, validate passes. Outside a git repository nothing drifts, and refresh exits 0 having done nothing.
 
 A bulk commit (a migration, a reformat) is the case to watch. Refreshing from it would stamp its date on every node it touched and wipe out their real history. So refresh stops when one commit accounts for half or more of a plan of 10 or more changes: it exits 1 and prints the commit's SHA. Add that SHA to .okf-drift-ignore-revs in the bundle root (it works like git blame `--ignore-revs-file`) and drift looks past the commit to the one before. `--yes` refreshes anyway.
+
+The guide at https://okfctl.dev/guides/inspect-and-repair/ shows a node's file before and after a refresh.
 
 ```
 okfctl node refresh <bundle> [path] [flags]
@@ -959,6 +965,8 @@ Print one node's path, type, and body
 show prints a node's path and type, then its Markdown body, from the bundle `--bundle` names (the current directory by default). The .md suffix is optional. The type gets a line of its own: you see what kind of concept you're reading before the body starts. The rest of the frontmatter (title, timestamps, sources) stays hidden. cat the file for that.
 
 show never writes. Any path that isn't a concept node exits 1 with "node not found", index.md and log.md included. The spec says neither is ever a concept (the two files every bundle reserves).
+
+The guide at https://okfctl.dev/guides/inspect-and-repair/ walks through show, list, refresh, and promote.
 
 ```
 okfctl node show <path> [flags]
