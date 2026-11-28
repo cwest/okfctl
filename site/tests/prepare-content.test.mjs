@@ -23,7 +23,15 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { stripTranscriptDirectives, rewriteDocLinks, pages, slugFor } from "../scripts/prepare-content.mjs";
+import {
+  stripTranscriptDirectives,
+  rewriteDocLinks,
+  pages,
+  slugFor,
+  sidebarSections,
+  assertUniqueSidebarOrders,
+  sidebar,
+} from "../scripts/prepare-content.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, "..", "dist");
@@ -79,5 +87,112 @@ test("no built docs page carries a transcript directive or a fixture variable", 
     if (FIXTURE_FREE.includes(route)) {
       assert.ok(!html.includes("TRANSCRIPT_FIXTURES"), `${file} still names the fixture variable`);
     }
+  }
+});
+
+// The sidebar order a page gets comes from where it sits in `pages`, counted
+// within its section. Hand-typed numbers let two parallel guide PRs each add a
+// page, renumber the ones after it, and merge cleanly into two pages with the
+// same number. A position can't be shared.
+
+// Today's live sidebar, group by group. A change that reorders it must update
+// this list on purpose.
+const LIVE_SIDEBAR = {
+  "Start here": ["install", "concepts"],
+  Guides: [
+    "guides/authoring",
+    "guides/templates",
+    "guides/index-and-freshness",
+    "guides/inspect-and-repair",
+    "guides/curation-health",
+    "guides/trust-evaluation",
+    "guides/search",
+    "guides/graph",
+    "guides/migrating",
+    "guides/versions",
+    "guides/remote-sources",
+    "guides/plugins",
+    "guides/agent-skills",
+  ],
+  Reference: ["reference/commands", "reference/okfctl-search"],
+};
+
+test("no page carries a hand-typed sidebarOrder", () => {
+  const typed = pages.filter((p) => "sidebarOrder" in p).map((p) => p.src);
+  assert.deepEqual(typed, []);
+});
+
+test("every page names a sidebar section", () => {
+  const missing = pages.filter((p) => !p.section).map((p) => p.src);
+  assert.deepEqual(missing, []);
+});
+
+test("sidebar order follows list position within each section", () => {
+  const sections = sidebarSections([
+    { src: "a.md", out: "a.md", section: "One" },
+    { src: "b.md", out: "b.md", section: "Two" },
+    { src: "c.md", out: "c.md", section: "One" },
+  ]);
+  assert.deepEqual(
+    sections.map((s) => [s.label, s.pages.map((p) => [p.src, p.sidebarOrder])]),
+    [
+      ["One", [["a.md", 1], ["c.md", 2]]],
+      ["Two", [["b.md", 1]]],
+    ],
+  );
+});
+
+test("a hand-typed sidebarOrder is refused rather than trusted", () => {
+  assert.throws(
+    () => sidebarSections([{ src: "a.md", out: "a.md", section: "One", sidebarOrder: 3 }]),
+    /a\.md.*sidebarOrder/,
+  );
+});
+
+test("two pages forced to the same order in one section fail (positive control)", () => {
+  assert.throws(
+    () =>
+      assertUniqueSidebarOrders([
+        {
+          label: "Guides",
+          pages: [
+            { src: "guides/agent-skills.md", sidebarOrder: 10 },
+            { src: "guides/plugins.md", sidebarOrder: 10 },
+          ],
+        },
+      ]),
+    /Guides.*order 10.*guides\/agent-skills\.md.*guides\/plugins\.md/,
+  );
+});
+
+test("the same order in different sections is fine (negative control)", () => {
+  assert.doesNotThrow(() =>
+    assertUniqueSidebarOrders([
+      { label: "Start here", pages: [{ src: "concepts.md", sidebarOrder: 1 }] },
+      { label: "Guides", pages: [{ src: "guides/authoring.md", sidebarOrder: 1 }] },
+    ]),
+  );
+});
+
+test("the real page list passes and matches today's live sidebar (negative control)", () => {
+  const sections = sidebarSections(pages);
+  assert.doesNotThrow(() => assertUniqueSidebarOrders(sections));
+  const derived = Object.fromEntries(
+    sections.map((s) => [
+      s.label,
+      [...s.pages].sort((a, b) => a.sidebarOrder - b.sidebarOrder).map((p) => slugFor(p.out)),
+    ]),
+  );
+  assert.deepEqual(derived, LIVE_SIDEBAR);
+});
+
+test("the Starlight sidebar is built from the same list", () => {
+  assert.deepEqual(
+    sidebar.map((g) => [g.label, g.items.map((i) => i.slug)]),
+    Object.entries(LIVE_SIDEBAR),
+  );
+  const labels = new Map(pages.map((p) => [slugFor(p.out), p.sidebarLabel]));
+  for (const g of sidebar) {
+    for (const i of g.items) assert.equal(i.label, labels.get(i.slug), i.slug);
   }
 });
