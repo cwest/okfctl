@@ -255,9 +255,9 @@ func runMigrateApply(cmd *cobra.Command, dir, planPath string, dry bool) error {
 // heldVersionLabel names the version a held bundle still declares.
 func heldVersionLabel(declared string) string {
 	if declared == "" {
-		return "bundle is still undeclared (v0.2 fallbacks apply, §12.1)"
+		return "bundle is still undeclared (v0.2 fallbacks apply)"
 	}
-	return "bundle still declares v" + declared + " (v0.2 fallbacks apply, §12.1)"
+	return "bundle still declares v" + declared + " (v0.2 fallbacks apply)"
 }
 
 // readResolutions reads the judgment items of the plan file at path: the

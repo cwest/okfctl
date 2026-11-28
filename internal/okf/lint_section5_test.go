@@ -52,8 +52,8 @@ func TestLint_TimestampForm_FlagsDateTimeWithoutOffset_Section5(t *testing.T) {
 			t.Errorf("%s: want one timestamp-form finding on a.md, got %+v", name, fs)
 			continue
 		}
-		if !strings.Contains(fs[0].Message, "§5") {
-			t.Errorf("%s: message should cite §5: %q", name, fs[0].Message)
+		if !strings.Contains(fs[0].Message, "is not an OKF timestamp") {
+			t.Errorf("%s: message should say the value is not a §5 timestamp: %q", name, fs[0].Message)
 		}
 	}
 }
@@ -99,8 +99,8 @@ func TestLint_VerifiedEvent_FlagsEventMissingByOrAt_Section5_2(t *testing.T) {
 			t.Errorf("%s: want one verified-event finding on a.md, got %+v", name, fs)
 			continue
 		}
-		if !strings.Contains(fs[0].Message, "§5.2") || !strings.Contains(fs[0].Message, "ignore") {
-			t.Errorf("%s: message should cite §5.2 and say the event is ignored: %q", name, fs[0].Message)
+		if !strings.Contains(fs[0].Message, "needs both by and at") || !strings.Contains(fs[0].Message, "ignore") {
+			t.Errorf("%s: message should state the §5.2 rule and say the event is ignored: %q", name, fs[0].Message)
 		}
 		if strings.Contains(fs[0].Message, "map[") {
 			t.Errorf("%s: message leaks Go map syntax: %q", name, fs[0].Message)
@@ -154,8 +154,8 @@ func TestLint_SupersededBy_FlagsDanglingTarget_Section5_4(t *testing.T) {
 			t.Errorf("%s: want one superseded-by finding on a.md, got %+v", name, fs)
 			continue
 		}
-		if !strings.Contains(fs[0].Message, "§5.4") {
-			t.Errorf("%s: message should cite §5.4: %q", name, fs[0].Message)
+		if !strings.Contains(fs[0].Message, "replacing concept") {
+			t.Errorf("%s: message should state the §5.4 meaning: %q", name, fs[0].Message)
 		}
 	}
 }
@@ -270,7 +270,7 @@ func TestLint_Status_UnknownValueMessageStatesSection5_4Meaning(t *testing.T) {
 		t.Fatalf("want one status-lifecycle finding, got %+v", fs)
 	}
 	msg := fs[0].Message
-	for _, want := range []string{"frobnicated", "not stable", "§5.4", "current"} {
+	for _, want := range []string{"frobnicated", "not stable", "does not define", "current"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("message %q should contain %q", msg, want)
 		}

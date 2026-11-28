@@ -309,7 +309,7 @@ func readOkfVersion(root string) string {
 }
 
 // EscapedSymlinkMessage is the warning text for a Bundle.EscapedSymlinks entry.
-const EscapedSymlinkMessage = "symlink resolves outside the bundle root; not read (OKF §3.2 rule 5, §11.2)"
+const EscapedSymlinkMessage = "symlink resolves outside the bundle root; not read"
 
 // resolvedRoot returns the absolute real path of the bundle root, the boundary
 // for §3.2 rule 5.

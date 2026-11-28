@@ -50,7 +50,7 @@ func validateReservedLog(path string, n *Node) []Finding {
 	// A frontmatter-bearing log fails here because its content does not begin
 	// with the required `# ` title.
 	if n.HasFrontmatterBlock {
-		return append(out, Finding{Path: path, Message: "log.md must begin with a `# ` title heading (§9); a frontmatter block is not permitted"})
+		return append(out, Finding{Path: path, Message: "log.md must begin with a `# ` title heading; a frontmatter block is not permitted (OKF spec, \"Log files\")"})
 	}
 
 	body := n.Body
@@ -61,7 +61,7 @@ func validateReservedLog(path string, n *Node) []Finding {
 
 	lines := strings.Split(strings.TrimRight(body, "\n"), "\n")
 	if len(lines) == 0 || !strings.HasPrefix(lines[0], "# ") {
-		return append(out, Finding{Path: path, Message: "log.md must begin with a `# ` title heading (§9); a frontmatter block is not permitted"})
+		return append(out, Finding{Path: path, Message: "log.md must begin with a `# ` title heading; a frontmatter block is not permitted (OKF spec, \"Log files\")"})
 	}
 
 	var (
@@ -76,7 +76,7 @@ func validateReservedLog(path string, n *Node) []Finding {
 			sawHeading = true
 			heading := strings.TrimSpace(strings.TrimPrefix(line, "## "))
 			if _, err := time.Parse(isoDateLayout, heading); err != nil {
-				out = append(out, Finding{Path: path, Message: fmt.Sprintf("date heading %q is not a valid YYYY-MM-DD date (§9)", heading)})
+				out = append(out, Finding{Path: path, Message: fmt.Sprintf("date heading %q is not a valid YYYY-MM-DD date", heading)})
 			} else {
 				dates = append(dates, heading)
 			}
@@ -96,20 +96,20 @@ func validateReservedLog(path string, n *Node) []Finding {
 	// §9: consecutive date headings must be non-increasing (equal allowed).
 	for i := 1; i < len(dates); i++ {
 		if dates[i] > dates[i-1] {
-			out = append(out, Finding{Path: path, Message: fmt.Sprintf("date headings are not newest first (§9): %s before %s", dates[i-1], dates[i])})
+			out = append(out, Finding{Path: path, Message: fmt.Sprintf("date headings are not newest first: %s before %s", dates[i-1], dates[i])})
 		}
 	}
 
 	// §9: legacy dated bullets before the first heading are not date-grouped.
 	if sawLegacy {
-		out = append(out, Finding{Path: path, Message: "log has legacy dated bullets not grouped under date headings (§9); run `okfctl log append` to regroup"})
+		out = append(out, Finding{Path: path, Message: "log has legacy dated bullets not grouped under date headings; run `okfctl log append` to regroup"})
 	}
 
 	// §9: a log with entry content but no date heading is not date-grouped. The
 	// scaffold placeholder is entry-shaped prose but must stay silent; treat it
 	// as no content. A log with only a title and no entries also stays silent.
 	if !sawHeading && sawEntryOnly && !isScaffoldPlaceholderOnly(lines[1:]) && !sawLegacy {
-		out = append(out, Finding{Path: path, Message: "log has no ISO 8601 date headings (§9)"})
+		out = append(out, Finding{Path: path, Message: "log has no ISO 8601 date headings (OKF spec, \"Log files\")"})
 	}
 
 	return out

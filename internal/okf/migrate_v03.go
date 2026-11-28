@@ -524,7 +524,7 @@ func planVersionAction(b *Bundle) string {
 func declareRootIndexVersion(root, target string) ([]byte, []byte, error) {
 	abs := filepath.Join(root, "index.md")
 	if escapesBundleRoot(root, abs) { // §3.2 rule 5, §11.2
-		return nil, nil, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read (OKF §3.2, §11.2)", "index.md")
+		return nil, nil, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read", "index.md")
 	}
 	raw, err := os.ReadFile(abs) //nolint:gosec // G304: reading the user's own bundle index.md
 	if err != nil {

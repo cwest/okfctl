@@ -345,7 +345,7 @@ func lintBrokenLinks(b *Bundle) []LintFinding {
 				out = append(out, LintFinding{
 					Check: "broken-link",
 					Path:  p,
-					Message: fmt.Sprintf("broken-link: %s path field %s: %s resolves to no node (§6.2); %s",
+					Message: fmt.Sprintf("broken-link: %s path field %s: %s resolves to no node (OKF spec, \"Path fields\"); %s",
 						p, f.Field, f.Value, h),
 				})
 			}

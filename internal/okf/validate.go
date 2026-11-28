@@ -80,7 +80,7 @@ func ValidateWarnings(b *Bundle) []Finding {
 		}
 		out = append(out, Finding{
 			Path:    path,
-			Message: "not a concept (" + reason + "); skipped, does not affect conformance (OKF v0.3 §3.2)",
+			Message: "not a concept (" + reason + "); skipped, does not affect conformance (OKF spec, \"Concepts, assets, and other files\")",
 		})
 	}
 	return out
@@ -150,7 +150,7 @@ func validateReservedIndex(path string, n *Node) []Finding {
 	// or one without okf_version is conformant. Only a concept key the spec
 	// defines is out of place here.
 	for _, key := range conceptKeysOnRootIndex(n.Frontmatter) {
-		out = append(out, Finding{Path: path, Message: "bundle-root index frontmatter carries bundle metadata (okf_version, title, description, license) and extension keys only (§8.1); found concept key: " + key})
+		out = append(out, Finding{Path: path, Message: "bundle-root index frontmatter carries bundle metadata (okf_version, title, description, license) and extension keys only (OKF spec, \"Bundle metadata\"); found concept key: " + key})
 	}
 	return out
 }

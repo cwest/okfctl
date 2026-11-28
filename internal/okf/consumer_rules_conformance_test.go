@@ -212,8 +212,8 @@ func TestConformance_ResourcelessSourceWarns_Section11_2_Rule3(t *testing.T) {
 	got := map[string]int{}
 	for _, f := range fs {
 		got[f.Path]++
-		if !strings.Contains(f.Message, "§11.2") || !strings.Contains(f.Message, "resource") {
-			t.Errorf("finding should name resource and cite §11.2: %s", f.Message)
+		if !strings.Contains(f.Message, "so it is ignored") || !strings.Contains(f.Message, "resource") {
+			t.Errorf("finding should name resource and say it is ignored (§11.2 rule 3): %s", f.Message)
 		}
 	}
 	if got["missing.md"] != 3 {

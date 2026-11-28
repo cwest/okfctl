@@ -377,5 +377,5 @@ func VersionConflict(b *Bundle) (string, bool) {
 		return "", false
 	}
 	return fmt.Sprintf("okf_version %q in the bundle-root index.md disagrees with %q in the legacy .okf sidecar; "+
-		"the index.md declaration wins (§8.1, §12)", b.DeclaredOkfVersion, sc), true
+		"the index.md declaration wins", b.DeclaredOkfVersion, sc), true
 }
