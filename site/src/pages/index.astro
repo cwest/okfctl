@@ -62,6 +62,13 @@ const versionLabel = version.tag ?? "latest";
 // version-pinned claim, so nothing here rots. Homebrew is offered beside it;
 // every other method lives on /install/.
 const installCmd = "curl -sSL https://okfctl.dev/install.sh | sh";
+// The hero install bar has one tab per OS. The Linux tab (the install script)
+// is the server-rendered default, so a visitor without JavaScript gets the same
+// command as before; the inline script picks the visitor's OS from the user
+// agent. Windows has no one-line installer, so its tab carries the Install
+// page's instruction (download the .zip) and no copy button.
+const brewCmd = "brew install cwest/tap/okfctl";
+const releasesUrl = "https://github.com/cwest/okfctl/releases";
 // Page title and description, shared by <title>, the meta description, and the
 // Open Graph tags so the three can't drift apart.
 const pageTitle = "okfctl: rename notes in a Markdown knowledge base without breaking links";
@@ -244,16 +251,32 @@ const pageDescription =
             </p>
 
             <div class="hero-actions">
-              <div class="cmd">
-                <code><span class="sigil" aria-hidden="true">$</span><span id="install-text">{installCmd}</span></code>
-                <button class="copy" type="button" data-copy={installCmd} aria-label="Copy install command">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
-                  <span class="label">Copy</span>
-                </button>
+              <div class="install" data-install>
+                <div class="install-tabs" role="tablist" aria-label="Install for your operating system" hidden>
+                  <button class="install-tab" role="tab" type="button" id="os-mac" aria-controls="install-panel" aria-selected="false" tabindex="-1" data-os="mac" data-cmd={brewCmd}>macOS</button>
+                  <button class="install-tab" role="tab" type="button" id="os-linux" aria-controls="install-panel" aria-selected="true" data-os="linux" data-cmd={installCmd}>Linux</button>
+                  <button class="install-tab" role="tab" type="button" id="os-win" aria-controls="install-panel" aria-selected="false" tabindex="-1" data-os="win">Windows</button>
+                </div>
+                <div id="install-panel">
+                  <div class="cmd" data-install-cmd>
+                    <code><span class="sigil" aria-hidden="true">$</span><span id="install-text">{installCmd}</span></code>
+                    <button class="copy" type="button" data-copy={installCmd} aria-label="Copy install command">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+                      <span class="label">Copy</span>
+                    </button>
+                  </div>
+                  <div class="cmd cmd--note" data-install-win hidden>
+                    <p>Download the Windows <code class="mono">.zip</code> from the <a href={releasesUrl} rel="noopener">releases page</a>, then put <code class="mono">okfctl.exe</code> and <code class="mono">okfctl-search.exe</code> in a folder on your <code class="mono">PATH</code>.</p>
+                  </div>
+                </div>
               </div>
               <a class="btn" href="/concepts/">Read the docs</a>
             </div>
-            <p class="small" style="margin-top:var(--s-3)">
+            <p class="small" style="margin-top:var(--s-3)" data-install-js hidden>
+              For Linux packages, <code class="mono" style="color:var(--fg-muted)">go install</code>, and checking a download, see the{" "}
+              <span style="white-space:nowrap"><a href="/install/" style="color:var(--fg-muted);border-bottom:1px solid var(--border-loud)">install page</a>.</span>
+            </p>
+            <p class="small" style="margin-top:var(--s-3)" data-install-nojs>
               With Homebrew: <code class="mono" style="color:var(--fg-muted)">brew install cwest/tap/okfctl</code>.
               For Windows, packages, and <code class="mono" style="color:var(--fg-muted)">go install</code>, see the{" "}
               <span style="white-space:nowrap"><a href="/install/" style="color:var(--fg-muted);border-bottom:1px solid var(--border-loud)">install page</a>.</span>
@@ -282,8 +305,8 @@ const pageDescription =
               <div class="d">--- <span style="opacity:.7">concepts/tannin.md</span></div>
               <div><span class="k">type</span>: <span class="v">Reference</span></div>
               <div><span class="k">title</span>: <span class="v">Tannin</span></div>
-              <div><span class="k">created</span>: <span class="v">2026-11-28T10:58:33-05:00</span></div>
-              <div><span class="k">modified</span>: <span class="v">2026-11-28T10:58:33-05:00</span></div>
+              <div><span class="k">created</span>: <span class="v">2026-11-28T11:58:25-05:00</span></div>
+              <div><span class="k">modified</span>: <span class="v">2026-11-28T11:58:25-05:00</span></div>
               <div class="d">---</div>
             </div>
           </div>
@@ -795,6 +818,59 @@ okfctl eval transparency --strict ./mykb</pre>
           }, 1600);
         };
         $$("[data-copy]").forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy, b)));
+
+        /* ── hero install tabs ─────────────────────────────────────────────── */
+        {
+          const box = $("[data-install]");
+          const osTabs = $$(".install-tab", box);
+          const list = $(".install-tabs", box),
+            panel = $("#install-panel"),
+            text = $("#install-text"),
+            cmdBar = $("[data-install-cmd]", box),
+            copyBtn = $(".copy", cmdBar),
+            win = $("[data-install-win]", box);
+          const detect = () => {
+            const ua = ((navigator.userAgentData && navigator.userAgentData.platform) || "") + " " + navigator.userAgent;
+            if (/Win/i.test(ua)) return "win";
+            if (/Mac|iPhone|iPad/i.test(ua)) return "mac";
+            return "linux";
+          };
+          const pick = (tab) => {
+            osTabs.forEach((t) => {
+              const on = t === tab;
+              t.setAttribute("aria-selected", String(on));
+              t.tabIndex = on ? 0 : -1;
+            });
+            panel.setAttribute("aria-labelledby", tab.id);
+            const isWin = tab.dataset.os === "win";
+            cmdBar.hidden = isWin;
+            win.hidden = !isWin;
+            if (!isWin) {
+              text.textContent = tab.dataset.cmd;
+              copyBtn.dataset.copy = tab.dataset.cmd;
+            }
+          };
+          osTabs.forEach((t) => t.addEventListener("click", () => pick(t)));
+          list.addEventListener("keydown", (e) => {
+            const i = osTabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+            const last = osTabs.length - 1;
+            const n =
+              e.key === "ArrowRight" ? (i + 1) % osTabs.length
+              : e.key === "ArrowLeft" ? (i + last) % osTabs.length
+              : e.key === "Home" ? 0
+              : e.key === "End" ? last
+              : -1;
+            if (n < 0) return;
+            e.preventDefault();
+            pick(osTabs[n]);
+            osTabs[n].focus();
+          });
+          panel.setAttribute("role", "tabpanel");
+          list.hidden = false;
+          $("[data-install-nojs]").hidden = true;
+          $("[data-install-js]").hidden = false;
+          pick(osTabs.find((t) => t.dataset.os === detect()));
+        }
 
         /* ── terminal tabs ─────────────────────────────────────────────────── */
         const tabs = $$(".term-tab");
