@@ -33,9 +33,12 @@
 //     declares a non-zero exit or builds state the panel doesn't show; Astro
 //     drops those comments from the HTML. Change what a command prints and
 //     that test names the line here that drifted.
-//   - The "at scale" panel replays against testdata/transcripts/homepage/, a
-//     pinned copy of the Stack Overflow sample bundle from the OKF repository,
-//     so its counts come from a bundle anyone can fetch.
+//   - The "someone else's bundle" panel replays against
+//     testdata/transcripts/homepage/, a pinned copy of the Stack Overflow
+//     sample bundle from the OKF repository, so its counts come from a bundle
+//     anyone can fetch.
+//   - Reader-facing copy on this page never narrates any of the above. The
+//     test is how the page stays true; it is not something a visitor needs.
 import "../styles/tokens.css";
 import "../styles/homepage.css";
 import { fetchLatestVersion } from "../lib/version.ts";
@@ -56,12 +59,21 @@ const ogImage = versionedOgUrl(ogVersion.hash);
 const versionLabel = version.tag ?? "latest";
 // The featured install is the stable one-liner (detects OS/arch, verifies the
 // release checksum, installs okfctl + okfctl-search). It is a fixed URL, not a
-// version-pinned claim, so nothing here rots. The version-derived `go install`
-// path is shown below as a secondary option.
+// version-pinned claim, so nothing here rots. Homebrew is offered beside it;
+// every other method lives on /install/.
 const installCmd = "curl -sSL https://okfctl.dev/install.sh | sh";
-const goInstallCmd = version.tag
-  ? `go install github.com/cwest/okfctl@${version.tag}`
-  : "go install github.com/cwest/okfctl@latest";
+// The hero install bar has one tab per OS. The Linux tab (the install script)
+// is the server-rendered default, so a visitor without JavaScript gets the same
+// command as before; the inline script picks the visitor's OS from the user
+// agent. Windows has no one-line installer, so its tab carries the Install
+// page's instruction (download the .zip) and no copy button.
+const brewCmd = "brew install cwest/tap/okfctl";
+const releasesUrl = "https://github.com/cwest/okfctl/releases";
+// Page title and description, shared by <title>, the meta description, and the
+// Open Graph tags so the three can't drift apart.
+const pageTitle = "okfctl: rename notes in a Markdown knowledge base without breaking links";
+const pageDescription =
+  "okfctl moves notes in a folder of linked Markdown files and rewrites the links to them, then checks the folder against the Open Knowledge Format in CI.";
 ---
 
 <!doctype html>
@@ -70,11 +82,8 @@ const goInstallCmd = version.tag
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark light" />
-    <title>okfctl: a CLI for authoring and maintaining Open Knowledge Format bundles</title>
-    <meta
-      name="description"
-      content="okfctl scaffolds, validates, lints and migrates Open Knowledge Format bundles. Pure Go, and it runs offline."
-    />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDescription} />
     <link rel="canonical" href="https://okfctl.dev/" />
     {/* Icons and the social share card. The docs pages get these from the
         `head` array in astro.config.mjs, but this page is a standalone Astro
@@ -86,14 +95,8 @@ const goInstallCmd = version.tag
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://okfctl.dev/" />
-    <meta
-      property="og:title"
-      content="okfctl: a CLI for authoring and maintaining Open Knowledge Format bundles"
-    />
-    <meta
-      property="og:description"
-      content="okfctl scaffolds, validates, lints and migrates Open Knowledge Format bundles. Pure Go, and it runs offline."
-    />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDescription} />
     <meta property="og:image" content={ogImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
@@ -150,8 +153,8 @@ const goInstallCmd = version.tag
         </a>
         <nav class="nav" aria-label="Primary">
           <a href="#graph" class="sec-link">Link graph</a>
-          <a href="#output" class="sec-link">Output</a>
-          <a href="#why" class="sec-link">Why</a>
+          <a href="#output" class="sec-link">Try it</a>
+          <a href="#why" class="sec-link">More</a>
           <a href="/concepts/" class="sec-link">Docs</a>
           <a href="https://github.com/cwest/okfctl" rel="noopener">GitHub&nbsp;↗</a>
           <span class="vchip" title="Latest release">{versionLabel}</span>
@@ -226,8 +229,8 @@ const goInstallCmd = version.tag
       </div>
       <div class="sheet" id="sheet" data-open="false">
         <a href="#graph">Link graph <span>01</span></a>
-        <a href="#output">Output <span>02</span></a>
-        <a href="#why">Why this exists <span>03</span></a>
+        <a href="#output">Try it <span>02</span></a>
+        <a href="#why">What else it does <span>03</span></a>
         <a href="/concepts/">Documentation <span>04</span></a>
         <a href="https://github.com/cwest/okfctl" rel="noopener">GitHub <span>{versionLabel} ↗</span></a>
       </div>
@@ -238,30 +241,45 @@ const goInstallCmd = version.tag
       <section class="hero">
         <div class="wrap hero-grid">
           <div>
-            <p class="eyebrow"><b>OKF</b> &nbsp;/&nbsp; spec-conformant authoring CLI &nbsp;/&nbsp; Apache-2.0</p>
+            <p class="eyebrow"><b>okfctl</b> &nbsp;/&nbsp; command-line tool for Markdown knowledge bases &nbsp;/&nbsp; Apache-2.0</p>
             <h1 class="h-display">Knowledge you can <em>move</em> without breaking.</h1>
             <p class="lede">
-              If your knowledge base is a folder of Markdown files that link to each other,{" "}
-              <code class="mono" style="color:var(--fg)">okfctl</code> holds it to the{" "}
-              <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md" rel="noopener">Open Knowledge Format</a>.
-              It creates the files, rewrites every link when you rename one, and checks the whole folder in CI.
+              A Markdown knowledge base breaks the first time someone renames a file, and nothing tells you.{" "}
+              <code class="mono" style="color:var(--fg)">okfctl</code> is for the folder of notes that link to each other.
+              Move a note with it and the links pointing at that note get rewritten to match. Put it in CI and a link left
+              pointing into the wrong folder fails the build ahead of the merge.
             </p>
 
             <div class="hero-actions">
-              <div class="cmd">
-                <code><span class="sigil" aria-hidden="true">$</span><span id="install-text">{installCmd}</span></code>
-                <button class="copy" type="button" data-copy={installCmd} aria-label="Copy install command">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
-                  <span class="label">Copy</span>
-                </button>
+              <div class="install" data-install>
+                <div class="install-tabs" role="tablist" aria-label="Install for your operating system" hidden>
+                  <button class="install-tab" role="tab" type="button" id="os-mac" aria-controls="install-panel" aria-selected="false" tabindex="-1" data-os="mac" data-cmd={brewCmd}>macOS</button>
+                  <button class="install-tab" role="tab" type="button" id="os-linux" aria-controls="install-panel" aria-selected="true" data-os="linux" data-cmd={installCmd}>Linux</button>
+                  <button class="install-tab" role="tab" type="button" id="os-win" aria-controls="install-panel" aria-selected="false" tabindex="-1" data-os="win">Windows</button>
+                </div>
+                <div id="install-panel">
+                  <div class="cmd" data-install-cmd>
+                    <code><span class="sigil" aria-hidden="true">$</span><span id="install-text">{installCmd}</span></code>
+                    <button class="copy" type="button" data-copy={installCmd} aria-label="Copy install command">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15V5a2 2 0 0 1 2-2h10" /></svg>
+                      <span class="label">Copy</span>
+                    </button>
+                  </div>
+                  <div class="install-note" data-install-win hidden>
+                    <p>Download the Windows <code class="mono">.zip</code> from the <a href={releasesUrl} rel="noopener">releases page</a>, then put <code class="mono">okfctl.exe</code> and <code class="mono">okfctl-search.exe</code> in a folder on your <code class="mono">PATH</code>.</p>
+                  </div>
+                </div>
               </div>
               <a class="btn" href="/concepts/">Read the docs</a>
             </div>
-            <p class="small" style="margin-top:var(--s-3)">
+            <p class="small" style="margin-top:var(--s-3)" data-install-js hidden>
+              For Linux packages, <code class="mono" style="color:var(--fg-muted)">go install</code>, and checking a download, see the{" "}
+              <span style="white-space:nowrap"><a href="/install/" style="color:var(--fg-muted);border-bottom:1px solid var(--border-loud)">install page</a>.</span>
+            </p>
+            <p class="small" style="margin-top:var(--s-3)" data-install-nojs>
               With Homebrew: <code class="mono" style="color:var(--fg-muted)">brew install cwest/tap/okfctl</code>.
-              With a Go toolchain: <code class="mono" style="color:var(--fg-muted)">{goInstallCmd}</code>.
-              Prebuilt binaries for macOS, Linux, and Windows · amd64/arm64 are on the{" "}
-              <span style="white-space:nowrap"><a href="https://github.com/cwest/okfctl/releases" style="color:var(--fg-muted);border-bottom:1px solid var(--border-loud)" rel="noopener">releases</a> page.</span>
+              For Windows, packages, and <code class="mono" style="color:var(--fg-muted)">go install</code>, see the{" "}
+              <span style="white-space:nowrap"><a href="/install/" style="color:var(--fg-muted);border-bottom:1px solid var(--border-loud)">install page</a>.</span>
             </p>
 
             <div class="specstrip">
@@ -269,45 +287,53 @@ const goInstallCmd = version.tag
             </div>
           </div>
 
-          <!-- what init and one node new produce -->
+          <!-- the files bundle init and one node new write -->
           <div class="panel">
             <div class="panel-hd">
-              <span>okfctl bundle init mykb</span>
-              <span class="flag" style="color:var(--ok)">✓ conformant</span>
+              <span>after bundle init + one node new</span>
+              <span class="flag" style="color:var(--ok)">✓ passes validate</span>
             </div>
             <div class="tree">
               <div><span class="dir">mykb/</span></div>
-              <div><span class="g">├─</span> <span class="rsv">index.md</span><span class="tag">reserved · okf_version 0.3</span></div>
-              <div><span class="g">├─</span> <span class="rsv">log.md</span><span class="tag">reserved</span></div>
+              <div><span class="g">├─</span> <span class="rsv">index.md</span><span class="tag">front page · okf_version 0.3</span></div>
+              <div><span class="g">├─</span> <span class="rsv">log.md</span><span class="tag">change history</span></div>
               <div><span class="g">└─</span> <span class="dir">concepts/</span></div>
-              <div><span class="g">&nbsp;&nbsp; ├─</span> <span class="rsv">index.md</span><span class="tag">generated</span></div>
-              <div><span class="g">&nbsp;&nbsp; └─</span> tannin.md<span class="tag">Reference</span></div>
+              <div><span class="g">&nbsp;&nbsp; ├─</span> <span class="rsv">index.md</span><span class="tag">folder listing, kept by okfctl</span></div>
+              <div><span class="g">&nbsp;&nbsp; └─</span> tannin.md<span class="tag">a note</span></div>
             </div>
             <div class="fm" aria-label="Frontmatter of concepts/tannin.md">
               <div class="d">--- <span style="opacity:.7">concepts/tannin.md</span></div>
               <div><span class="k">type</span>: <span class="v">Reference</span></div>
               <div><span class="k">title</span>: <span class="v">Tannin</span></div>
-              <div><span class="k">created</span>: <span class="v">2026-11-27T10:36:24-05:00</span></div>
-              <div><span class="k">modified</span>: <span class="v">2026-11-27T10:36:24-05:00</span></div>
+              <div><span class="k">created</span>: <span class="v">2026-11-28T11:58:25-05:00</span></div>
+              <div><span class="k">modified</span>: <span class="v">2026-11-28T11:58:25-05:00</span></div>
               <div class="d">---</div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- ══ provenance band ═════════════════════════════════════════════════ -->
+      <!-- ══ what OKF is ════════════════════════════════════════════════════ -->
       <div class="band">
         <div class="wrap band-in">
-          <p class="eyebrow" style="flex:none">The spec</p>
-          <p>
-            <strong>okfctl follows the OKF spec. It doesn't write it.</strong>{" "}
-            The format lives in{" "}
-            <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md" rel="noopener">open-knowledge-format/open-knowledge-format</a>,
-            and where the spec defines a behavior, okfctl does what it says. <code class="mono" style="color:var(--fg)">validate</code> fails
-            only on what the spec calls nonconformant (OKF §11.1). Any <code class="mono" style="color:var(--fg)">type</code> it has never seen
-            still passes, and so does a frontmatter key from a later version (§11.2). Your team's type templates get checked only when you pass{" "}
-            <code class="mono" style="color:var(--fg)">--templates</code>.
-          </p>
+          <p class="eyebrow" style="flex:none">What OKF is</p>
+          <div>
+            <p>
+              <strong>The Open Knowledge Format (OKF) is an open spec for a knowledge base kept as plain Markdown.</strong>{" "}
+              Each note is a file that opens with a short YAML header naming its <code class="mono" style="color:var(--fg)">type</code>,
+              and notes link to each other with ordinary relative paths. Each folder can carry an <code class="mono" style="color:var(--fg)">index.md</code> listing
+              what's in it and a <code class="mono" style="color:var(--fg)">log.md</code> of what changed. The result is files you
+              can open in any editor, diff in git, and hand to an agent with no special library. okfctl writes those files for you and checks a
+              folder against{" "}
+              <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md" rel="noopener">the OKF spec</a>.
+            </p>
+            <p style="margin-top:var(--s-3)">
+              <strong>Is it for you?</strong> It is if your notes are Markdown files in a folder (a git repo works well), written
+              by people and agents alike. okfctl isn't an editor. You go on writing in the one you use now. If you came from a wiki,
+              note that OKF counts only <code class="mono" style="color:var(--fg)">[text](path.md)</code> links. okfctl
+              won't follow or rewrite <code class="mono" style="color:var(--fg)">[[wikilinks]]</code>.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -317,14 +343,22 @@ const goInstallCmd = version.tag
           <div class="sec-hd">
             <div>
               <span class="numeral">01</span>
+              <h2 class="h-sec">Move a note and its links follow</h2>
             </div>
             <div>
               <p class="lede">
-                Press the button. Four notes link to <code class="mono" style="color:var(--fg)">tannin.md</code>, and{" "}
-                <code class="mono" style="color:var(--fg)">okfctl node mv</code> moves it to <code class="mono" style="color:var(--fg)">reference/</code>{" "}
-                and fixes all four links. Each one gets the relative path that's right from its own folder, and the move goes into{" "}
-                <code class="mono" style="color:var(--fg)">log.md</code>.
+                Four notes link to <code class="mono" style="color:var(--fg)">tannin.md</code>. Press <b>Run node mv</b> to move it
+                from <code class="mono" style="color:var(--fg)">concepts/</code> to <code class="mono" style="color:var(--fg)">reference/</code>{" "}
+                and watch the right-hand panel: each of the four links gets the relative path that works from its own folder.
+                The move also lands in <code class="mono" style="color:var(--fg)">log.md</code>.
               </p>
+              <p class="small" style="margin-top:var(--s-3)">
+                <code class="mono">node mv</code> rewrites links that point <em>at</em> the moved note. Links written <em>in</em> it
+                stay as they were. Any relative link that worked from the old folder may point at nothing from the new one.{" "}
+                <code class="mono">okfctl lint</code> reports each of those as a <code class="mono">broken-link</code> and suggests the path
+                that works.
+              </p>
+              <noscript><p class="small" style="margin-top:var(--s-3)">This demo needs JavaScript. Without it, the panel shows each link before the move; after it, all four read <code class="mono">../reference/tannin.md</code>.</p></noscript>
             </div>
           </div>
 
@@ -382,13 +416,13 @@ const goInstallCmd = version.tag
                 <div class="row del" data-when="after"><span class="s">-</span><span>Rate grip via [tannin](<span class="t">../concepts/tannin.md</span>).</span></div>
                 <div class="row add" data-when="after" hidden><span class="s">+</span><span>Rate grip via [tannin](<span class="t">../reference/tannin.md</span>).</span></div>
 
-                <span class="file">log.md <span style="color:var(--fg-subtle)">· reserved</span></span>
-                <div class="row ctx"><span class="s"> </span><span>## 2026-11-27</span></div>
+                <span class="file">log.md <span style="color:var(--fg-subtle)">· change history</span></span>
+                <div class="row ctx"><span class="s"> </span><span>## 2026-11-28</span></div>
                 <div class="row add" id="log-after" hidden><span class="s">+</span><span>* moved concepts/tannin.md -&gt; reference/tannin.md</span></div>
                 <div class="row ctx"><span class="s"> </span><span>* created concepts/tannin.md</span></div>
               </div>
               <div class="graph-ctl" style="justify-content:space-between">
-                <p class="small" style="margin:0">Two of the four rewritten files are shown. One said <code class="mono">tannin.md</code> and the other said <code class="mono">../concepts/tannin.md</code>, and now both say <code class="mono">../reference/tannin.md</code>.</p>
+                <p class="small" style="margin:0">Two of the four rewritten files are shown. One said <code class="mono">tannin.md</code> and the other said <code class="mono">../concepts/tannin.md</code>. Now each says <code class="mono">../reference/tannin.md</code>.</p>
               </div>
             </div>
           </div>
@@ -401,23 +435,23 @@ const goInstallCmd = version.tag
           <div class="sec-hd">
             <div>
               <span class="numeral">02</span>
-              <h2 class="h-sec">What it actually prints.</h2>
+              <h2 class="h-sec">Try it in a terminal</h2>
             </div>
             <div>
               <p class="lede">
-                The binary printed all of this. A test replays each tab against the current build and fails on the first line that drifts.
-                The first four tabs build on one bundle.
+                Start in an empty directory. The first four tabs build one bundle in order. Run them in sequence.
+                Under each tab is a note on what to look for. The bar beneath it shows the exit code a CI job would see.
               </p>
             </div>
           </div>
 
           <div class="term">
             <div class="term-tabs" role="tablist" aria-label="Example runs">
-              <button class="term-tab" role="tab" aria-selected="true" aria-controls="t-cold" id="tab-cold" type="button">cold&nbsp;start</button>
+              <button class="term-tab" role="tab" aria-selected="true" aria-controls="t-cold" id="tab-cold" type="button">first&nbsp;bundle</button>
               <button class="term-tab" role="tab" aria-selected="false" aria-controls="t-lint" id="tab-lint" type="button" tabindex="-1">lint&nbsp;--strict</button>
               <button class="term-tab" role="tab" aria-selected="false" aria-controls="t-eval" id="tab-eval" type="button" tabindex="-1">eval&nbsp;transparency</button>
               <button class="term-tab" role="tab" aria-selected="false" aria-controls="t-val" id="tab-val" type="button" tabindex="-1">validate&nbsp;·&nbsp;failing</button>
-              <button class="term-tab" role="tab" aria-selected="false" aria-controls="t-scale" id="tab-scale" type="button" tabindex="-1">at&nbsp;scale</button>
+              <button class="term-tab" role="tab" aria-selected="false" aria-controls="t-scale" id="tab-scale" type="button" tabindex="-1">someone&nbsp;else's&nbsp;bundle</button>
             </div>
 
             <div class="term-body">
@@ -433,7 +467,7 @@ const goInstallCmd = version.tag
 <span class="o">OK: index.md is current</span>
 <span class="p">$</span> <span class="c">okfctl validate</span> <span class="f">mykb</span>
 <span class="ok">OK: bundle conforms to the OKF spec floor</span></pre>
-                <p class="term-note">You never ran an index command: <code class="mono">node new</code> wrote both <code class="mono">index.md</code> files and the <code class="mono">log.md</code> entry for you.</p>
+                <p class="term-note">You never ran an index command. <code class="mono">node new</code> wrote the note's header, put it in the two <code class="mono">index.md</code> files and added a line to <code class="mono">log.md</code>. By the time <code class="mono">index check</code> and <code class="mono">validate</code> ran there was nothing left for them to find.</p>
               </div>
 
               <div role="tabpanel" id="t-lint" aria-labelledby="tab-lint" tabindex="0" hidden>
@@ -449,7 +483,7 @@ const goInstallCmd = version.tag
 <span class="o">missing-xref: concepts/oak.md mentions "Tannin" but does not link to concepts/tannin.md</span>
 <span class="o">1 lint finding(s)</span>
 <span class="bad">okfctl: 1 lint finding(s)</span></pre>
-                <p class="term-note">The oak note says tannin but doesn't link to it. Plain <code class="mono">lint</code> prints the finding and exits 0, and <code class="mono">lint --strict</code> exits 1 on the same finding. Put the strict one in CI.</p>
+                <p class="term-note">The oak note says "tannin" and never links to the tannin note. One of these is harmless; a few hundred and you've got a folder of notes that don't lead anywhere. Plain <code class="mono">lint</code> reports it and exits 0. <code class="mono">lint --strict</code> exits 1 on the same report, and CI wants that one.</p>
               </div>
 
               <div role="tabpanel" id="t-eval" aria-labelledby="tab-eval" tabindex="0" hidden>
@@ -462,7 +496,7 @@ const goInstallCmd = version.tag
 <span class="o">uncited: concepts/tannin.md carries no citations (no sources, no # Citations, no internal reference)</span>
 <span class="o">4 transparency finding(s)</span>
 <span class="bad">okfctl: 4 transparency finding(s)</span></pre>
-                <p class="term-note">The two notes pass the spec. Neither one cites a source or grades its confidence. Checking that a source really backs a claim takes a person. <code class="mono">okfctl eval sample</code> picks the nodes and writes that person a worksheet.</p>
+                <p class="term-note">The two notes are valid OKF, but nothing in them says where the claims came from. Neither lists a source or links to another note (<code class="mono">uncited</code>), and neither has an <code class="mono">epistemic</code> or <code class="mono">authority</code> key saying how sure the writer was (<code class="mono">grade-missing</code>). okfctl can see that a source is listed. Reading the source to see if it backs the claim takes a person, and <code class="mono">okfctl eval sample</code> writes that person a worksheet.</p>
               </div>
 
               <div role="tabpanel" id="t-val" aria-labelledby="tab-val" tabindex="0" hidden>
@@ -472,7 +506,7 @@ const goInstallCmd = version.tag
 <span class="p">$</span> <span class="c">okfctl validate</span> <span class="f">mykb</span>
 <span class="bad">FAIL concepts/tannin.md: unparseable frontmatter</span>
 <span class="bad">okfctl: 1 conformance finding(s)</span></pre>
-                <p class="term-note">One stray bracket and the frontmatter won't parse. Spec §11.1 says it has to, and <code class="mono">validate</code> exits 1.</p>
+                <p class="term-note">One stray bracket and the header is no longer YAML. <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#111-bundle-conformance" rel="noopener">The spec's conformance section</a> says a header has to parse. <code class="mono">validate</code> names the file and exits 1, and only two kinds of problem make it do that. Style problems go to <code class="mono">lint</code>.</p>
               </div>
 
               <div role="tabpanel" id="t-scale" aria-labelledby="tab-scale" tabindex="0" hidden>
@@ -492,7 +526,7 @@ const goInstallCmd = version.tag
 <span class="o">26 node(s), 61 internal link(s). Aging threshold: 180d.</span>
 <span class="p">$</span> <span class="c">okfctl lint</span> <span class="f">stackoverflow</span> | <span class="c">tail</span> <span class="f">-1</span>
 <span class="o">22 lint finding(s)</span></pre>
-                <p class="term-note">This is the <a href="https://github.com/open-knowledge-format/open-knowledge-format/tree/527e81aff55992be21507e97004286789126f88c/bundles/stackoverflow" rel="noopener">Stack Overflow sample bundle</a> from the OKF repository. Other people wrote it. It passes the spec, and <code class="mono">lint</code> still finds 22 things to fix: 21 places where a note names another node and doesn't link it, plus one tag spelled two ways.</p>
+                <p class="term-note">This is the <a href="https://github.com/open-knowledge-format/open-knowledge-format/tree/527e81aff55992be21507e97004286789126f88c/bundles/stackoverflow" rel="noopener">Stack Overflow sample bundle</a> from the OKF repository. To try it, clone that repository and run the commands from its <code class="mono">bundles/</code> folder. <code class="mono">validate</code> has no complaints. <code class="mono">lint</code> finds 22: twenty-one places where a note names another note without linking to it, and one tag spelled two ways.</p>
               </div>
             </div>
 
@@ -508,47 +542,50 @@ const goInstallCmd = version.tag
         </div>
       </section>
 
-      <!-- ══ 03 · why ════════════════════════════════════════════════════════ -->
+      <!-- ══ 03 · what else ══════════════════════════════════════════════════ -->
       <section class="sec" id="why" style="padding-top:0">
         <div class="wrap">
           <div class="sec-hd">
             <div>
               <span class="numeral">03</span>
-              <h2 class="h-sec">Why this exists</h2>
+              <h2 class="h-sec">What else it does</h2>
             </div>
-            <div><p class="pull">A Markdown knowledge base breaks the first time someone renames a file, and nothing tells you.</p></div>
+            <div><p class="lede">Beyond the move, okfctl looks after a knowledge base as it grows. None of it changes how you write.</p></div>
           </div>
 
           <div class="why">
             <article class="why-item">
-              <div><span class="n">01 install</span><h3>Install it and it runs.</h3></div>
+              <div><span class="n">deleting</span><h3>Delete a note and see what it leaves behind</h3></div>
               <div>
-                <p>okfctl is pure Go. The release archive holds <code class="mono" style="color:var(--fg)">okfctl</code> and the <code class="mono" style="color:var(--fg)">okfctl-search</code> plugin, and either one runs as soon as it's on your <code class="mono" style="color:var(--fg)">PATH</code>. Nothing else goes in the CI image. Only <code class="mono" style="color:var(--fg)">connect</code> needs the network.</p>
-                <p class="ev">Semantic search runs in-process on a <b>Model2Vec</b> model that you download and point it at with <code class="mono">okfctl config set model_path</code>. The <a href="/guides/search/">search guide</a> has the steps.</p>
+                <p><code class="mono" style="color:var(--fg)">node rm</code> deletes a note and lists any note that no longer has a link pointing to it. You decide if those should stay. Links to the deleted note stay in place. <code class="mono" style="color:var(--fg)">lint</code> won't call them broken: it flags a link only when the note it wanted exists at some other path, as it does after a move. <code class="mono" style="color:var(--fg)">okfctl analyze</code> lists links to a note that exists nowhere, as notes still to be written.</p>
+                <p class="ev">Add <b>--dry-run</b> to <b>node mv</b> or <b>node rm</b> to see the changes with no file touched.</p>
               </div>
             </article>
 
             <article class="why-item">
-              <div><span class="n">02 integrity</span><h3>Path is identity, so moving is safe.</h3></div>
+              <div><span class="n">checking</span><h3>Decide which problems fail the build</h3></div>
               <div>
-                <p>Move a Markdown file by hand and you have to hunt down the links to it yourself. <code class="mono" style="color:var(--fg)">node mv</code> rewrites each link that pointed at the old path, with the right relative path for each file. <code class="mono" style="color:var(--fg)">node rm</code> deletes a node and lists any node left with nothing linking to it.</p>
-                <p class="ev"><b>Moved concepts/tannin.md -&gt; reference/tannin.md (4 inbound link(s) rewritten)</b></p>
+                <p>Only two things fail <code class="mono" style="color:var(--fg)">validate</code>. One is a header that won't parse and the other is an <code class="mono" style="color:var(--fg)">index.md</code> or <code class="mono" style="color:var(--fg)">log.md</code> that ignores the layout the spec sets for <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#8-index-files" rel="noopener">index files</a> and <a href="https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#9-log-files" rel="noopener">log files</a>. Everything else is advice, reported with exit 0 until you add <code class="mono" style="color:var(--fg)">--strict</code>: broken links and unlinked mentions from <code class="mono" style="color:var(--fg)">lint</code>, missing sources from <code class="mono" style="color:var(--fg)">eval transparency</code>, and a note whose last git commit is newer than its <code class="mono" style="color:var(--fg)">modified</code> date.</p>
+                <p>One private knowledge base, 362 notes with 7,053 links between them, runs <code class="mono" style="color:var(--fg)">validate</code>, <code class="mono" style="color:var(--fg)">index check</code>, and <code class="mono" style="color:var(--fg)">lint</code> from this list on each pull request. One finding blocks the merge.</p>
+                <pre class="ev">okfctl validate --strict ./mykb
+okfctl index check ./mykb
+okfctl lint --strict ./mykb
+okfctl eval transparency --strict ./mykb</pre>
               </div>
             </article>
 
             <article class="why-item">
-              <div><span class="n">03 conformance</span><h3>You choose which checks fail the build.</h3></div>
+              <div><span class="n">finding</span><h3>Search the notes and see how they connect</h3></div>
               <div>
-                <p>Some things fail <code class="mono" style="color:var(--fg)">validate</code> no matter what. They break the spec: frontmatter that won't parse, and an <code class="mono" style="color:var(--fg)">index.md</code> or <code class="mono" style="color:var(--fg)">log.md</code> that ignores §8 or §9. The rest is up to you. Say a node's last commit is newer than its <code class="mono" style="color:var(--fg)">modified</code> date. okfctl warns and exits 0. Template drift and anything <code class="mono" style="color:var(--fg)">lint</code> catches get the same treatment. <code class="mono" style="color:var(--fg)">--strict</code> turns all three into exit 1.</p>
-                <p class="ev">Give a fresh bundle a <code class="mono">log.md</code> with no title and <b>okfctl validate</b> exits 1: <code class="mono">FAIL log.md: log.md must begin with a `# ` title heading (§9); a frontmatter block is not permitted</code></p>
+                <p><code class="mono" style="color:var(--fg)">okfctl search</code> finds notes that contain your words. Hand it a note path in place of words and you get the notes a few links out. The <code class="mono" style="color:var(--fg)">okfctl-search</code> plugin goes further and searches by meaning: query "astringent mouthfeel" and the tannin note comes back on top even with neither word in it. For that it needs a <a href="https://github.com/MinishLab/model2vec" rel="noopener">Model2Vec</a> model on disk. <a href="https://huggingface.co/minishlab/potion-base-8M" rel="noopener">potion-base-8M</a> is about 31 MB, and the <a href="/guides/search/">search guide</a> shows how to point okfctl at it.</p>
+                <p class="ev"><b>okfctl serve</b> draws the link graph in your browser. To draw it yourself, <b>okfctl graph export --format dot</b> writes Graphviz input.</p>
               </div>
             </article>
 
             <article class="why-item" style="border-bottom:0">
-              <div><span class="n">04 scale</span><h3>Built against a real knowledge base.</h3></div>
+              <div><span class="n">install</span><h3>Two files and nothing else to install</h3></div>
               <div>
-                <p>okfctl gates a private knowledge base of <b style="color:var(--fg);font-weight:500">more than 350 nodes and 6,700 links</b>. Each pull request there runs <code class="mono" style="color:var(--fg)">validate --strict</code>, <code class="mono" style="color:var(--fg)">index check</code> and <code class="mono" style="color:var(--fg)">lint --strict</code>, and one finding blocks the merge. At that size, link counts and stale dates tell you things a grep can't. <code class="mono" style="color:var(--fg)">analyze</code> shows where a bundle is thin: uncited nodes, short ones, ones not reviewed in 180 days. <code class="mono" style="color:var(--fg)">lint</code> shows what's broken.</p>
-                <p class="ev"><b>okfctl graph export --format dot | dot -Tsvg &gt; graph.svg</b> draws the link graph, and <code class="mono">okfctl serve</code> opens it in a browser.</p>
+                <p><code class="mono" style="color:var(--fg)">okfctl</code> and <code class="mono" style="color:var(--fg)">okfctl-search</code> are each one program for macOS, Linux and Windows, easy to copy onto a CI image. Neither one sends your notes anywhere. The only command that uses the network is <code class="mono" style="color:var(--fg)">connect</code>. It calls <code class="mono" style="color:var(--fg)">git</code> to clone or update a bundle someone else publishes.</p>
               </div>
             </article>
           </div>
@@ -561,12 +598,12 @@ const goInstallCmd = version.tag
           <div class="sec-hd">
             <div>
               <span class="numeral">04</span>
-              <h2 class="h-sec">Documentation</h2>
+              <h2 class="h-sec">Read the docs</h2>
             </div>
             <div>
               <p class="lede">
-                Start with concepts, then the guide for the job in front of you.{" "}
-                <code class="mono" style="color:var(--fg)">okfctl &lt;cmd&gt; --help</code> is authoritative and always matches the binary.
+                New to OKF? Start with Concepts, then read the guide for the job in front of you.{" "}
+                For any command, <code class="mono" style="color:var(--fg)">okfctl &lt;cmd&gt; --help</code> prints its usage and flags.
               </p>
             </div>
           </div>
@@ -589,8 +626,8 @@ const goInstallCmd = version.tag
                 <li><a href="/guides/index-and-freshness/">Index and freshness drift<span class="arrow">→</span></a></li>
                 <li><a href="/guides/curation-health/">Curation health and <code>--strict</code> in CI<span class="arrow">→</span></a></li>
                 <li><a href="/guides/search/">Search: lexical, graph, semantic<span class="arrow">→</span></a></li>
+                <li><a href="/guides/migrating/">Migrating to OKF v0.3<span class="arrow">→</span></a></li>
                 <li><a href="/guides/remote-sources/">Remote sources<span class="arrow">→</span></a></li>
-                <li><a href="/guides/migrating/">Migrating to v0.3<span class="arrow">→</span></a></li>
                 <li><a href="/guides/plugins/">Extending with plugins<span class="arrow">→</span></a></li>
               </ul>
             </div>
@@ -605,35 +642,6 @@ const goInstallCmd = version.tag
             </div>
           </div>
 
-          <div style="margin-top:var(--s-7)">
-            <div class="sec-hd" style="margin-bottom:var(--s-5)">
-              <div><h3 class="h-sub" id="cmdref">Command reference</h3></div>
-              <div><p class="small" style="margin:0">Nineteen top-level commands. Each ships a runnable example in its <code class="mono">--help</code>.</p></div>
-            </div>
-            <table class="cmdtable" aria-labelledby="cmdref">
-              <tbody>
-                <tr><td><b>okfctl</b> bundle</td><td>Scaffold (<code class="mono">init</code>) and summarize (<code class="mono">info</code>) an OKF bundle.</td></tr>
-                <tr><td><b>okfctl</b> node</td><td>Author and inspect nodes: <code class="mono">new</code>, <code class="mono">show</code>, <code class="mono">list</code>, <code class="mono">edit</code>, <code class="mono">mv</code>, <code class="mono">rm</code>, <code class="mono">refresh</code>, <code class="mono">promote</code>.</td></tr>
-                <tr><td><b>okfctl</b> index</td><td>Regenerate (<code class="mono">build</code>) and verify (<code class="mono">check</code>) the reserved per-directory <code class="mono">index.md</code>.</td></tr>
-                <tr><td><b>okfctl</b> log</td><td>Append and print the reserved <code class="mono">log.md</code> change history.</td></tr>
-                <tr><td><b>okfctl</b> validate</td><td>Check a bundle against the OKF spec floor; optionally overlay type-templates.</td></tr>
-                <tr><td><b>okfctl</b> lint</td><td>Report curation-health findings (orphans, broken links, coverage gaps, hygiene); <code class="mono">--strict</code> for CI.</td></tr>
-                <tr><td><b>okfctl</b> eval</td><td>Measure node trustworthiness: a deterministic <code class="mono">transparency</code> gate and a <code class="mono">sample</code> worksheet for human review.</td></tr>
-                <tr><td><b>okfctl</b> analyze</td><td>Report where a bundle is weak: freshness, clusters, gaps, connectivity, structure.</td></tr>
-                <tr><td><b>okfctl</b> search</td><td>Lexical and graph-neighborhood search, built into the core binary.</td></tr>
-                <tr><td><b>okfctl</b> graph</td><td>Export the concept-node link graph (<code class="mono">--format json|dot</code>).</td></tr>
-                <tr><td><b>okfctl</b> serve</td><td>Serve an interactive web visualization of the bundle graph.</td></tr>
-                <tr><td><b>okfctl</b> template</td><td>List and show the type-templates a bundle declares.</td></tr>
-                <tr><td><b>okfctl</b> migrate</td><td>Upgrade a v0.1 or v0.2 bundle to OKF v0.3: write a plan, then apply it.</td></tr>
-                <tr><td><b>okfctl</b> registry</td><td>Manage named remote bundle sources, like <code class="mono">git remote</code> for OKF bundles.</td></tr>
-                <tr><td><b>okfctl</b> connect</td><td>Clone or fast-forward a remote bundle source into a local directory.</td></tr>
-                <tr><td><b>okfctl</b> plugin</td><td>Discover and install <code class="mono">okfctl-&lt;name&gt;</code> plugins on <code class="mono">PATH</code>.</td></tr>
-                <tr><td><b>okfctl</b> config</td><td>Get, set, and list okfctl configuration.</td></tr>
-                <tr><td><b>okfctl</b> completion</td><td>Generate a shell completion script (bash, zsh, fish).</td></tr>
-                <tr><td><b>okfctl</b> version</td><td>Print the okfctl version (also <code class="mono">okfctl --version</code>).</td></tr>
-              </tbody>
-            </table>
-          </div>
         </div>
       </section>
 
@@ -651,7 +659,7 @@ const goInstallCmd = version.tag
                 <span class="label">Copy</span>
               </button>
             </div>
-            <p class="small" style="margin-top:var(--s-3)">Then run <code class="mono">okfctl bundle init mykb</code>. The <a href="/guides/authoring/">authoring guide</a> takes it from there.</p>
+            <p class="small" style="margin-top:var(--s-3)">Then run <code class="mono">okfctl bundle init mykb</code> to make your first bundle. The <a href="/guides/authoring/">authoring guide</a> goes on from there to adding, renaming, and deleting notes.</p>
           </div>
         </div>
       </section>
@@ -663,7 +671,7 @@ const goInstallCmd = version.tag
         <div class="ft-grid">
           <div>
             <a href="#main" class="brand" style="margin-bottom:var(--s-3)"><span class="brand-wm">okfctl<span class="dot">.</span>dev</span></a>
-            <p class="small" style="max-width:34ch">A command-line tool for authoring and maintaining Open Knowledge Format bundles. Pure Go, and it runs offline.</p>
+            <p class="small" style="max-width:34ch">A command-line tool that keeps a folder of linked Markdown notes in the Open Knowledge Format. Pure Go, and it runs offline.</p>
           </div>
           <div>
             <h2 class="ft-h">Project</h2>
@@ -810,6 +818,59 @@ const goInstallCmd = version.tag
           }, 1600);
         };
         $$("[data-copy]").forEach((b) => b.addEventListener("click", () => copyText(b.dataset.copy, b)));
+
+        /* ── hero install tabs ─────────────────────────────────────────────── */
+        {
+          const box = $("[data-install]");
+          const osTabs = $$(".install-tab", box);
+          const list = $(".install-tabs", box),
+            panel = $("#install-panel"),
+            text = $("#install-text"),
+            cmdBar = $("[data-install-cmd]", box),
+            copyBtn = $(".copy", cmdBar),
+            win = $("[data-install-win]", box);
+          const detect = () => {
+            const ua = ((navigator.userAgentData && navigator.userAgentData.platform) || "") + " " + navigator.userAgent;
+            if (/Win/i.test(ua)) return "win";
+            if (/Mac|iPhone|iPad/i.test(ua)) return "mac";
+            return "linux";
+          };
+          const pick = (tab) => {
+            osTabs.forEach((t) => {
+              const on = t === tab;
+              t.setAttribute("aria-selected", String(on));
+              t.tabIndex = on ? 0 : -1;
+            });
+            panel.setAttribute("aria-labelledby", tab.id);
+            const isWin = tab.dataset.os === "win";
+            cmdBar.hidden = isWin;
+            win.hidden = !isWin;
+            if (!isWin) {
+              text.textContent = tab.dataset.cmd;
+              copyBtn.dataset.copy = tab.dataset.cmd;
+            }
+          };
+          osTabs.forEach((t) => t.addEventListener("click", () => pick(t)));
+          list.addEventListener("keydown", (e) => {
+            const i = osTabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+            const last = osTabs.length - 1;
+            const n =
+              e.key === "ArrowRight" ? (i + 1) % osTabs.length
+              : e.key === "ArrowLeft" ? (i + last) % osTabs.length
+              : e.key === "Home" ? 0
+              : e.key === "End" ? last
+              : -1;
+            if (n < 0) return;
+            e.preventDefault();
+            pick(osTabs[n]);
+            osTabs[n].focus();
+          });
+          panel.setAttribute("role", "tabpanel");
+          list.hidden = false;
+          $("[data-install-nojs]").hidden = true;
+          $("[data-install-js]").hidden = false;
+          pick(osTabs.find((t) => t.dataset.os === detect()));
+        }
 
         /* ── terminal tabs ─────────────────────────────────────────────────── */
         const tabs = $$(".term-tab");

@@ -44,9 +44,22 @@ flags. ` + "`okfctl <cmd> --help`" + ` prints the same entry in your terminal.
 // their parent. The framework-provided `help` command is omitted (its help text
 // is not ours to author); `completion` is documented like any other command.
 func GenerateCommandReference(root *cobra.Command) string {
-	var b bytes.Buffer
-	b.WriteString(referencePreamble)
+	return RenderReference(referencePreamble, root, false)
+}
 
+// RenderReference renders a cobra tree as a markdown reference under the given
+// preamble, with the same layout and determinism as GenerateCommandReference.
+// includeRoot also renders the root command as the first `##` section; a plugin
+// whose root command takes its own flags (okfctl-search --semantic) needs it,
+// while okfctl's root only lists subcommands.
+func RenderReference(preamble string, root *cobra.Command, includeRoot bool) string {
+	var b bytes.Buffer
+	b.WriteString(preamble)
+
+	if includeRoot {
+		b.WriteString("\n")
+		renderCommand(&b, root, 2)
+	}
 	for _, top := range root.Commands() {
 		if !isDocumentable(top) {
 			continue
