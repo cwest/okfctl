@@ -196,6 +196,9 @@ brew install cwest/tap/okfctl
 The manifest has no version field. The release tag is the version, and
 `okfctl version` reports it.
 
+The [agent skills guide](docs/guides/agent-skills.md) lists the four, with an
+example of an agent using one to check a bundle.
+
 ## Learn more
 
 Start with the [concepts](docs/concepts.md) page. The
