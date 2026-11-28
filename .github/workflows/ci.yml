@@ -63,6 +63,13 @@ jobs:
         # from this tree; shown output that drifts fails here.
         # Also covered by the step above, named so the failure reads plainly.
         run: go test ./internal/transcript/ -run 'TestDocTranscripts|TestHomepageTranscripts' -count=1 -v
+      - name: docs lock-step
+        # Every binary in .goreleaser.yaml has a reference that matches its
+        # command tree; every bundled plugin has a published reference page and
+        # an entry on the plugins guide; reader docs name only the current
+        # okfctl release. Also covered by the test step; named so the failure
+        # reads plainly.
+        run: go test ./internal/refdocs/ ./internal/lockstep/... -count=1 -v
       - name: govulncheck
         # Fails the build on a known CVE in the module graph or the toolchain.
         run: |

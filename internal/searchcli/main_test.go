@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package main
+package searchcli
 
 import (
 	"bytes"
@@ -26,7 +26,7 @@ import (
 
 func runPlugin(t *testing.T, args ...string) (string, error) {
 	t.Helper()
-	root := newSearchCmd()
+	root := NewCmd()
 	var out bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&out)

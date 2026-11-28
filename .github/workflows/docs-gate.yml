@@ -1,0 +1,36 @@
+name: docs-gate
+# A behaviour change ships its docs in the same PR. When a pull request adds an
+# Added/Changed/Removed entry under "## [Unreleased]" in CHANGELOG.md, it must
+# also change README.md, docs/ (outside docs/PRD.md, specs, plans, adr) or
+# site/ (regenerating docs/commands counts), or its body must carry a line:
+#
+#   Docs: none needed, because <reason>
+#
+# The rule and its fixtures live in internal/lockstep (DocsGate, both
+# outcomes tested); this workflow only runs it. It listens for `edited` too, so
+# adding the opt-out line to the PR body re-runs the check without a push.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  docs-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.26.11' }
+      - name: behaviour changes carry their docs
+        # The body arrives through an env var and a file, never interpolated
+        # into the script, so PR text cannot run as shell.
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.txt"
+          go run ./internal/lockstep/cmd/docsgate -base "$BASE_SHA" -body-file "$RUNNER_TEMP/pr-body.txt"
