@@ -13,7 +13,7 @@ says which arrows exist. Its
 section names two kinds. One is a Markdown link from one note to another, and
 the other is a header path field (like `resource`) whose value leads to another
 note. It treats each arrow as a plain relationship with no label, and it stops there.
-The web view, both export formats, the folder grouping, and the orphan flag
+The web view, the two export formats, the folder grouping, and the orphan flag
 are okfctl's additions. The spec doesn't use the word *orphan*. Neither command
 writes to the bundle. Point them at any bundle you can read.
 
@@ -74,26 +74,24 @@ disappear, along with any arrow that has an end out of view. Notes at the top of
 bundle, outside any folder, have no neighborhood. They show only while that
 menu says `all`.
 
-`serve` reads the bundle one time, when it starts, and never writes a file.
-Edit a note and the page won't change, even on reload, until you stop `serve`
-with Ctrl-C and start it again. A bad path fails before anything is served:
-`okfctl serve missing` exits 1 with `no such file or directory` and never
-prints an address.
+The page is a snapshot. `serve` loads the bundle at startup and writes
+nothing back. If you edit a note, reloading shows the old version until you
+stop `serve` with Ctrl-C and run it again. Give it a path that doesn't exist
+(`okfctl serve missing`) and it exits 1 with `no such file or directory` in
+place of an address.
 
-The server listens on `127.0.0.1:8080`, an address only your own machine can
-use. `--addr` picks another one, for when port 8080 is taken
-(`--addr 127.0.0.1:9000`). An address like `0.0.0.0:8080` opens the page to
-your whole network with no login in front of it. Think hard about that
-one. If the port is busy, `serve` prints its address line and then fails with
-`bind: address already in use`.
+By default the server listens on `127.0.0.1:8080`, and only your own machine
+can open it. Use `--addr` when port 8080 is taken (`--addr 127.0.0.1:9000`).
+Think twice about `0.0.0.0:8080`: that opens the page to your whole network
+with no login in front of it. On a busy port, `serve` prints its address line
+and then dies with `bind: address already in use`.
 
-Behind the page, `serve` answers one other request. The page draws from
-`/graph.json`, and it returns what `graph export` prints, byte for byte. It's
-the same code. Any other path gets a 404.
+The page itself draws from `/graph.json`, and that path returns the bytes
+`graph export` prints (it's the same code). Any other path gets a 404.
 
 ## Export the graph
 
-`graph export` prints JSON unless you ask for something else. Each note has a
+`graph export` prints JSON by default. Each note has a
 path, title, type, neighborhood (the first folder in its path, empty at the
 top of the bundle), and orphan flag. Each edge has a `from` and a `to`:
 
@@ -112,8 +110,8 @@ $ okfctl graph export cellar | jq -c '.edges[]'
 {"from":"wine/oak.md","to":"wine/tannin.md"}
 ```
 
-Notes come out sorted by path and edges by `from`, then `to`. Two runs on an
-unchanged bundle print the same bytes. Commit the export and diff
+Notes come out sorted by path and edges by `from`, then `to`. Export an
+unchanged bundle twice and you get the same bytes. Commit the export and diff
 it later. Scripts want JSON. These queries count the notes that link to
 Tannin and list the notes nothing links to:
 
@@ -168,12 +166,11 @@ okfctl: unknown format "png" (want json or dot)
 
 ## What makes a note an orphan
 
-No other file links to an orphan. Index and log entries count here, and
-`index.md` and `log.md` never get dots of their own. Look again at Oak and
-Nebbiolo. No arrow points at them, and neither one is dashed: `node new`
-listed each on its folder's index when it made them. You wrote Acidity
-by hand, and no index lists it. Rebuild the index and Acidity joins the
-rest:
+Orphans are notes no other file links to. Each line on an index or in a
+log counts as a link here, even if `index.md` and `log.md` never get dots
+of their own. That's why Oak and Nebbiolo aren't dashed with no arrow pointing
+at them: `node new` put each on its folder's index. You listed Acidity
+nowhere. Rebuild the index and Acidity joins the rest:
 
 ```text
 $ okfctl index build cellar
@@ -181,9 +178,9 @@ Wrote 3 index.md file(s) under cellar
 $ okfctl graph export cellar | jq -r '.nodes[] | select(.orphan) | .path'
 ```
 
-The query prints nothing now. A self-link counts as an edge in the export, but
-it can't rescue the note from being an orphan. `lint` reports orphans by the same rule,
-and the graph and `lint` always agree on which notes are orphans.
+The query prints nothing now. Self-links are odd. The export draws them
+as edges, but a note that links only to itself is still an orphan. `lint`
+reports orphans by the same rule.
 
 ## Path fields are arrows too
 
@@ -207,8 +204,6 @@ bundle that declares OKF 0.3 reads the path from the note's own folder, and the
 one character.
 
 ## Limits and edge cases
-
-Each case below comes from how the code behaves today.
 
 A broken link isn't drawn. Oak's link to `barrel.md` leads to no note, and the
 graph skips it. The spec says a broken link is fine (it

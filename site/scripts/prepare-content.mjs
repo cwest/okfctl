@@ -219,7 +219,7 @@ export const pages = [
     out: "guides/graph.md",
     title: "Seeing the link graph",
     sidebarLabel: "Link graph",
-    sidebarOrder: 6,
+    sidebarOrder: 7,
     description: "Draw a bundle's link graph in your browser with okfctl serve, or export it as JSON or Graphviz DOT with okfctl graph export, and spot orphan notes in both.",
   },
   {
@@ -227,14 +227,14 @@ export const pages = [
     out: "guides/migrating.md",
     title: "Migrating a bundle to OKF v0.3",
     sidebarLabel: "Migrating",
-    sidebarOrder: 7,
+    sidebarOrder: 8,
   },
   {
     src: "guides/versions.md",
     out: "guides/versions.md",
     title: "How okfctl reads a bundle's OKF version",
     sidebarLabel: "OKF versions",
-    sidebarOrder: 8,
+    sidebarOrder: 9,
     description: "How okfctl finds the OKF version a bundle declares, how paths and trust tiers read under v0.3, and what happens with an older or unknown version.",
   },
   {
@@ -242,14 +242,14 @@ export const pages = [
     out: "guides/remote-sources.md",
     title: "Remote sources: registry and connect",
     sidebarLabel: "Remote sources",
-    sidebarOrder: 9,
+    sidebarOrder: 10,
   },
   {
     src: "guides/plugins.md",
     out: "guides/plugins.md",
     title: "Extending okfctl with plugins",
     sidebarLabel: "Plugins",
-    sidebarOrder: 10,
+    sidebarOrder: 11,
   },
   {
     // THE anti-drift page. Consumed verbatim from the CI-proven generated file.
