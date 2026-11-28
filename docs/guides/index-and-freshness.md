@@ -3,8 +3,9 @@
 Use this guide if okfctl isn't the only thing that edits your bundle. Maybe
 you write notes in a text editor. Scripts make some, and `git pull` brings in
 others. Two things go stale then, and nothing tells you. The `index.md` files
-stop listing all your notes. The `modified` dates in note headers drift away
-from what git recorded. Each section below breaks one of these on a bundle you
+stop listing all your notes. And the `modified` date in a note's header stops
+matching the day git last committed it. okfctl calls that mismatch *drift*.
+Each section below breaks one of these on a bundle you
 build in an empty directory. Then you run the check that catches it and fix
 it. Each check exits 1 on a problem, and exit 1 is what fails a CI job.
 
@@ -52,10 +53,10 @@ $ tail -n 3 mykb/index.md
 * [Wine](wine/) (3 concepts · Reference · shared tags: taste)
 ```
 
-Each note is listed by title, with its `description` after the link. The spec
-asks for that layout, with one `index.md` per folder listing that folder only,
-and links relative to it. Put `okfctl index check` in CI and an index can
-never fall more than one pull request behind.
+In `wine/index.md` each note's title is a link, and its `description` comes
+after it. okfctl writes an `index.md` in each folder that lists only that
+folder, with links relative to it. Put `okfctl index check` in CI. A pull
+request that leaves an index stale fails its build, and main stays current.
 
 ## What `index build` keeps
 
@@ -96,12 +97,12 @@ $ cat mykb/wine/index.md
 Tasting notes, newest first.
 ```
 
-The `printf` threw away the generated file and put a heading and one sentence
-of yours in its place. `index build` kept your version. It exited 1, and CI
-fails. `index check` fails on that file too and calls it hand-written. Run a
-node command and you get the same warning. The note change itself goes
-through. Folders with no notes left follow the rule as well. okfctl
-deletes the old `index.md` there only if okfctl wrote it.
+The `printf` replaced the generated file with a heading and one sentence of
+your own. `index build` kept your version and exited 1, and CI fails.
+`index check` fails on that file too and calls it hand-written. A node command
+prints the same warning, but the note change itself goes through. Folders
+with no notes left follow the rule as well: okfctl deletes the old `index.md`
+there only if okfctl wrote it.
 
 You've got two ways out. Put the links you want into the file by hand, or let
 okfctl take the file back:
@@ -120,8 +121,8 @@ top `index.md` it still saves the header and the heading.
 
 People forget to change `modified` when they edit a note. Git doesn't forget.
 In a bundle under git, okfctl compares the date in the header with the day git
-last committed the file. Put the bundle in git with two commits. The dates are
-set by hand to fake six weeks of history. The second commit
+last committed the file. Put the bundle in git with two commits. The commit
+dates are set by hand, March 2 and April 10. The second commit
 fixes a typo in tannin and leaves its `modified` field at March 2:
 
 <!-- transcript: setup

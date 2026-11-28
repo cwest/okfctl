@@ -1,11 +1,11 @@
 # Starting and authoring a bundle
 
-This guide is for anyone starting a bundle from nothing. You'll make two
-linked notes, rename one, delete one, and log a change you made by hand. At
-the end a template puts the fields your team wants in each new note. Allow
-ten minutes with okfctl [installed](../install.md). If a term is new,
-[Concepts](../concepts.md) explains bundles, nodes, and the reserved
-`index.md` and `log.md` files.
+Start here if you have okfctl [installed](../install.md) and haven't made a
+bundle. You'll make two notes that link to each other, then rename one and
+delete the other and watch what happens to the links. Then you'll record an
+edit you made by hand. The last section sets up a template that puts the
+fields your team wants into each new note of one type. New to bundles and
+nodes? Read [Concepts](../concepts.md) first.
 
 ## From nothing to a valid bundle
 
@@ -66,9 +66,8 @@ line in `log.md`. The new index file is the third one `bundle info` counts as
 they go, and the [index and freshness guide](index-and-freshness.md) explains
 when you'd run it yourself.
 
-`--type` is the one flag `node new` insists on. Type is the one header key the
-spec insists on. Any non-empty name works, and the spec has no list of
-allowed types. Leave the flag off and `node new` exits 1 and writes nothing.
+Leave off `--type` and `node new` exits 1 and writes nothing. Any non-empty
+name works. The spec has no list of allowed types.
 
 ## Moving and removing nodes
 
@@ -121,11 +120,11 @@ $ okfctl analyze mykb | grep -A1 dangling
 
 `node rm` left two loose ends. Tannins still links to `oak.md`, and that file
 is gone. `node rm` doesn't touch links pointing at the note it removes. The
-spec treats a link to a missing file as a note no one has written, and
-`validate` and `lint` each pass. `okfctl analyze` is where those links show
-up, in the last line above. Tannins has no notes linking to it now, but
-`lint` didn't call it an orphan. Lint counts the link from `concepts/index.md`,
-and the index still lists tannins.
+spec allows a link to a missing file because it may point at a note no one
+has written. `validate` and `lint` pass. `okfctl analyze` is where
+those links show up, in the last line above. Tannins has no notes linking to
+it now, but `lint` didn't call it an orphan. Lint counts the link from
+`concepts/index.md`, and the index still lists tannins.
 
 The [curation health guide](curation-health.md) explains `lint` and `analyze`
 in depth.
@@ -154,11 +153,9 @@ for you.
 
 ## Hold a team to a convention with a type template
 
-Say you want a one-line `description` on each `Reference` note, the line the
-index prints beside the note's link. The spec leaves it optional. Your team
-can insist on it with a **type template**, an ordinary note whose type is
-`Type Template`, stored in the bundle with the others. Start a second bundle
-for this part:
+Suppose you want a one-line `description` on each `Reference` note. The index
+prints it next to the link. OKF won't make anyone write one, but a note whose
+type is `Type Template` will. Try it in a second bundle:
 
 ```text
 $ okfctl bundle init teamkb
@@ -182,8 +179,9 @@ body_sections: [Summary, Sources]
 Every Reference node needs a title and a one-line description.
 ```
 
-`target_type` names the type the template applies to. `node new` finds it
-anywhere in the bundle and starts each new `Reference` note from it:
+`target_type` names the type the template applies to. This note is a **type
+template**. `node new` finds it anywhere in the bundle and starts each new
+`Reference` note from it:
 
 <!-- transcript: setup
 $ mkdir -p teamkb/templates

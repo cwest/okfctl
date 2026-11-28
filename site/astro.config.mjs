@@ -188,7 +188,6 @@ export default defineConfig({
           items: [
             { label: "Install", slug: "install" },
             { label: "Concepts", slug: "concepts" },
-            { label: "OKF versions", slug: "versions" },
           ],
         },
         {
@@ -199,6 +198,7 @@ export default defineConfig({
             { label: "Curation health", slug: "guides/curation-health" },
             { label: "Search", slug: "guides/search" },
             { label: "Migrating", slug: "guides/migrating" },
+            { label: "OKF versions", slug: "guides/versions" },
             { label: "Remote sources", slug: "guides/remote-sources" },
             { label: "Plugins", slug: "guides/plugins" },
           ],

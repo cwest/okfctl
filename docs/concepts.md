@@ -48,7 +48,7 @@ Look at the header at the top of `index.md`, between the two `---` lines. It
 declares the version of the spec the bundle follows. `bundle info` prints that
 version along with the file it read it from. okfctl writes OKF version 0.3 and
 reads bundles from older versions too.
-[How okfctl reads a bundle's OKF version](versions.md) explains how.
+[How okfctl reads a bundle's OKF version](guides/versions.md) explains how.
 
 ## A node is one note with a `type`
 
@@ -128,9 +128,9 @@ $ tail -n 2 kb/log.md
 
 You didn't write `wine/index.md` or either log entry. `node new` did. The spec
 reserves these two names in all folders, and neither file is ever a node.
-`index.md` lists the folder's notes by title, and one file tells a reader (or
-an agent) what's there. `log.md` records changes under date headings, newest
-on top. The two entries above sit under today's date.
+`index.md` lists the folder's notes by title. People and agents read that one
+file to learn what the folder holds. `log.md` records changes under date
+headings, newest on top. The two entries above sit under today's date.
 
 Node commands update the index as they go. A file you make some other way, like
 the `printf` below, isn't listed until you rebuild. Until then `index check`
@@ -270,6 +270,6 @@ Add `--strict` and the same warnings exit 1. Use that form in CI.
 - [Starting and authoring a bundle](guides/authoring.md) walks through new,
   move, remove, and templates on a fresh bundle. It also shows how two bundles
   can use one set of templates.
-- [How okfctl reads a bundle's OKF version](versions.md) is for bundles written
+- [How okfctl reads a bundle's OKF version](guides/versions.md) is for bundles written
   for an older version of the spec, and for one that names a version okfctl
   doesn't know.

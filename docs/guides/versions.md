@@ -40,9 +40,9 @@ examples did it. Version 0.3 changed the rule. Now any path with no leading
 `/` starts from the folder of the note it's in. Read that way, tannin's value
 means `wine/wine/acidity.md`, and there's no such file.
 
-Bundles that declare 0.2 or older may still use the old reading, says the
-spec, and okfctl does. You can see it in the graph. While the bundle says 0.2,
-there's an arrow from tannin to acidity:
+If a bundle declares 0.2 or older (or no version at all), the spec lets a
+tool fall back to the old reading. okfctl does. You can see it in the graph.
+While the bundle says 0.2, there's an arrow from tannin to acidity:
 
 ```text
 $ okfctl graph export --format dot old
@@ -88,7 +88,7 @@ digraph okf {
 ```
 
 The arrow is back. Hand edits work for one file. On a bundle with hundreds of
-notes, [`okfctl migrate`](guides/migrating.md) finds each such path, rewrites
+notes, [`okfctl migrate`](migrating.md) finds each such path, rewrites
 it, and declares 0.3. Until you run it, an old bundle reads the way it always
 did.
 
@@ -97,10 +97,10 @@ did.
 Each note can record two dates in its header. `generated` says when the
 content last changed and who changed it. `verified` says when someone checked
 it. okfctl compares them to get the note's **trust tier**. A person's check
-makes it `human-reviewed`, and a program's check makes it `machine-confirmed`.
-No check since the last change means `unverified`.
+makes the note `human-reviewed`. If a program did it, the note is
+`machine-confirmed`. No check since the last change means `unverified`.
 
-Since version 0.3, a check counts only if it happened at or after the last
+Since version 0.3 a check counts only if it happened at or after the last
 content change. Here a person signed off on November 2. The content dates
 from November 1:
 
