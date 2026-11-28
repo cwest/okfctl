@@ -200,25 +200,33 @@ export const pages = [
     sidebarOrder: 4,
   },
   {
+    src: "guides/trust-evaluation.md",
+    out: "guides/trust-evaluation.md",
+    title: "Trust evaluation",
+    sidebarLabel: "Trust evaluation",
+    sidebarOrder: 5,
+    description: "Check that every node carries a grade and a source a reader can follow, fail CI when one doesn't, and write a worksheet for checking the claims against their sources.",
+  },
+  {
     src: "guides/search.md",
     out: "guides/search.md",
     title: "Search: core lexical/graph and the semantic plugin",
     sidebarLabel: "Search",
-    sidebarOrder: 5,
+    sidebarOrder: 6,
   },
   {
     src: "guides/migrating.md",
     out: "guides/migrating.md",
     title: "Migrating a bundle to OKF v0.3",
     sidebarLabel: "Migrating",
-    sidebarOrder: 6,
+    sidebarOrder: 7,
   },
   {
     src: "guides/versions.md",
     out: "guides/versions.md",
     title: "How okfctl reads a bundle's OKF version",
     sidebarLabel: "OKF versions",
-    sidebarOrder: 7,
+    sidebarOrder: 8,
     description: "How okfctl finds the OKF version a bundle declares, how paths and trust tiers read under v0.3, and what happens with an older or unknown version.",
   },
   {
@@ -226,14 +234,14 @@ export const pages = [
     out: "guides/remote-sources.md",
     title: "Remote sources: registry and connect",
     sidebarLabel: "Remote sources",
-    sidebarOrder: 8,
+    sidebarOrder: 9,
   },
   {
     src: "guides/plugins.md",
     out: "guides/plugins.md",
     title: "Extending okfctl with plugins",
     sidebarLabel: "Plugins",
-    sidebarOrder: 9,
+    sidebarOrder: 10,
   },
   {
     // THE anti-drift page. Consumed verbatim from the CI-proven generated file.

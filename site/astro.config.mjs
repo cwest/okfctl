@@ -197,6 +197,7 @@ export default defineConfig({
             { label: "Type templates", slug: "guides/templates" },
             { label: "Index & freshness", slug: "guides/index-and-freshness" },
             { label: "Curation health", slug: "guides/curation-health" },
+            { label: "Trust evaluation", slug: "guides/trust-evaluation" },
             { label: "Search", slug: "guides/search" },
             { label: "Migrating", slug: "guides/migrating" },
             { label: "OKF versions", slug: "guides/versions" },
