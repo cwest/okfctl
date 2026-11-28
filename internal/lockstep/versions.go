@@ -98,8 +98,10 @@ func LatestRelease(changelog []byte) (string, error) {
 }
 
 // CurrentVersions returns the versions a reader page may name: the newest
-// CHANGELOG release, then the newest v* git tag in repoDir when it differs (a
-// shallow CI checkout has no tags, which is fine; the CHANGELOG is enough).
+// CHANGELOG release, then the newest v* git tag in repoDir when it differs.
+// The tag covers a release-prep change, which moves the CHANGELOG ahead while
+// the Install page still shows runs from the published release; CI fetches
+// tags for this. Without tags, only the CHANGELOG release counts.
 func CurrentVersions(changelog []byte, repoDir string) ([]string, error) {
 	rel, err := LatestRelease(changelog)
 	if err != nil {
