@@ -247,6 +247,9 @@ from the bundle holding `.okf`. For one run, `--templates-from <dir>` works
 too. If a bundle has its own template for the same `target_type`, its own
 one wins.
 
+The [type templates guide](templates.md) covers every key a template can
+hold, the edge cases, and the `validate` line to put in CI.
+
 ## Next
 
 The [index and freshness guide](index-and-freshness.md) puts `index check` in
