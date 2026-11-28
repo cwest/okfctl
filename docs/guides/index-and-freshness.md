@@ -4,10 +4,12 @@ Use this guide if okfctl isn't the only thing that edits your bundle. Maybe
 you write notes in a text editor. Scripts make some, and `git pull` brings in
 others. Two things go stale then, and nothing tells you. The `index.md` files
 stop listing all your notes. And the `modified` date in a note's header stops
-matching the day git last committed it. okfctl calls that mismatch *drift*.
-Each section below breaks one of these on a bundle you
-build in an empty directory. Then you run the check that catches it and fix
-it. Each check exits 1 on a problem, and exit 1 is what fails a CI job.
+matching the day git last committed it. okfctl calls the date mismatch
+*drift*, its word for any note that stops matching something it should (git's
+date here, a template in other guides). Each section below breaks one of
+these on a bundle you build in an empty directory. Then you run the check that
+catches it and fix it. Each check exits 1 on a problem, and that exit code
+fails a CI job.
 
 ## Catch a stale index
 
@@ -55,7 +57,7 @@ $ tail -n 3 mykb/index.md
 
 In `wine/index.md` each note's title is a link, and its `description` comes
 after it. okfctl writes an `index.md` in each folder that lists only that
-folder, with links relative to it. Put `okfctl index check` in CI. A pull
+folder, with links relative to it. Put `okfctl index check` in CI. Any pull
 request that leaves an index stale fails its build, and main stays current.
 
 ## What `index build` keeps
@@ -97,14 +99,14 @@ $ cat mykb/wine/index.md
 Tasting notes, newest first.
 ```
 
-The `printf` replaced the generated file with a heading and one sentence of
-your own. `index build` kept your version and exited 1, and CI fails.
-`index check` fails on that file too and calls it hand-written. A node command
-prints the same warning, but the note change itself goes through. Folders
+`index build` kept your heading and sentence. It exited 1 too, and that
+fails CI.
+`index check` fails on that file too and calls it hand-written. Node commands
+print the same warning, but the note change itself goes through. Folders
 with no notes left follow the rule as well: okfctl deletes the old `index.md`
 there only if okfctl wrote it.
 
-You've got two ways out. Put the links you want into the file by hand, or let
+You've got two ways out. Put the links you want into the file by hand. Or let
 okfctl take the file back:
 
 ```text
@@ -146,9 +148,9 @@ warning wine/tannin.md: modified 2026-03-02 disagrees with git last-commit 2026-
 okfctl: 1 drift warning(s)
 ```
 
-You get the note's name and the two dates. Is the bundle still valid? Yes.
-Plain `validate` warns and exits 0, and `--strict` makes the same warning exit
-1 for CI. The check never writes to a file. Outside a git repository there's
+You get the note's name and the two dates. Plain `validate` warns and exits
+0, and `--strict` makes the same warning exit 1 for CI. The check never
+writes to a file. Outside a git repository there's
 no history to compare with, and you get no warning.
 
 `node refresh` fixes it:
@@ -164,7 +166,7 @@ $ okfctl validate mykb
 OK: bundle conforms to the OKF spec floor
 ```
 
-`--dry-run` shows the change and writes nothing. Without it, the run set `modified`
+`--dry-run` shows the change and writes nothing. Without the flag, `refresh` set `modified`
 to the day of the last commit and added a line to `log.md`. It didn't touch
 `created` or the body. To fix one note and leave the rest, name it:
 `okfctl node refresh mykb wine/tannin.md`.

@@ -132,9 +132,9 @@ reserves these two names in all folders, and neither file is ever a node.
 file to learn what the folder holds. `log.md` records changes under date
 headings, newest on top. The two entries above sit under today's date.
 
-Node commands update the index as they go. A file you make some other way, like
-the `printf` below, isn't listed until you rebuild. Until then `index check`
-exits 1:
+Node commands update the index as they go. Make a file some other way, like
+the `printf` below, and it stays off the index until you rebuild. `index check`
+exits 1 until then:
 
 <!-- transcript: exit 1 okfctl index check kb -->
 ```text
@@ -262,7 +262,9 @@ okfctl: 2 drift warning(s)
 Plain `validate` passes. The spec floor never reads templates, and a header
 key the spec doesn't define (`x-acme-owner`, say) never fails it either.
 `--templates` reports what rollback is missing as warnings and still exits 0.
-Add `--strict` and the same warnings exit 1, the form to use in CI.
+Add `--strict` and the same warnings exit 1 (the form to use in CI).
+okfctl's word for a note that stops matching something it should is *drift*,
+and here it's the template.
 `okfctl template list` prints the templates a bundle has.
 
 ## Next

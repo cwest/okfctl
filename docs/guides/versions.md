@@ -1,11 +1,13 @@
 # How okfctl reads a bundle's OKF version
 
 Read this if you have a bundle written for an older version of the Open
-Knowledge Format, and also if yours declares a version okfctl has never heard
-of. It explains how okfctl works out which version a bundle follows, and the
-two places where the answer changes what you see. Any bundle made by
-`okfctl bundle init` declares the current version, 0.3, and you can skip this
-page.
+Knowledge Format. It's also for a bundle that declares a version okfctl has
+never heard of. You'll see how okfctl works out which version a bundle
+follows. The answer changes two things: how a path in a note's header
+resolves, and what okfctl does with a version it doesn't know. One rule from
+0.3 holds no matter what a bundle declares. Sign-offs count only if they're
+newer than the content. Bundles made by `okfctl bundle init` declare 0.3, and
+for those that rule's section is the only one you need.
 
 ## Where the version comes from
 
@@ -96,8 +98,8 @@ did.
 
 Each note can record two dates in its header. `generated` says when the
 content last changed and who changed it. `verified` says when someone checked
-it. okfctl compares them to get the note's **trust tier**. A person's check
-makes the note `human-reviewed`. If a program did it, the note is
+it. okfctl compares them to get the note's **trust tier**. Checked by a
+person, the note is `human-reviewed`. If a program did it, the note is
 `machine-confirmed`. No check since the last change means `unverified`.
 
 Since version 0.3 a check counts only if it happened at or after the last

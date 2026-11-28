@@ -86,7 +86,7 @@ Oak barrels add [tannin](tannins.md) to red wine.
 ```
 
 Look at the last line. The link in `oak.md` now says `tannins.md`. It's still
-the short relative link you typed, and a diff of the move shows one changed
+the short relative link you typed, and a diff of `oak.md` shows one changed
 word. `node mv` also logged the move and rebuilt the index.
 
 `node mv` rewrites links that point *to* the moved note. Links in the note
@@ -145,17 +145,17 @@ $ tail -n 5 mykb/log.md
 * created concepts/tannin.md
 ```
 
-All five entries sit under one heading with today's date, newest on top. Or
-skip the extra step and use `okfctl node edit`. It opens the note in
-`$OKFCTL_EDITOR` (or `$VISUAL`, then `$EDITOR`, then `vi`). When you save and
-quit, it checks the bundle again, bumps `modified`, and writes the log line
+All five entries sit under one heading with today's date, newest on top.
+`okfctl node edit` saves you the extra step. It opens the note in
+`$OKFCTL_EDITOR` (or `$VISUAL`, then `$EDITOR`, then `vi`), and after you save
+and quit it checks the bundle again, bumps `modified`, and writes the log line
 for you.
 
 ## Hold a team to a convention with a type template
 
 Suppose you want a one-line `description` on each `Reference` note. The index
 prints it next to the link. The spec doesn't require one, but a **type
-template** can: a note whose type is `Type Template`. Try it in a second
+template** can. That's a note whose type is `Type Template`. Try it in a second
 bundle:
 
 ```text
@@ -225,9 +225,10 @@ warning concepts/legs.md: missing required field: description (template Referenc
 okfctl: 1 drift warning(s)
 ```
 
-Plain `validate` passes. It checks the spec floor and never reads templates.
-`--templates` reports the missing field as a warning and still exits 0. Add
-`--strict` and the same warning exits 1. CI wants that exit code.
+Plain `validate` passes. It never reads templates. `--templates` shows the
+missing field as a warning and still exits 0, and with `--strict` added the
+warning exits 1 for CI. okfctl calls a note that doesn't match its template
+*drift*.
 
 Two or more bundles can use one set of templates. Put the templates in a
 bundle of their own and point the others at it. okfctl reads a `templates:`
