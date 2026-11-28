@@ -17,6 +17,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -155,6 +156,58 @@ func TestCommandReference_ProsePlaceholdersAndFlagsAreCode(t *testing.T) {
 		if !strings.Contains(ref, want) {
 			t.Errorf("reference missing %q; got:\n%s", want, ref)
 		}
+	}
+}
+
+// TestCommandReference_MultiWordPlaceholderIsCode asserts a placeholder with a
+// space in it, such as <that plan>, becomes one code span. Split on spaces, its
+// halves "<that" and "plan>" match nothing, and the raw tag reaches the page.
+func TestCommandReference_MultiWordPlaceholderIsCode(t *testing.T) {
+	root := &cobra.Command{Use: "okfctl"}
+	root.AddCommand(&cobra.Command{
+		Use:   "demo",
+		Short: "demo",
+		Long:  "Plan with --resolve <that plan>: it converts. Math a < b > c stays.",
+		Run:   func(*cobra.Command, []string) {},
+	})
+	ref := GenerateCommandReference(root)
+	want := "Plan with `--resolve` `<that plan>`: it converts. Math a < b > c stays."
+	if !strings.Contains(ref, want) {
+		t.Errorf("reference missing %q; got:\n%s", want, ref)
+	}
+}
+
+// TestCommandReference_NoRawPlaceholderInProse walks the real command tree's
+// generated reference and asserts no <placeholder> survives in prose outside a
+// code span or code block, where a browser would swallow it as an HTML tag.
+func TestCommandReference_NoRawPlaceholderInProse(t *testing.T) {
+	ref := GenerateCommandReference(NewRootCmd())
+	inFence := false
+	for i, ln := range strings.Split(ref, "\n") {
+		if strings.HasPrefix(ln, "```") {
+			inFence = !inFence
+			continue
+		}
+		if inFence || strings.HasPrefix(ln, "    ") || strings.HasPrefix(ln, "\t") || strings.HasPrefix(ln, "<!--") {
+			continue
+		}
+		parts := strings.Split(ln, "`")
+		for j := 0; j < len(parts); j += 2 {
+			if m := rawTagRE.FindString(parts[j]); m != "" {
+				t.Errorf("line %d: raw %q in prose: %s", i+1, m, ln)
+			}
+		}
+	}
+}
+
+var rawTagRE = regexp.MustCompile(`<[A-Za-z][^<>]*>`)
+
+// TestHelpText_NodeListSentencesEnd guards a sentence boundary lost when a
+// citation was removed from node list's help.
+func TestHelpText_NodeListSentencesEnd(t *testing.T) {
+	ref := GenerateCommandReference(NewRootCmd())
+	if strings.Contains(ref, "second column Use") {
+		t.Error(`node list help runs "second column Use" together; want "second column. Use"`)
 	}
 }
 

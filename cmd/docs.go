@@ -119,9 +119,11 @@ func renderCommand(b *bytes.Buffer, c *cobra.Command, level int) {
 // placeholderRE matches a help-text placeholder such as <path> or <id>.
 var placeholderRE = regexp.MustCompile(`<[A-Za-z][\w-]*>`)
 
-// envAssignRE matches a quoted environment assignment such as
-// OKFCTL_EDITOR="code --wait", which has to stay one code span.
-var envAssignRE = regexp.MustCompile(`\b[A-Z][A-Z0-9_]*="[^"]*"`)
+// spanRE matches a token with a space inside that has to stay one code span,
+// so it is wrapped whole before the rest is split into words: a quoted
+// environment assignment such as OKFCTL_EDITOR="code --wait", or a multi-word
+// placeholder such as <that plan>.
+var spanRE = regexp.MustCompile(`\b[A-Z][A-Z0-9_]*="[^"]*"|<[A-Za-z][\w-]*(?: [A-Za-z][\w-]*)+>`)
 
 // codeProse wraps the tokens in help prose that a Markdown renderer would
 // mangle in inline code: a <placeholder> is otherwise parsed as an unknown HTML
@@ -148,7 +150,7 @@ func codeProse(s string) string {
 func codeTokens(s string) string {
 	var out strings.Builder
 	for len(s) > 0 {
-		loc := envAssignRE.FindStringIndex(s)
+		loc := spanRE.FindStringIndex(s)
 		head := s
 		if loc != nil {
 			head = s[:loc[0]]

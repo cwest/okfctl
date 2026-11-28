@@ -173,7 +173,7 @@ func newNodeCmd() *cobra.Command {
 		Use:   "list",
 		Short: "List every concept node with its type, sorted by path",
 		Long: "list prints one line per concept node in the bundle given by --bundle (the current " +
-			"directory by default), sorted by path, with the node's type in the second column " +
+			"directory by default), sorted by path, with the node's type in the second column. " +
 			"Use it to see what a bundle holds, or to find nodes of one type with " +
 			"grep.\n\n" +
 			"index.md and log.md never appear. Neither does a .md file with no type, " +
