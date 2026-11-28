@@ -96,7 +96,7 @@ probably meant:
   `sources[].last_modified`, and `usage_window` the same way. If `stale_after`
   won't parse, the node counts as stale.
 
-This bundle doesn't trip seven more checks:
+This bundle doesn't trip eight more checks:
 
 - `orphan` is a node nothing links to. A directory's `index.md` counts as a
   link.
@@ -114,8 +114,8 @@ This bundle doesn't trip seven more checks:
   definition with no text. A reference finds only one definition (§4.2).
 - `footnote-ref-repeat` is one footnote label twice in a run of adjacent
   references, like `[^2][^3][^3]`. Labels match case-insensitively. The
-  source attaches to the claim once, so keep each label once (§4.2). The
-  same label in two runs split by text is fine.
+  source attaches to the claim once, so keep each label once. The same
+  label in two runs split by text is fine.
 
 ## `eval transparency`: can a reader tell where this came from?
 

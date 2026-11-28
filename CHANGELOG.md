@@ -18,7 +18,7 @@ reports 14 runs in 11 nodes. Each one names a source twice; earlier
 
 ### Added
 
-- `lint` has a `footnote-ref-repeat` check (§4.2). It reports a run of
+- `lint` has a `footnote-ref-repeat` check. It reports a run of
   adjacent footnote references that names one label twice, like `[^5][^5]`
   or `[^2][^3][^3]`, and gives the file line. Labels match
   case-insensitively. The same label in two runs split by text is fine.

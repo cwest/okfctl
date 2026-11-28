@@ -47,8 +47,8 @@ func TestLint_FootnoteRefRepeat_FlagsRepeatInRun_Section4_2(t *testing.T) {
 			continue
 		}
 		f := fs[0]
-		if f.Path != "a.md" || !strings.Contains(f.Message, c.run) || !strings.Contains(f.Message, c.label) || !strings.Contains(f.Message, "§4.2") {
-			t.Errorf("%s: message should name a.md, the run %q, the label %q and cite §4.2:\n%s", name, c.run, c.label, f.Message)
+		if f.Path != "a.md" || !strings.Contains(f.Message, c.run) || !strings.Contains(f.Message, c.label) || !strings.Contains(f.Message, `(OKF spec, "Body")`) || strings.Contains(f.Message, "§") {
+			t.Errorf("%s: message should name a.md, the run %q, the label %q and name the spec section in words, with no section sign:\n%s", name, c.run, c.label, f.Message)
 		}
 	}
 }
