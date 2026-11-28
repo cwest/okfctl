@@ -56,7 +56,7 @@ and the one key OKF insists on is a non-empty `type` (§4.1). Leave it off and
 <!-- transcript: exit 1 okfctl node new wine/oak --bundle kb -->
 ```text
 $ okfctl node new wine/oak --bundle kb
-okfctl: --type is required (OKF §4.1 / §11: every node needs a non-empty type)
+okfctl: --type is required: every node needs a non-empty type (OKF spec, "Frontmatter")
 $ okfctl node new wine/oak --type "Barrel Note" --title Oak --bundle kb
 Created kb/wine/oak.md
 $ okfctl validate kb

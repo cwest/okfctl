@@ -48,26 +48,26 @@ func newIndexCmd() *cobra.Command {
 		Use:   "build [dir]",
 		Short: "Rewrite every index.md to list the bundle's current nodes",
 		Long: "build writes an index.md into the bundle root and into each directory under it that " +
-			"has concept nodes in it (OKF §8). Each lists its directory's nodes by title (plus the " +
+			"has concept nodes in it. Each lists its directory's nodes by title (plus the " +
 			"description where a node has one) and then links to the subdirectories. In the " +
 			"example a node moved with mv(1) leaves the index stale: check exits 1 until build " +
 			"fixes it.\n\n" +
-			"You'll seldom need it.\n\n" +
-			"Six node commands (new, mv, rm, edit, refresh, promote) rebuild the index when they " +
-			"finish. build is for the times you add, move, or delete node files yourself.\n\n" +
+			"You'll seldom need it: six node commands (new, mv, rm, edit, refresh, promote) " +
+			"rebuild the index when they finish. build is for the times you add, move, or delete node files yourself.\n\n" +
 			"Each subdirectory's link ends with a short summary (concept count, types, the tags " +
 			"common to most of its nodes, a subtree total for deeper trees) that tells you what a branch holds. --shape-tag-min and --shape-tag-max tune the tag list. " +
 			"--no-shape drops the summary.\n\n" +
-			"Only the root index.md's frontmatter survives a rebuild (that frontmatter is " +
-			"where the bundle's okf_version, title, and description live, §8.1). Everything below " +
-			"it in each index.md okfctl wrote is rewritten from scratch, and an index.md okfctl " +
+			"A rebuild keeps the root index.md's frontmatter (where the bundle's okf_version, " +
+			"title, and description live) and its H1, plus any description you add after a " +
+			"subdirectory link. Everything else in each index.md okfctl wrote is rewritten from " +
+			"scratch, and an index.md okfctl " +
 			"wrote in a directory with no nodes left is deleted.\n\n" +
 			"An index.md with anything okfctl doesn't write (an intro paragraph, notes, your own " +
 			"heading, frontmatter on a subdirectory index) is left alone: build names it on " +
 			"stderr and exits 1. Move the prose into a node, or rerun with " +
 			"--overwrite-hand-written to replace the file (the root frontmatter and H1 still " +
-			"survive). A subdirectory index.md with frontmatter is a concept stored where §8 puts " +
-			"an index (validate fails it); `okfctl node promote` moves it out of the way first.",
+			"survive). A subdirectory index.md with frontmatter is a concept stored where the spec " +
+			"puts an index (validate fails it); `okfctl node promote` moves it out of the way first.",
 		Annotations: map[string]string{
 			transcriptAnnotation: "<!-- transcript: exit 1 okfctl index check atlas -->",
 		},
@@ -121,11 +121,11 @@ func newIndexCmd() *cobra.Command {
 		Use:   "check [dir]",
 		Short: "Exit 1 if any index.md is out of date, without writing",
 		Long: "check renders each index.md the way `okfctl index build` would and compares the " +
-			"result with what's on disk (OKF §8). It writes nothing. When every file matches it " +
+			"result with what's on disk. It writes nothing. When every file matches it " +
 			"prints \"OK: index.md is current\" and exits 0. Otherwise it names the first file " +
 			"that's missing, stale, or left in a directory with no nodes, then exits 1. In the " +
 			"example the node written with printf hasn't reached the index.\n\n" +
-			"Put check in CI. lint --strict won't flag a stale index.\n\n" +
+			"Put check in CI: lint --strict won't flag a stale index.\n\n" +
 			"Pass the --shape-tag-min, --shape-tag-max, and --no-shape flags you built with. " +
 			"Build with --no-shape and check with the default flags: any index that links a " +
 			"subdirectory reads as stale.\n\n" +

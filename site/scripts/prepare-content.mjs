@@ -226,7 +226,7 @@ export const pages = [
     title: "Command reference",
     sidebarLabel: "Command reference",
     sidebarOrder: 1,
-    description: "Every okfctl command, its flags, and a runnable example — rendered from the generated command reference that CI keeps in sync with the binary.",
+    description: "Every okfctl command: what it does, its flags, and an example you can run.",
   },
 ];
 
