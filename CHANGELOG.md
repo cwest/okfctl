@@ -11,13 +11,44 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-11-28
+
+### Changed
+
+- `okfctl plugin --help` now says its plugins are not the Agent Plugins
+  package that gives okfctl's skills to an AI agent, and points to the agent
+  skills guide. `--help` for `graph export`, `serve`, `eval` and `template`
+  says the formats, the web view, the grades and checks, and templates are
+  okfctl's own, not part of the OKF spec, and links the matching guide on
+  okfctl.dev. `node show`, `list`, `refresh` and `promote` link the inspect
+  and repair guide. Only help text changes. (#286, #287, #288, #289, #290)
+
 ### Fixed
 
 - `eval sample --changed-since` sampled nothing when the bundle path went
   through a symbolic link, such as anything under `/tmp` on a Mac, and still
   exited 0. git reports the repo root with symlinks resolved; okfctl now
   resolves the bundle path the same way, so a logical path and the real path
-  give identical output.
+  give identical output. (#291)
+- `node promote --help` said a rebuild deletes a hand-written subdirectory
+  `index.md`. It doesn't: `index build` and the node commands that change the
+  bundle keep the file and warn about it, and only `index build
+  --overwrite-hand-written` replaces it. The help now says so. (#287)
+
+### Documentation
+
+- New guides on okfctl.dev: type templates, inspecting and repairing nodes,
+  agent skills, trust evaluation, and the link graph (`serve` and
+  `graph export`). The README links the agent skills guide. (#286, #287,
+  #288, #289, #290)
+- The concepts page and the authoring and index-and-freshness guides are
+  rewritten for a first-time reader, and each walkthrough builds its bundle
+  from the commands shown. How okfctl reads a bundle's OKF version moves to
+  its own guide. (#284)
+- The okfctl.dev sidebar order now comes from each page's position in the
+  page list, so two pages can no longer claim the same place. (#292)
+- The install page shows install runs recorded against the published
+  v0.12.0. (#285)
 
 ## [0.12.0] - 2026-11-28
 
@@ -854,7 +885,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/cwest/okfctl/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/cwest/okfctl/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/cwest/okfctl/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/cwest/okfctl/compare/v0.10.0...v0.10.1
