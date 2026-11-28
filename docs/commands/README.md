@@ -487,6 +487,8 @@ It never edits a file. No finding makes a bundle fail the spec, so validate can 
                              node that isn't deprecated
     footnote-definition      a footnote label defined twice, or a definition with
                              no text
+    footnote-ref-repeat      one footnote label twice in a run of adjacent
+                             references, like [^2][^3][^3]
 
 A link to a file that exists nowhere isn't a finding. The spec treats it as knowledge no one has written yet. analyze lists it under coverage. The two hygiene checks group spellings that look alike, but two tags can look alike and still mean different things. Read the finding first and rename later. An unparseable stale_after gets a timestamp-form finding and never counts as fresh.
 

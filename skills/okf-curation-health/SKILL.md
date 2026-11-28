@@ -165,6 +165,7 @@ for it to be reported (the default is 3).
 | `verified-event` | a `verified` event lacks `by` or `at`, so consumers ignore it (§5.2) | add the missing field, or delete the event |
 | `superseded-by` | `superseded_by` points at no concept, or sits on a concept whose `status` isn't `deprecated` (§5.4) | fix the target, or set `status: deprecated` |
 | `footnote-definition` | a footnote label is defined more than once (labels match case-insensitively), or a definition has no text (§4.2) | keep one definition per label, holding the citation text |
+| `footnote-ref-repeat` | one footnote label appears twice in a run of adjacent references, like `[^2][^3][^3]` (labels match case-insensitively) | keep each label once in the run |
 | `status-lifecycle` | `status` holds a value §5.4 doesn't define, so the concept isn't treated as stable | use `draft`, `stable`, or `deprecated`; move an epistemic grade to `epistemic` |
 
 None of these will make `validate` fail, as OKF v0.3 §11 leaves such a bundle

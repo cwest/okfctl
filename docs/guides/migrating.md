@@ -378,8 +378,10 @@ From v0.1 (v0.3 Appendix B), two renames:
   joined, and sits just above `# Citations`; the leading `[12]` is dropped
   only because it became the id. A grade bracket such as
   `[PRIMARY-DOC, VERIFIED]` stays. Each body `[12]` becomes `[^12]`, and
-  `[3]–[5]` or `[1, 2]` expand to one footnote per entry. Code, links,
-  reference-link labels, and footnotes already in place are left alone.
+  `[3]–[5]` or `[1, 2]` expand to one footnote per entry. When entries in a
+  range, list, or run like `[2][3]` share a source, its footnote appears once.
+  Code, links, reference-link labels, and footnotes already in place are left
+  alone.
 - the body `# Citations` list is removed (§4.2: "Do not use a list of
   citations in the body") once the migrated file holds everything in it. The
   check runs on the bytes the apply writes, entry by entry: the entry's text,

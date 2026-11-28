@@ -98,7 +98,9 @@ func newLintCmd() *cobra.Command {
 			"    superseded-by            a superseded_by that finds no concept, or sits on a\n" +
 			"                             node that isn't deprecated\n" +
 			"    footnote-definition      a footnote label defined twice, or a definition with\n" +
-			"                             no text\n\n" +
+			"                             no text\n" +
+			"    footnote-ref-repeat      one footnote label twice in a run of adjacent\n" +
+			"                             references, like [^2][^3][^3]\n\n" +
 			"A link to a file that exists nowhere isn't a finding. The spec treats it as " +
 			"knowledge no one has written yet. analyze lists it under coverage. The two " +
 			"hygiene checks group spellings that look alike, but two tags can look alike and " +
