@@ -51,7 +51,7 @@ func newSearchCmd() *cobra.Command {
 			"--neighbors <node-path> asks a different question: which nodes sit within --depth " +
 			"links of that node, following links either way.\n\n" +
 			"It never edits a file. To search by meaning, install the okfctl-search plugin and " +
-			"run `okfctl-search --semantic \"query\"` (PRD §8).",
+			"run `okfctl-search --semantic \"query\"`.",
 		Example: "  # Search every field in the bundle in the current directory\n" +
 			"  okfctl search \"income statement\"\n\n" +
 			"  # Match titles only, in a bundle elsewhere\n" +

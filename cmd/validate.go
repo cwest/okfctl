@@ -28,19 +28,19 @@ func newValidateCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "validate [bundle-dir]",
 		Short: "Check a bundle against the OKF spec floor, and optionally your team's type templates",
-		Long: "validate checks a bundle against the floor every OKF bundle has to meet (§11.1). " +
+		Long: "validate checks a bundle against the floor every OKF bundle has to meet. " +
 			"Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and " +
-			"log.md has to follow §8 and §9. A floor failure prints FAIL and always exits 1.\n\n" +
+			"log.md has to follow the spec's layout for it. A floor failure prints FAIL and always exits 1.\n\n" +
 			"It never edits a file. A .md file with no frontmatter or no type isn't a concept " +
-			"(OKF v0.3 §3.2). validate warns about it and the run still passes. It also warns " +
+			"to the spec. validate warns about it and the run still passes. It also warns " +
 			"about drift: a node whose modified date disagrees with its last git commit (outside " +
 			"a git repo it's silent), or an okf_version in the legacy .okf sidecar that disagrees " +
-			"with the one in index.md (§8.1, §12).\n\n" +
+			"with the one in index.md.\n\n" +
 			"Drift is advice: the run exits 0 unless you pass --strict.\n\n" +
-			"--templates checks each node against your team's type template (PRD §9.4) and " +
+			"--templates checks each node against your team's type template and " +
 			"reports where a node strays as more drift. The templates can live in another " +
-			"bundle, named by the .okf templates: key or by --templates-from (PRD §9.2). An " +
-			"unknown type or an extra key never fails the floor (§11.2).",
+			"bundle, named by the .okf templates: key or by --templates-from. An " +
+			"unknown type or an extra key never fails the floor.",
 		Example: "  # Check the bundle in the current directory\n" +
 			"  okfctl validate\n\n" +
 			"  # Check a bundle elsewhere\n" +
@@ -137,7 +137,7 @@ func newValidateCmd() *cobra.Command {
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&templates, "templates", false, "also run the opt-in type-template overlay (PRD §9.4), reporting drift as warnings")
+	c.Flags().BoolVar(&templates, "templates", false, "also run the opt-in type-template overlay, reporting drift as warnings")
 	c.Flags().StringVar(&templatesFrom, "templates-from", "", templatesFromFlagUsage)
 	c.Flags().BoolVar(&strict, "strict", false, "exit non-zero on any drift (git drift and, with --templates, template drift); default: advisory, exit 0")
 	noIgnore = addNoIgnoreFlag(c)

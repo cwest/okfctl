@@ -17,10 +17,12 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // TestCommandReference_EveryTopLevelCommandHasStableAnchor asserts the generated
@@ -85,6 +87,128 @@ func commandReferencePath(t *testing.T) string {
 	}
 	// Tests run with the package dir (cmd/) as cwd; docs/ is one level up.
 	return filepath.Join(wd, "..", "docs", "commands", "README.md")
+}
+
+// TestHelpText_NoSectionSignsOrPRDCitations walks every command and asserts its
+// reader-facing help (Short, Long, Example, and flag usage) carries no bare
+// section sign and no PRD citation. Readers have no PRD, and a bare "§11.1"
+// tells them nothing; help names a rule in plain words instead. --help and the
+// command reference both render this text, so the guard sits at the source.
+func TestHelpText_NoSectionSignsOrPRDCitations(t *testing.T) {
+	for _, c := range walkCommands(NewRootCmd()) {
+		texts := map[string]string{"Short": c.Short, "Long": c.Long, "Example": c.Example}
+		c.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			texts["--"+f.Name] = f.Usage
+		})
+		for where, s := range texts {
+			for _, bad := range []string{"§", "PRD"} {
+				if strings.Contains(s, bad) {
+					t.Errorf("%s %s contains %q: %q", c.CommandPath(), where, bad, s)
+				}
+			}
+		}
+	}
+}
+
+// TestCommandReference_OpensWithPlainSentence asserts the reference page opens by
+// saying what it is, and that contributor instructions (how it is generated and
+// drift-checked) live in CONTRIBUTING.md, not on the reader's page.
+func TestCommandReference_OpensWithPlainSentence(t *testing.T) {
+	ref := GenerateCommandReference(NewRootCmd())
+	head, _, _ := strings.Cut(ref, "\n## ")
+	for _, bad := range []string{"TestCommandReference_NoDrift", "go generate", "gendocs", "by hand", "README links", "—"} {
+		if strings.Contains(head, bad) {
+			t.Errorf("reference preamble contains %q:\n%s", bad, head)
+		}
+	}
+	if !strings.Contains(head, "every okfctl command") {
+		t.Errorf("reference preamble does not say what the page is:\n%s", head)
+	}
+}
+
+// TestCommandReference_ProsePlaceholdersAndFlagsAreCode asserts the generator
+// renders <placeholder> tokens and --flags in prose as inline code. Raw, a
+// Markdown renderer treats "<old>" as an unknown HTML tag and the browser
+// drops it ("mv takes the node at  to "), and a typographer turns a bare
+// "--strict" into an en dash that fails when pasted into a terminal.
+func TestCommandReference_ProsePlaceholdersAndFlagsAreCode(t *testing.T) {
+	root := &cobra.Command{Use: "okfctl"}
+	root.AddCommand(&cobra.Command{
+		Use:   "demo <old> <new>",
+		Short: "Install okfctl-<name> plugins",
+		Long: "mv takes the node at <old> to <new>, ids <id>, <id>-2.\n\n" +
+			"Run lint --strict in CI. Already code: `okfctl <name> --help` stays.\n\n" +
+			"--json prints JSON. An arrow -> and a dash - stay. OKFCTL_EDITOR=\"x\".\n\n" +
+			"    orphan   indented --block <kept> as written",
+		Example: "  $ okfctl demo <old>",
+		Run:     func(*cobra.Command, []string) {},
+	})
+	ref := GenerateCommandReference(root)
+	for _, want := range []string{
+		"Install `okfctl-<name>` plugins",
+		"mv takes the node at `<old>` to `<new>`, ids `<id>`, `<id>-2`.",
+		"Run lint `--strict` in CI. Already code: `okfctl <name> --help` stays.",
+		"`--json` prints JSON. An arrow -> and a dash - stay. `OKFCTL_EDITOR=\"x\"`.",
+		"    orphan   indented --block <kept> as written",
+		"```\nokfctl demo <old> <new>\n```",
+		"```\n$ okfctl demo <old>\n```",
+	} {
+		if !strings.Contains(ref, want) {
+			t.Errorf("reference missing %q; got:\n%s", want, ref)
+		}
+	}
+}
+
+// TestCommandReference_MultiWordPlaceholderIsCode asserts a placeholder with a
+// space in it, such as <that plan>, becomes one code span. Split on spaces, its
+// halves "<that" and "plan>" match nothing, and the raw tag reaches the page.
+func TestCommandReference_MultiWordPlaceholderIsCode(t *testing.T) {
+	root := &cobra.Command{Use: "okfctl"}
+	root.AddCommand(&cobra.Command{
+		Use:   "demo",
+		Short: "demo",
+		Long:  "Plan with --resolve <that plan>: it converts. Math a < b > c stays.",
+		Run:   func(*cobra.Command, []string) {},
+	})
+	ref := GenerateCommandReference(root)
+	want := "Plan with `--resolve` `<that plan>`: it converts. Math a < b > c stays."
+	if !strings.Contains(ref, want) {
+		t.Errorf("reference missing %q; got:\n%s", want, ref)
+	}
+}
+
+// TestCommandReference_NoRawPlaceholderInProse walks the real command tree's
+// generated reference and asserts no <placeholder> survives in prose outside a
+// code span or code block, where a browser would swallow it as an HTML tag.
+func TestCommandReference_NoRawPlaceholderInProse(t *testing.T) {
+	ref := GenerateCommandReference(NewRootCmd())
+	inFence := false
+	for i, ln := range strings.Split(ref, "\n") {
+		if strings.HasPrefix(ln, "```") {
+			inFence = !inFence
+			continue
+		}
+		if inFence || strings.HasPrefix(ln, "    ") || strings.HasPrefix(ln, "\t") || strings.HasPrefix(ln, "<!--") {
+			continue
+		}
+		parts := strings.Split(ln, "`")
+		for j := 0; j < len(parts); j += 2 {
+			if m := rawTagRE.FindString(parts[j]); m != "" {
+				t.Errorf("line %d: raw %q in prose: %s", i+1, m, ln)
+			}
+		}
+	}
+}
+
+var rawTagRE = regexp.MustCompile(`<[A-Za-z][^<>]*>`)
+
+// TestHelpText_NodeListSentencesEnd guards a sentence boundary lost when a
+// citation was removed from node list's help.
+func TestHelpText_NodeListSentencesEnd(t *testing.T) {
+	ref := GenerateCommandReference(NewRootCmd())
+	if strings.Contains(ref, "second column Use") {
+		t.Error(`node list help runs "second column Use" together; want "second column. Use"`)
+	}
 }
 
 // TestCommandReference_DedentsExamples asserts the reference strips the common

@@ -207,14 +207,14 @@ func newSearchCmd() *cobra.Command {
 	// commas are legal in paths, titles and tags, so repeated flags are the
 	// unambiguous idiomatic cobra form.
 	root.Flags().StringArrayVar(&pathPrefix, "path", nil, "restrict to nodes whose path starts with this prefix (repeatable; repeats OR together)")
-	root.Flags().StringArrayVar(&typeFilter, "type", nil, "restrict to nodes with this §4.1 type (repeatable; repeats OR together)")
-	root.Flags().StringArrayVar(&tagFilter, "tag", nil, "restrict to nodes carrying this §4.1 tag (repeatable; repeats OR together)")
+	root.Flags().StringArrayVar(&typeFilter, "type", nil, "restrict to nodes with this type (repeatable; repeats OR together)")
+	root.Flags().StringArrayVar(&tagFilter, "tag", nil, "restrict to nodes carrying this tag (repeatable; repeats OR together)")
 	// Negating filters, applied AFTER the positive set (exclusion beats inclusion).
 	// An empty positive set still means "all nodes," so --not-path research/ alone
 	// is a complete query. Repeatable, each repeat OR-excludes.
 	root.Flags().StringArrayVar(&notPath, "not-path", nil, "exclude nodes whose path starts with this prefix (repeatable)")
-	root.Flags().StringArrayVar(&notType, "not-type", nil, "exclude nodes with this §4.1 type (repeatable)")
-	root.Flags().StringArrayVar(&notTag, "not-tag", nil, "exclude nodes carrying this §4.1 tag (repeatable)")
+	root.Flags().StringArrayVar(&notType, "not-type", nil, "exclude nodes with this type (repeatable)")
+	root.Flags().StringArrayVar(&notTag, "not-tag", nil, "exclude nodes carrying this tag (repeatable)")
 	// §5.2/§13.1 recency decay, post-ranking, off by default (0 = no decay). The
 	// help text describes what the command actually guarantees once bounded: decay
 	// reorders on cosine×recency, MinRelevance drops sub-floor nodes before that

@@ -40,7 +40,7 @@ func newAnalyzeCmd() *cobra.Command {
 			"nodes that answer it, then a count of actionable signals.\n\n" +
 			"Coverage lists links to nodes no one has written, plus nodes shorter than " +
 			"--thin-lines lines and nodes with zero citations or one. Freshness lists nodes past " +
-			"their stale_after (§5.5) and nodes not checked in --aging-days days, plus " +
+			"their stale_after date and nodes not checked in --aging-days days, plus " +
 			"time-sensitive nodes that have aged. Connectivity lists orphans and nodes with one " +
 			"link. Clusters lists any tag on --cluster-min or more nodes with no overview node. " +
 			"Structure lists titles and file names close enough to be one node. It also tallies " +
@@ -86,7 +86,7 @@ func newAnalyzeCmd() *cobra.Command {
 	c.Flags().BoolVar(&jsonOut, "json", false, "emit machine-readable JSON instead of the human report")
 	c.Flags().IntVar(&agingDays, "aging-days", 0, "age (days) past which a node's review basis (verified/generated/modified/created) is listed as aging (default 180); advisory only, staleness comes from stale_after")
 	c.Flags().IntVar(&agingDays, "stale-days", 0, "deprecated alias for --aging-days")
-	_ = c.Flags().MarkDeprecated("stale-days", "use --aging-days; staleness now comes only from stale_after (OKF §5.5)")
+	_ = c.Flags().MarkDeprecated("stale-days", "use --aging-days; staleness now comes only from stale_after")
 	c.Flags().Float64Var(&timeSensitiveFraction, "time-sensitive-fraction", 0, "flag a time-sensitive node once its age >= fraction*aging-days (default 0.5); undated marked nodes are always flagged")
 	c.Flags().IntVar(&thinLines, "thin-lines", 0, "body line count below which a node is thin (default 15)")
 	c.Flags().IntVar(&clusterMin, "cluster-min", 0, "min nodes sharing a tag to flag a synthesis cluster (default 3)")

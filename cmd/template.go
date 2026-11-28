@@ -45,7 +45,7 @@ func newTemplateCmd() *cobra.Command {
 			"`templates: <path>` in the bundle's .okf file. --templates-from points at a different " +
 			"one for this run. If the bundle and the referenced one both define a type, the local " +
 			"template wins and its line ends with [shadows referenced template].\n\n" +
-			"list only reads. Templates are okfctl's own convention (PRD §9) and not part of " +
+			"list only reads. Templates are okfctl's own convention and not part of " +
 			"the OKF spec. They never change what plain validate accepts. If the referenced " +
 			"template bundle can't be read, list exits 1 and names the path.",
 		Example: "  # List templates declared by the current bundle\n" +
@@ -133,7 +133,7 @@ func newTemplateCmd() *cobra.Command {
 
 // templatesFromFlagUsage is the shared help for the --templates-from flag so
 // every command that resolves templates documents it identically.
-const templatesFromFlagUsage = "resolve type templates from this bundle directory, overriding the .okf templates key (PRD §9.2)"
+const templatesFromFlagUsage = "resolve type templates from this bundle directory, overriding the .okf templates key"
 
 // resolveTemplatesForCmd loads the bundle from an optional trailing [bundle-dir]
 // arg (defaulting to ".") and resolves its effective type templates: a referenced

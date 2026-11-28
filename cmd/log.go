@@ -30,8 +30,8 @@ func newLogCmd() *cobra.Command {
 		Short: "Add a line to today's entry in log.md",
 		Long: "append adds --message as one line under today's date in the log.md at the root of " +
 			"dir (the current directory by default), and writes today's date heading first if " +
-			"the log doesn't have one, because dates run newest first (OKF §9). No log.md? append " +
-			"creates it. The example prints <DATE> where your run prints today's date.\n\n" +
+			"the log doesn't have one, because dates run newest first. No log.md? append " +
+			"creates it. In the example, <DATE> stands for today's date.\n\n" +
 			"You need it only for changes made outside okfctl. Six node commands (new, mv, rm, " +
 			"edit, refresh, promote) write their own line.\n\n" +
 			"Whatever sits above the first date heading, your title included, is left alone. " +
@@ -69,8 +69,8 @@ func newLogCmd() *cobra.Command {
 		Short: "Print log.md as it is on disk",
 		Long: "show prints the root log.md of dir (the current directory by default) byte for " +
 			"byte, to read or to pipe into another tool. In the example two nodes get created and " +
-			"one gets moved. All three land under one date heading, newest first (OKF §9).\n\n" +
-			"show never writes. It won't reformat the file or check it against §9; `okfctl " +
+			"one gets moved. All three land under one date heading, newest first.\n\n" +
+			"show never writes. It won't reformat the file or check its layout; `okfctl " +
 			"validate` does that. A log.md in a subdirectory is ignored. With no log.md at all, " +
 			"show prints nothing and exits 0.",
 		Example: "  $ okfctl bundle init diary\n" +
