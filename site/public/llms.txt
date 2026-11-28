@@ -20,6 +20,7 @@ opt-in.
 - [Authoring a bundle](https://okfctl.dev/guides/authoring/): From an empty directory to a bundle that passes `validate`.
 - [Curation health](https://okfctl.dev/guides/curation-health/): `lint`, `analyze`, and `--strict` in CI.
 - [Migrating to OKF v0.3](https://okfctl.dev/guides/migrating/): `migrate` plan, dry-run, then apply, for v0.1 and v0.2 bundles.
+- [OKF versions](https://okfctl.dev/guides/versions/): Older or unknown spec versions.
 
 ## Specification
 

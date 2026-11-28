@@ -1,10 +1,15 @@
 # Starting and authoring a bundle
 
-You'll start in an empty directory and end with a couple of linked nodes, then
-move one, delete one, and hold new ones to a template. The docs test suite replays the blocks below
-whenever the binary changes.
+Start here if you have okfctl [installed](../install.md) and haven't made a
+bundle. You'll make two notes that link to each other, then rename one and
+delete the other and watch what happens to the links. Then you'll record an
+edit you made by hand. The last section sets up a template that puts the
+fields your team wants into each new note of one type. New to bundles and
+nodes? Read [Concepts](../concepts.md) first.
 
 ## From nothing to a valid bundle
+
+Run these in an empty directory:
 
 ```text
 $ okfctl bundle init mykb
@@ -14,6 +19,7 @@ Created mykb/concepts/tannin.md
 $ okfctl node new concepts/oak.md --type Reference --title "Oak" --bundle mykb
 Created mykb/concepts/oak.md
 $ echo 'Oak barrels add [tannin](tannin.md) to red wine.' >> mykb/concepts/oak.md
+$ echo 'Most of it comes from [oak](oak.md) barrels.' >> mykb/concepts/tannin.md
 $ okfctl validate mykb
 OK: bundle conforms to the OKF spec floor
 $ okfctl bundle info mykb
@@ -22,20 +28,24 @@ reserved: 3
 okf_version: 0.3 (declared in index.md)
 ```
 
-`bundle init` wrote two files and no nodes. One is a root `index.md` that
-declares `okf_version: "0.3"` (OKF v0.3 §8.1). The other is an empty `log.md`. Each `node new`
-then created a node and did the bookkeeping too:
+The two `echo` lines add a link each way, oak to tannin and tannin to oak.
+`validate` passing means the bundle meets the spec floor, the minimum all OKF
+bundles have to meet.
+
+`bundle init` wrote two files, an `index.md` at the top declaring the spec
+version and an empty `log.md`. Be careful with it on a folder that might
+hold a bundle. It never checks first. Run it on an existing bundle and it
+overwrites the two files, and the header you added to `index.md` and the whole
+change history are gone (your notes stay put). Run `okfctl bundle info`
+first if you aren't sure.
+
+Each `node new` made a note and did the bookkeeping:
 
 ```text
-$ cat mykb/concepts/tannin.md
+$ head -3 mykb/concepts/tannin.md
 ---
 type: Reference
 title: Tannin
-created: <TIMESTAMP>
-modified: <TIMESTAMP>
----
-
-# Tannin
 $ cat mykb/concepts/index.md
 # Concepts
 
@@ -47,27 +57,23 @@ $ okfctl index check mykb
 OK: index.md is current
 ```
 
-You got frontmatter with timestamps and a heading. Behind the scenes you also
-got a new `concepts/index.md`, an updated root index, and a line in `log.md`,
-which is why `reserved: 3` counts three files. You never ran `index build`.
-The node commands update the two index files as they go, and the
-[index and freshness guide](index-and-freshness.md) explains when you'd need
-to run it yourself.
+The note starts with a YAML header holding the type and title you gave it.
+Below the three lines `head` shows are `created` and `modified` timestamps and
+a `# Tannin` heading. `node new` also wrote `concepts/index.md` listing the two
+notes, added a link to the `concepts` folder in the main index, and put a
+line in `log.md`. The new index file is the third one `bundle info` counts as
+`reserved`. You never ran `index build`. Node commands rebuild the index as
+they go, and the [index and freshness guide](index-and-freshness.md) explains
+when you'd run it yourself.
 
-`--type` is the one flag `node new` insists on. Having a non-empty `type` is
-the only thing OKF demands of a concept (§4.1). The spec leaves its values open, and
-any string passes. Leave it off and you get this:
-
-<!-- transcript: exit 1 okfctl node new concepts/acidity.md --title "Acidity" --bundle mykb -->
-```text
-$ okfctl node new concepts/acidity.md --title "Acidity" --bundle mykb
-okfctl: --type is required: every node needs a non-empty type (OKF spec, "Frontmatter")
-```
+Leave off `--type` and `node new` exits 1 and writes nothing. Any non-empty
+name works. The spec has no list of allowed types.
 
 ## Moving and removing nodes
 
-A node's path is the only name it has. Rename the file by hand and the link
-in `oak.md` points at nothing. `node mv` fixes it for you. Try a dry run first:
+A note's path is its only name. Rename `tannin.md` by hand and the link in
+`oak.md` points at nothing. `node mv` renames the file and fixes that link.
+Add `--dry-run` the first time to see what it would do:
 
 ```text
 $ okfctl node mv concepts/tannin.md concepts/tannins.md --bundle mykb --dry-run
@@ -79,11 +85,17 @@ $ tail -1 mykb/concepts/oak.md
 Oak barrels add [tannin](tannins.md) to red wine.
 ```
 
-Look at the last line. The link in `oak.md` now says `tannins.md`, and it's
-still the short relative link you typed. A diff of the move shows one changed
-word. `node mv` logged the move and rebuilt the index as well.
+Look at the last line. The link in `oak.md` now says `tannins.md`. It's still
+the short relative link you typed, and a diff of `oak.md` shows one changed
+word. `node mv` also logged the move and rebuilt the index.
 
-`node rm` deletes a node and tells you which nodes lost their last inbound link:
+`node mv` rewrites links that point *to* the moved note. Links in the note
+itself stay as written. In this case nothing broke: tannins stayed in the same
+folder, and its link to `oak.md` still resolves. Move a note to a different
+folder and its own relative links can break. `okfctl lint` reports each one as
+`broken-link` and suggests the fixed path.
+
+`node rm` deletes a note. Start with `--dry-run` again:
 
 ```text
 $ okfctl node rm concepts/oak.md --bundle mykb --dry-run
@@ -91,44 +103,67 @@ remove concepts/oak.md
   orphaned: concepts/tannins.md
 ```
 
-Oak was the only node that linked to tannins. With oak gone, tannins still
-sits in the bundle and still shows up in its directory's index, but no other
-node points at it, and you'd want to know that while you can still change your
-mind. The dry run wrote nothing. Leave off `--dry-run` to delete the file.
+The `orphaned:` line names each note oak linked to that no other note links
+to. Oak was the only note pointing at tannins. You get the warning while you
+can still change your mind, and the dry run wrote nothing. Now delete it:
 
-`node rm` won't edit a link that pointed *at* the removed node. Those links
-break where they sit, and the
-[curation health guide](curation-health.md) shows how `lint` and `analyze`
-report them.
+```text
+$ okfctl node rm concepts/oak.md --bundle mykb
+Removed concepts/oak.md
+  orphaned: concepts/tannins.md
+$ okfctl lint mykb
+OK: no lint findings
+$ okfctl analyze mykb | grep -A1 dangling
+## Coverage gaps — dangling forward-links (research opportunities)
+  - concepts/tannins.md → missing: oak.md
+```
+
+`node rm` left two loose ends. Tannins still links to `oak.md`, and that file
+is gone. `node rm` doesn't touch links pointing at the note it removes. The
+spec allows a link to a missing file because it may point at a note no one
+has written. `validate` and `lint` pass. `okfctl analyze` is where
+those links show up, in the last line above. Tannins has no notes linking to
+it now, but `lint` didn't call it an orphan. Lint counts the link from
+`concepts/index.md`, and the index still lists tannins.
+
+The [curation health guide](curation-health.md) explains `lint` and `analyze`
+in depth.
 
 ## Record changes you make by hand
 
-`node new`, `mv`, and `rm` wrote their own log lines. If you open `oak.md` in
-vim and reword it, okfctl can't know. Tell the log:
+`node new`, `mv`, and `rm` wrote their own log lines. If you open `tannins.md`
+in your editor and reword it, okfctl can't know. Tell the log:
 
 ```text
-$ okfctl log append mykb --message "reworded the oak node"
+$ okfctl log append mykb --message "reworded the tannins node"
 Appended log entry
-$ okfctl log show mykb
-# Change Log
-
-## <DATE>
-* reworded the oak node
+$ tail -n 5 mykb/log.md
+* reworded the tannins node
+* removed concepts/oak.md
 * moved concepts/tannin.md -> concepts/tannins.md
 * created concepts/oak.md
 * created concepts/tannin.md
 ```
 
-New entries go on top under today's date (§9). Or skip the extra step:
-`okfctl node edit` opens the node in `$OKFCTL_EDITOR` (falling back to
-`$VISUAL`, `$EDITOR`, and then `vi`) and, when you save and quit, validates the
-bundle again, bumps `modified`, and writes the log line for you.
+All five entries sit under one heading with today's date, newest on top.
+`okfctl node edit` saves you the extra step. It opens the note in
+`$OKFCTL_EDITOR` (or `$VISUAL`, then `$EDITOR`, then `vi`), and after you save
+and quit it checks the bundle again, bumps `modified`, and writes the log line
+for you.
 
 ## Hold a team to a convention with a type template
 
-Suppose you want a one-line description on each `Reference` node. The index
-prints it next to the link. OKF won't make anyone write one, but a node whose
-`type` is `Type Template` will:
+Suppose you want a one-line `description` on each `Reference` note. The index
+prints it next to the link. The spec doesn't require one, but a **type
+template** can. That's a note whose type is `Type Template`. Try it in a second
+bundle:
+
+```text
+$ okfctl bundle init teamkb
+Initialized OKF bundle in teamkb
+```
+
+Save this as `teamkb/templates/reference.md`:
 
 ```markdown
 ---
@@ -145,24 +180,19 @@ body_sections: [Summary, Sources]
 Every Reference node needs a title and a one-line description.
 ```
 
-Save it anywhere in the bundle and `node new` picks it up:
+`target_type` names the type the template applies to. `node new` finds the
+template anywhere in the bundle and starts each new `Reference` note from it:
 
 <!-- transcript: setup
-$ okfctl bundle init teamkb >/dev/null
 $ mkdir -p teamkb/templates
-$ cp "$TRANSCRIPT_FIXTURES/authoring/reference.md" teamkb/templates/reference.md
+$ printf -- '---\ntype: Type Template\ntitle: Reference template\ntarget_type: Reference\nrequired_fields: [title, description]\nrecommended_fields: [tags]\nbody_sections: [Summary, Sources]\n---\n\n# Reference template\n\nEvery Reference node needs a title and a one-line description.\n' > teamkb/templates/reference.md
 -->
 ```text
 $ okfctl template list teamkb
 Reference	2 required field(s), 2 body section(s)	(source: templates/reference.md)
 $ okfctl node new concepts/legs.md --type Reference --title "Legs" --bundle teamkb
 Created teamkb/concepts/legs.md (from Reference template)
-$ cat teamkb/concepts/legs.md
----
-type: Reference
-title: Legs
-created: <TIMESTAMP>
-modified: <TIMESTAMP>
+$ sed -n '/^description:/,$p' teamkb/concepts/legs.md
 description: TODO
 tags:
 ---
@@ -178,7 +208,7 @@ Look at what came out. Where the template wants a `description` you get a
 `TODO` to replace. `tags` sits empty because the template only recommends it.
 The two body sections are there as headings with nothing under them.
 
-Now delete that `TODO` line and run `validate` three ways:
+Now delete the `description` line and run `validate` three ways:
 
 <!-- transcript: exit 1 okfctl validate --templates --strict teamkb -->
 ```text
@@ -195,16 +225,27 @@ warning concepts/legs.md: missing required field: description (template Referenc
 okfctl: 1 drift warning(s)
 ```
 
-The floor passes. OKF never asked for a `description` in the first place. Plain
-`validate` doesn't read templates at all. You need `--templates` for that, and
-even then the drift is a warning with exit 0 until `--strict` turns it into
-exit 1 in CI.
-A bundle with no template sees the spec and nothing more.
+Plain `validate` passes. It never reads templates. `--templates` shows the
+missing field as a warning and still exits 0, and with `--strict` added the
+warning exits 1 for CI. okfctl calls a note that doesn't match its template
+*drift*.
 
-Templates travel. Put them in a bundle of their own, point at it from each
-bundle's `.okf` file with a `templates:` key (or use the `--templates-from <dir>`
-flag for a single run), and a local template overrides a shared one whenever
-the two name the same `target_type`.
+Two or more bundles can use one set of templates. Put the templates in a
+bundle of their own and point the others at it. okfctl reads a `templates:`
+line from a one-line settings file named `.okf` at the top of a bundle:
+
+```text
+$ okfctl bundle init otherkb
+Initialized OKF bundle in otherkb
+$ printf 'templates: ../teamkb\n' > otherkb/.okf
+$ okfctl template list otherkb
+Reference	2 required field(s), 2 body section(s)	(source: ../teamkb/templates/reference.md)
+```
+
+The source column shows `otherkb` using `teamkb`'s template. The path starts
+from the bundle holding `.okf`. For one run, `--templates-from <dir>` works
+too. If a bundle has its own template for the same `target_type`, its own
+one wins.
 
 ## Next
 

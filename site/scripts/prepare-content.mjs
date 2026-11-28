@@ -206,18 +206,26 @@ export const pages = [
     sidebarOrder: 5,
   },
   {
+    src: "guides/versions.md",
+    out: "guides/versions.md",
+    title: "How okfctl reads a bundle's OKF version",
+    sidebarLabel: "OKF versions",
+    sidebarOrder: 6,
+    description: "How okfctl finds the OKF version a bundle declares, how paths and trust tiers read under v0.3, and what happens with an older or unknown version.",
+  },
+  {
     src: "guides/remote-sources.md",
     out: "guides/remote-sources.md",
     title: "Remote sources: registry and connect",
     sidebarLabel: "Remote sources",
-    sidebarOrder: 6,
+    sidebarOrder: 7,
   },
   {
     src: "guides/plugins.md",
     out: "guides/plugins.md",
     title: "Extending okfctl with plugins",
     sidebarLabel: "Plugins",
-    sidebarOrder: 7,
+    sidebarOrder: 8,
   },
   {
     // THE anti-drift page. Consumed verbatim from the CI-proven generated file.
