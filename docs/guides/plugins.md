@@ -4,7 +4,7 @@ A plugin adds a command to okfctl. Any program named `okfctl-<name>` on your
 `PATH` turns into `okfctl <name>`. It works the way
 [`git`](https://git-scm.com/docs/git) and
 [`kubectl`](https://kubernetes.io/docs/tasks/extend-kubectl/kubectl-plugins/)
-plugins work. Below are the plugin that ships with okfctl and the steps to
+plugins work. Below is the plugin that ships with okfctl, then the steps to
 write your own (a team report or a CI check or a shortcut for
 something you type all the time).
 
@@ -14,7 +14,7 @@ okfctl ships with one plugin:
 
 | Plugin | What it does | Guide | Commands and flags |
 |---|---|---|---|
-| [`okfctl-search`](../commands/okfctl-search.md) | finds nodes by meaning instead of by exact words, using a small language model on your disk | [Search](search.md) | [okfctl-search reference](../commands/okfctl-search.md) |
+| `okfctl-search` | finds nodes by meaning instead of by exact words, using a small language model on your disk | [Search](search.md) | [okfctl-search reference](../commands/okfctl-search.md) |
 
 Each install method in the [install guide](../install.md) puts `okfctl-search`
 next to `okfctl`. There's nothing more to install. Type its whole name,
