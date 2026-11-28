@@ -152,128 +152,133 @@ export function rewriteDocLinks(markdown, fromSrc, pageList = pages) {
 // `title` replaces the source doc's H1 on the published page, so it must match
 // that H1 (inline-code backticks dropped). tests/page-titles.test.mjs enforces
 // this and holds the short, commented list of deliberate exceptions.
+//
+// `section` is the sidebar group the page sits in. The page's place in that
+// group is its position in this list among pages of the same section; there is
+// no hand-typed order number (see sidebarSections). To add a guide, insert its
+// entry where it should appear.
 export const pages = [
   {
     // The start page: docs/README.md sends new readers here first.
     src: "install.md",
+    section: "Start here",
     out: "install.md",
     title: "Install",
     sidebarLabel: "Install",
-    sidebarOrder: 0,
     description: "Install okfctl and its search plugin with the install script, Homebrew, a Windows or macOS or Linux archive, a Debian or RPM package, or go install.",
   },
   {
     src: "concepts.md",
+    section: "Start here",
     out: "concepts.md",
     title: "Concepts",
     sidebarLabel: "Concepts",
-    sidebarOrder: 1,
     description: "The core OKF ideas okfctl works with: bundles, nodes, the link graph, and the reserved files.",
   },
   {
     src: "guides/authoring.md",
+    section: "Guides",
     out: "guides/authoring.md",
     title: "Starting and authoring a bundle",
     sidebarLabel: "Authoring a bundle",
-    sidebarOrder: 1,
   },
   {
     src: "guides/templates.md",
+    section: "Guides",
     out: "guides/templates.md",
     title: "Type templates",
     sidebarLabel: "Type templates",
-    sidebarOrder: 2,
     description: "Write down your team's rules for one type of note as an okfctl type template, start new notes from it, and check every note against it in CI.",
   },
   {
     src: "guides/index-and-freshness.md",
+    section: "Guides",
     out: "guides/index-and-freshness.md",
     title: "Keeping index.md current and fixing freshness drift",
     sidebarLabel: "Index & freshness",
-    sidebarOrder: 3,
   },
   {
     src: "guides/inspect-and-repair.md",
+    section: "Guides",
     out: "guides/inspect-and-repair.md",
     title: "Inspecting and repairing nodes",
     sidebarLabel: "Inspect & repair nodes",
-    sidebarOrder: 4,
     description: "List and read the nodes in an OKF bundle, fix modified dates that disagree with git, and turn a folder's index.md note into a node other OKF tools can see.",
   },
   {
     src: "guides/curation-health.md",
+    section: "Guides",
     out: "guides/curation-health.md",
     title: "Curation health: lint, analyze, and --strict in CI",
     sidebarLabel: "Curation health",
-    sidebarOrder: 5,
   },
   {
     src: "guides/trust-evaluation.md",
+    section: "Guides",
     out: "guides/trust-evaluation.md",
     title: "Trust evaluation",
     sidebarLabel: "Trust evaluation",
-    sidebarOrder: 6,
     description: "Check that every node carries a grade and a source a reader can follow, fail CI when one doesn't, and write a worksheet for checking the claims against their sources.",
   },
   {
     src: "guides/search.md",
+    section: "Guides",
     out: "guides/search.md",
     title: "Search: core lexical/graph and the semantic plugin",
     sidebarLabel: "Search",
-    sidebarOrder: 7,
   },
   {
     src: "guides/graph.md",
+    section: "Guides",
     out: "guides/graph.md",
     title: "Seeing the link graph",
     sidebarLabel: "Link graph",
-    sidebarOrder: 8,
     description: "Draw a bundle's link graph in your browser with okfctl serve, or export it as JSON or Graphviz DOT with okfctl graph export, and spot orphan notes in both.",
   },
   {
     src: "guides/migrating.md",
+    section: "Guides",
     out: "guides/migrating.md",
     title: "Migrating a bundle to OKF v0.3",
     sidebarLabel: "Migrating",
-    sidebarOrder: 9,
   },
   {
     src: "guides/versions.md",
+    section: "Guides",
     out: "guides/versions.md",
     title: "How okfctl reads a bundle's OKF version",
     sidebarLabel: "OKF versions",
-    sidebarOrder: 10,
     description: "How okfctl finds the OKF version a bundle declares, how paths and trust tiers read under v0.3, and what happens with an older or unknown version.",
   },
   {
     src: "guides/remote-sources.md",
+    section: "Guides",
     out: "guides/remote-sources.md",
     title: "Remote sources: registry and connect",
     sidebarLabel: "Remote sources",
-    sidebarOrder: 11,
   },
   {
     src: "guides/plugins.md",
+    section: "Guides",
     out: "guides/plugins.md",
     title: "Extending okfctl with plugins",
     sidebarLabel: "Plugins",
-    sidebarOrder: 12,
   },
   {
     src: "guides/agent-skills.md",
+    section: "Guides",
     out: "guides/agent-skills.md",
     title: "Using okfctl from an AI agent",
     sidebarLabel: "Agent skills",
-    sidebarOrder: 13,
     description: "Install okfctl's four agent skills in any Agent Plugins client so an AI agent authors, checks, migrates, and searches OKF bundles with the right okfctl commands.",
   },
   {
     // THE anti-drift page. Consumed verbatim from the CI-proven generated file.
     src: "commands/README.md",
+    section: "Reference",
     out: "reference/commands.md",
     title: "Command reference",
     sidebarLabel: "Command reference",
-    sidebarOrder: 1,
     description: "Every okfctl command: what it does, its flags, and an example you can run.",
   },
   {
@@ -281,13 +286,64 @@ export const pages = [
     // own command tree. internal/lockstep fails when a binary in
     // .goreleaser.yaml has no entry here.
     src: "commands/okfctl-search.md",
+    section: "Reference",
     out: "reference/okfctl-search.md",
     title: "okfctl-search command reference",
     sidebarLabel: "okfctl-search reference",
-    sidebarOrder: 2,
     description: "Every okfctl-search command and flag: semantic search, the index build, and related-node lookup.",
   },
 ];
+
+// sidebarSections groups the pages by `section`, in the order each section
+// first appears, and numbers each page by its position within its section
+// (1, 2, 3, …). The list order IS the sidebar order: adding a guide is one entry
+// in the right place, and no other page's number changes. A hand-typed
+// `sidebarOrder` is refused, because two open PRs that each renumber the pages
+// after their new one merge cleanly into two pages with the same number.
+export function sidebarSections(pageList = pages) {
+  const sections = new Map();
+  for (const page of pageList) {
+    if ("sidebarOrder" in page) {
+      throw new Error(
+        `prepare-content: ${page.src} sets sidebarOrder; the order comes from its position in the pages list.`,
+      );
+    }
+    if (!page.section) throw new Error(`prepare-content: ${page.src} has no sidebar section.`);
+    if (!sections.has(page.section)) sections.set(page.section, []);
+    const list = sections.get(page.section);
+    list.push({ ...page, sidebarOrder: list.length + 1 });
+  }
+  const out = [...sections].map(([label, list]) => ({ label, pages: list }));
+  assertUniqueSidebarOrders(out);
+  return out;
+}
+
+// assertUniqueSidebarOrders fails when two pages in one section share an order;
+// the sidebar order between them would be undefined. Positions can't collide,
+// so this guards the derivation itself.
+export function assertUniqueSidebarOrders(sections) {
+  for (const { label, pages: list } of sections) {
+    const seen = new Map();
+    for (const page of list) {
+      const prior = seen.get(page.sidebarOrder);
+      if (prior) {
+        throw new Error(
+          `prepare-content: section "${label}" has order ${page.sidebarOrder} on both ${prior.src} and ${page.src}.`,
+        );
+      }
+      seen.set(page.sidebarOrder, page);
+    }
+  }
+}
+
+// sidebar is the Starlight sidebar config, built from the same list so the
+// rendered order and the frontmatter order cannot disagree. Entries name the
+// PUBLISHED slug: `autogenerate` keys off the on-disk _generated/ directory and
+// would fight the slug override.
+export const sidebar = sidebarSections().map(({ label, pages: list }) => ({
+  label,
+  items: list.map((p) => ({ label: p.sidebarLabel, slug: slugFor(p.out) })),
+}));
 
 // slugFor derives the clean, published route from the on-disk `out` path by
 // dropping the trailing ".md". This is the single source of truth for a page's
@@ -312,7 +368,7 @@ async function main() {
   await rm(genRoot, { recursive: true, force: true });
   await mkdir(genRoot, { recursive: true });
 
-  for (const page of pages) {
+  for (const page of sidebarSections().flatMap((s) => s.pages)) {
     const srcPath = join(docsRoot, page.src);
     if (!existsSync(srcPath)) {
       throw new Error(

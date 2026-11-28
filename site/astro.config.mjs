@@ -18,7 +18,7 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import tailwindcss from "@tailwindcss/vite";
-import { LEGACY_TO_CLEAN } from "./scripts/prepare-content.mjs";
+import { LEGACY_TO_CLEAN, sidebar } from "./scripts/prepare-content.mjs";
 import { buildAnalyticsHeadTags } from "./src/lib/analytics.ts";
 import { ogImageUrl } from "./scripts/og-image.mjs";
 
@@ -178,44 +178,10 @@ export default defineConfig({
       // (into _generated/) with Starlight frontmatter prepended — templating,
       // not generation. Authored site pages (the homepage) live directly under
       // src/content/docs/.
-      // Sidebar entries reference the pages' PUBLISHED slugs (clean URLs), not
-      // their on-disk _generated/ path. `autogenerate` keys off the on-disk
-      // directory and would fight the slug override, so the guides are listed
-      // explicitly in their intended order instead.
-      sidebar: [
-        {
-          label: "Start here",
-          items: [
-            { label: "Install", slug: "install" },
-            { label: "Concepts", slug: "concepts" },
-          ],
-        },
-        {
-          label: "Guides",
-          items: [
-            { label: "Authoring a bundle", slug: "guides/authoring" },
-            { label: "Type templates", slug: "guides/templates" },
-            { label: "Index & freshness", slug: "guides/index-and-freshness" },
-            { label: "Inspect & repair nodes", slug: "guides/inspect-and-repair" },
-            { label: "Curation health", slug: "guides/curation-health" },
-            { label: "Trust evaluation", slug: "guides/trust-evaluation" },
-            { label: "Search", slug: "guides/search" },
-            { label: "Link graph", slug: "guides/graph" },
-            { label: "Migrating", slug: "guides/migrating" },
-            { label: "OKF versions", slug: "guides/versions" },
-            { label: "Remote sources", slug: "guides/remote-sources" },
-            { label: "Plugins", slug: "guides/plugins" },
-            { label: "Agent skills", slug: "guides/agent-skills" },
-          ],
-        },
-        {
-          label: "Reference",
-          items: [
-            { label: "Command reference", slug: "reference/commands" },
-            { label: "okfctl-search reference", slug: "reference/okfctl-search" },
-          ],
-        },
-      ],
+      // The sidebar is built from the page list in prepare-content.mjs: each
+      // page's section and its position in that list set where it appears, so
+      // adding a guide is one list entry and no second list can drift from it.
+      sidebar,
     }),
   ],
 });
