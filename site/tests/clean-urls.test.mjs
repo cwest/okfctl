@@ -45,6 +45,7 @@ const CLEAN_ROUTES = [
   "guides/remote-sources",
   "guides/plugins",
   "reference/commands",
+  "reference/okfctl-search",
 ];
 
 // The old _generated/* paths people may already have shared. They must keep

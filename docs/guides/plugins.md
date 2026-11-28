@@ -71,3 +71,13 @@ okfctl's config home. With `$OKFCTL_CONFIG_HOME` set, that's
 `$OKFCTL_CONFIG_HOME/plugins`. Otherwise it's `<user config dir>/okfctl/plugins`.
 Add that directory to your `PATH` one time and any plugin you install there
 shows up.
+
+## Bundled plugins
+
+Every okfctl release installs these plugins next to `okfctl`:
+
+- [`okfctl-search`](../commands/okfctl-search.md): semantic search over a
+  bundle. It finds nodes by meaning rather than by the words they share, and
+  runs offline. The [search guide](search.md) walks through it, and the
+  [okfctl-search command reference](../commands/okfctl-search.md) lists each
+  command and flag.
