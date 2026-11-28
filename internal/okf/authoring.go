@@ -44,13 +44,13 @@ func NewNode(root, relPath, typ, title string) (string, error) {
 // refusals apply. Returns the absolute path written.
 func NewNodeFromTemplate(root, relPath, typ, title string, t Template) (string, error) {
 	if strings.TrimSpace(typ) == "" {
-		return "", fmt.Errorf("type is required and must be non-empty (OKF §4.1)")
+		return "", fmt.Errorf("type is required and must be non-empty (OKF spec, \"Frontmatter\")")
 	}
 	if !strings.HasSuffix(relPath, ".md") {
 		relPath += ".md"
 	}
 	if IsDotPath(filepath.ToSlash(filepath.Clean(relPath))) {
-		return "", fmt.Errorf("node path is not part of the bundle: %s (a file or directory name starting with \".\" is excluded, OKF v0.3 §3.2)", relPath)
+		return "", fmt.Errorf("node path is not part of the bundle: %s (a file or directory name starting with \".\" is not part of a bundle)", relPath)
 	}
 	abs := filepath.Join(root, filepath.FromSlash(relPath))
 	rootAbs, err := filepath.Abs(root)

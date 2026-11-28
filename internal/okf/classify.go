@@ -92,8 +92,8 @@ func ClassifyPath(rel string) FileKind {
 }
 
 // IsDotPath reports whether any segment of a bundle-relative slash path starts
-// with "." (§3.2 rule 4: "Files and directories whose names start with `.` are
-// not part of the bundle"). "." and ".." segments are path syntax, not names,
+// with "." (§3.2 rule 4: files and directories whose names start with `.` are
+// not part of the bundle). "." and ".." segments are path syntax, not names,
 // so callers should pass a cleaned path.
 func IsDotPath(rel string) bool {
 	for _, seg := range strings.Split(rel, "/") {

@@ -182,7 +182,7 @@ func TestNodeEdit_ReportsValidationFailure(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected non-zero exit when the edit drops the node's type")
 	}
-	if !strings.Contains(out, "no longer a concept") || !strings.Contains(out, "§3.2") {
+	if !strings.Contains(out, "no longer a concept") || !strings.Contains(out, `(OKF spec, "Concepts, assets, and other files")`) {
 		t.Errorf("expected a §3.2 no-longer-a-concept message; out=%q", out)
 	}
 }

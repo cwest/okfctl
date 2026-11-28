@@ -151,7 +151,7 @@ func ApplyMove(root string, b *Bundle, old, new string, rewrites []LinkRewrite) 
 // path with a segment starting with "." (OKF v0.3 §3.2 rule 4). The moved
 // concept would silently drop out of every consumer's view.
 func dotPathMoveErr(dst string) error {
-	return fmt.Errorf("destination is not part of the bundle: %s (a file or directory name starting with \".\" is excluded, OKF v0.3 §3.2)", dst)
+	return fmt.Errorf("destination is not part of the bundle: %s (a file or directory name starting with \".\" is not part of a bundle)", dst)
 }
 
 // PlanRemoveOrphans returns the bundle-relative nodes that become orphaned

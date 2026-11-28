@@ -45,7 +45,7 @@ func lintStatusLifecycle(b *Bundle) []LintFinding {
 			Check: "status-lifecycle",
 			Path:  p,
 			Message: fmt.Sprintf(
-				"status-lifecycle: %s has status %q, which §5.4 does not define (draft|stable|deprecated); per §5.4 the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`",
+				"status-lifecycle: %s has status %q, which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`",
 				p, val),
 		})
 	}
@@ -70,7 +70,7 @@ func lintSpecVersion(b *Bundle) []LintFinding {
 			Check: "spec-version",
 			Path:  p,
 			Message: fmt.Sprintf(
-				"spec-version: %s carries a per-node okf_spec_version; the bundle version is declared once as okf_version on the bundle-root index.md (§12) — remove the per-node key to avoid drift",
+				"spec-version: %s carries a per-node okf_spec_version; the bundle version is declared once as okf_version on the bundle-root index.md — remove the per-node key to avoid drift",
 				p),
 		})
 	}

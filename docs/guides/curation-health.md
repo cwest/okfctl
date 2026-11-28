@@ -27,10 +27,10 @@ $ okfctl validate mykb
 OK: bundle conforms to the OKF spec floor
 $ okfctl lint mykb
 type-hygiene: near-duplicate type values likely refer to one type: Reference, reference
-status-lifecycle: wine/acidity.md has status "retired", which §5.4 does not define (draft|stable|deprecated); per §5.4 the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
+status-lifecycle: wine/acidity.md has status "retired", which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
 broken-link: wine/legs.md links to body.md which resolves to no node; did you mean /notes/body.md?
 missing-xref: wine/legs.md mentions "Body" but does not link to notes/body.md
-timestamp-form: wine/legs.md generated.at = "2026-06-20 10:00:00" is not a §5 timestamp (an RFC 3339 date-time with an offset, e.g. "2026-06-30T14:00:00Z", or a full-date, e.g. "2026-06-30"); a date-time without an offset is not valid
+timestamp-form: wine/legs.md generated.at = "2026-06-20 10:00:00" is not an OKF timestamp (an RFC 3339 date-time with an offset, e.g. "2026-06-30T14:00:00Z", or a full-date, e.g. "2026-06-30"); a date-time without an offset is not valid
 missing-xref: wine/oak.md mentions "Acidity" but does not link to wine/acidity.md
 6 lint finding(s)
 ```
@@ -47,10 +47,10 @@ timestamp with no offset are curation problems `validate` doesn't look for.
 ```text
 $ okfctl lint --strict mykb
 type-hygiene: near-duplicate type values likely refer to one type: Reference, reference
-status-lifecycle: wine/acidity.md has status "retired", which §5.4 does not define (draft|stable|deprecated); per §5.4 the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
+status-lifecycle: wine/acidity.md has status "retired", which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
 broken-link: wine/legs.md links to body.md which resolves to no node; did you mean /notes/body.md?
 missing-xref: wine/legs.md mentions "Body" but does not link to notes/body.md
-timestamp-form: wine/legs.md generated.at = "2026-06-20 10:00:00" is not a §5 timestamp (an RFC 3339 date-time with an offset, e.g. "2026-06-30T14:00:00Z", or a full-date, e.g. "2026-06-30"); a date-time without an offset is not valid
+timestamp-form: wine/legs.md generated.at = "2026-06-20 10:00:00" is not an OKF timestamp (an RFC 3339 date-time with an offset, e.g. "2026-06-30T14:00:00Z", or a full-date, e.g. "2026-06-30"); a date-time without an offset is not valid
 missing-xref: wine/oak.md mentions "Acidity" but does not link to wine/acidity.md
 6 lint finding(s)
 okfctl: 6 lint finding(s)
@@ -211,11 +211,11 @@ $ okfctl analyze mykb
 
 ## Lifecycle — status distribution (observational — not a gate)
   - stable: 3
-  - retired: 1 (not a §5.4 value; not stable)
-  (1 node(s) excluded from current knowledge: status not stable, §5.4)
+  - retired: 1 (not a status the spec defines; not stable)
+  (1 node(s) excluded from current knowledge: status not stable)
   - wine/acidity.md (status: retired)
 
-## Stale — past stale_after or malformed stale_after (§5.5)
+## Stale — past stale_after or malformed stale_after
   ✓ none
 
 ## Aging — not reviewed in 180 days, or undated (advisory, not staleness)
@@ -320,7 +320,7 @@ $ echo '# Scratch notes' > skipped/README.md
 ```text
 $ okfctl validate skipped
 note: skipped 1 vendored/derived directory (node_modules); pass --no-ignore to include them
-warning README.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF v0.3 §3.2)
+warning README.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
 OK: bundle conforms to the OKF spec floor
 ```
 

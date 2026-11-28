@@ -200,7 +200,7 @@ func TestAnalyzeCmd_StaleAfterSeparateFromAging_Section5_5(t *testing.T) {
 		t.Fatalf("error: %v", err)
 	}
 	for _, want := range []string{
-		"## Stale — past stale_after or malformed stale_after (§5.5)",
+		"## Stale — past stale_after or malformed stale_after",
 		"  - s.md (stale_after: 2000-01-01)",
 		"  - m.md (stale_after: \"someday\" is malformed; never fresh)",
 		"## Aging — not reviewed in 180 days, or undated (advisory, not staleness)",

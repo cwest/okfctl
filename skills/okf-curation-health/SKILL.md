@@ -77,7 +77,7 @@ prints a warning but still exits 0:
 ```text
 $ printf '# Notes\n\nNot a concept.\n' > mykb/wine/README.md
 $ okfctl validate mykb
-warning wine/README.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF v0.3 §3.2)
+warning wine/README.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
 OK: bundle conforms to the OKF spec floor
 $ rm mykb/wine/README.md
 ```
@@ -177,9 +177,9 @@ The §5 checks look like this on one node:
 $ printf -- '---\ntype: Concept\ntitle: Body\nstatus: verified\nsources:\n  - title: notes\nverified:\n  - by: human:casey\n---\n\n# Body\n\nSee [aging](aging.md).\n' > mykb/wine/body.md
 $ okfctl lint mykb | grep body.md
 orphan: wine/body.md has no inbound links (unreachable by traversal)
-source-missing-resource: wine/body.md sources entry #1 has no resource, so it is ignored (§5.1 requires resource; §11.2 rule 3)
-status-lifecycle: wine/body.md has status "verified", which §5.4 does not define (draft|stable|deprecated); per §5.4 the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
-verified-event: wine/body.md verified[0] = { by: human:casey } has no at; §5.2 requires both by and at, so consumers ignore this event and it does not count toward the trust tier
+source-missing-resource: wine/body.md sources entry #1 has no resource, so it is ignored: every source needs a resource (OKF spec, "Provenance: sources")
+status-lifecycle: wine/body.md has status "verified", which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
+verified-event: wine/body.md verified[0] = { by: human:casey } has no at; a verified event needs both by and at, so consumers ignore this event and it does not count toward the trust tier
 ```
 
 ### broken-link only fires when the target exists elsewhere
