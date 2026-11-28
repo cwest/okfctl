@@ -188,6 +188,7 @@ export default defineConfig({
           items: [
             { label: "Install", slug: "install" },
             { label: "Concepts", slug: "concepts" },
+            { label: "OKF versions", slug: "versions" },
           ],
         },
         {

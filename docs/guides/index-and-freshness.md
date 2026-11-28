@@ -1,56 +1,43 @@
 # Keeping `index.md` current and fixing freshness drift
 
-Your bundle can go stale in two ways you won't see at first. Its `index.md`
-files stop listing all the nodes. Its `modified` dates drift away from what
-git remembers. Below, okfctl finds each one on a three-node bundle, and each
-block ends on the line that fails CI.
+Use this guide if okfctl isn't the only thing that edits your bundle. Maybe
+you write notes in a text editor. Scripts make some, and `git pull` brings in
+others. Two things go stale then, and nothing tells you. The `index.md` files
+stop listing all your notes. The `modified` dates in note headers drift away
+from what git recorded. Each section below breaks one of these on a bundle you
+build in an empty directory. Then you run the check that catches it and fix
+it. Each check exits 1 on a problem, and exit 1 is what fails a CI job.
 
 ## Catch a stale index
 
-<!-- transcript: setup
-$ cp -R "$TRANSCRIPT_FIXTURES/index-and-freshness/mykb" mykb
--->
-```text
-$ okfctl index check mykb
-OK: index.md is current
-$ cp "$TRANSCRIPT_FIXTURES/index-and-freshness/body.md" mykb/wine/body.md
-```
+Start a bundle and write three notes into it by hand, the way an editor or
+script would. Each one has a one-line `description`:
 
 <!-- transcript: exit 1 okfctl index check mykb -->
 ```text
+$ okfctl bundle init mykb
+Initialized OKF bundle in mykb
+$ mkdir mykb/wine
+$ printf -- '---\ntype: Reference\ntitle: Acidity\ndescription: Why a wine tastes fresh.\ntags: [taste]\nmodified: 2026-03-02\n---\n\n# Acidity\n' > mykb/wine/acidity.md
+$ printf -- '---\ntype: Reference\ntitle: Tannin\ndescription: The drying grip in red wine.\ntags: [taste]\nmodified: 2026-03-02\n---\n\n# Tannin\n\nThe dyring grip in red wine.\n' > mykb/wine/tannin.md
+$ printf -- '---\ntype: Reference\ntitle: Body\ndescription: How heavy a wine feels in the mouth.\ntags: [taste]\n---\n\n# Body\n' > mykb/wine/body.md
 $ okfctl index check mykb
 index.md is out of date; run `okfctl index build` to regenerate
 okfctl: index.md is out of date
 ```
 
-The node commands rewrite `index.md` as they go. Nothing does that for a file
-you copy in by hand. The same goes for a file a script writes and for one that
-arrives in a `git pull`. Here `body.md` stays unlisted until you rebuild:
+The node commands (`node new`, `node mv`, `node rm`, and the rest) rewrite
+`index.md` as they go. Nothing does that for a file you write yourself, for
+one a script writes, or for one that arrives in a `git pull`. `index check`
+compares each `index.md` with what okfctl would write and exits 1 on any
+difference. It also fails when an `index.md` is missing, and on one left over in a
+folder with no notes left in it. `index build` fixes all three:
 
 ```text
 $ okfctl index build mykb
 Wrote 2 index.md file(s) under mykb
 $ okfctl index check mykb
 OK: index.md is current
-```
-
-`index check` exits 1 if an `index.md` is stale or missing. It also exits 1 if
-one is left over in a directory that has nothing in it now. `index build` fixes
-all three. It deletes a leftover only if okfctl wrote it (more on that below).
-With the check in CI, an index can't lag the nodes by more than one pull
-request.
-
-```text
-$ cat mykb/index.md
----
-okf_version: "0.3"
----
-
-# Wine notes
-
-## Subdirectories
-
-* [Wine](wine/) (3 concepts · Reference · shared tags: taste)
 $ cat mykb/wine/index.md
 # Wine
 
@@ -59,47 +46,45 @@ $ cat mykb/wine/index.md
 * [Acidity](acidity.md) - Why a wine tastes fresh.
 * [Body](body.md) - How heavy a wine feels in the mouth.
 * [Tannin](tannin.md) - The drying grip in red wine.
+$ tail -n 3 mykb/index.md
+## Subdirectories
+
+* [Wine](wine/) (3 concepts · Reference · shared tags: taste)
 ```
 
-Body is in the list now, with its `description` after the link. The root says
-`wine/` has three concepts. OKF v0.3 §8 asks for this layout: one
-`index.md` per directory, listing that directory and nothing deeper, with links
-relative to it.
+Each note is listed by title, with its `description` after the link. The spec
+asks for that layout, with one `index.md` per folder listing that folder only,
+and links relative to it. Put `okfctl index check` in CI and an index can
+never fall more than one pull request behind.
 
-## What `index build` keeps and what it owns
+## What `index build` keeps
 
-Rebuilding is safe to repeat. The root `index.md` is the one index that gets
-frontmatter. §8.1 says a tool that regenerates the file MUST leave that
-block as it was. okfctl does, byte for byte. `okf_version`, `title`,
-`description`, `license`, and keys like `x-acme-owner` all come through. If
-there's no block at all and a legacy `.okf` sidecar declares `okf_version`, you
-get a new block holding that one key.
+Rebuilding is safe to repeat. The header of the top `index.md` is where the
+bundle declares its OKF version. It can also hold a `title`, `description`,
+`license`, and keys of your own. `index build` leaves that header byte for
+byte as it was. If there's no header and an older `.okf` file declares the
+version, the rebuild adds a header holding that one key.
 
-okfctl adds the `(3 concepts · Reference · shared tags: taste)` part itself.
-It tells a reader (a person or an agent) what `wine/` holds so they don't
-have to open it: how many concepts there are and of what type, with up to 12 tags
-(`--shape-tag-max`) that at least two of them carry (`--shape-tag-min`, default
-2). Directories that nest deeper also get a `· N in
-subtree` total. `--no-shape` drops the whole thing.
+okfctl adds the part in parentheses, `(3 concepts · Reference · shared tags:
+taste)`. It tells a reader what `wine/` holds with no need to open it: how many
+notes, what type, and the tags most of them carry. `okfctl index build
+--help` lists the flags that tune it or turn it off.
 
-A few hand edits carry through a rebuild. The H1 survives. So does a
-description you add to a subdirectory entry, like
-`* [Wine](wine/) - tasting vocabulary`. Windows line endings survive as well.
-An `index.md` checked out with CRLF stays CRLF. `index check` won't call it
-stale over that.
+Two hand edits survive a rebuild. One is a new main heading in the top
+`index.md`. The other is a description you add to a folder's entry, like
+`* [Wine](wine/) - tasting vocabulary`. Any other change makes the file yours,
+as the next section explains.
 
 ## When an `index.md` has your own writing in it
 
-okfctl rewrites an `index.md` only when every line in it is one okfctl writes:
-the H1, the `## Subdirectories` and `## Concepts` headings, the link bullets,
-and its placeholder lines. Add an intro paragraph or notes of your own and the
-file is yours. `index build` leaves it alone and tells you:
+okfctl rewrites an `index.md` only when it recognizes each line as its own,
+meaning the heading, the `## Subdirectories` and `## Concepts` headings, the
+link lines, and its placeholder lines. Add one paragraph of your own and the file is
+yours. `index build` won't touch it, and it tells you:
 
-<!-- transcript: setup
-$ printf '# Wine\n\nTasting notes, newest first.\n' > mykb/wine/index.md
--->
 <!-- transcript: exit 1 okfctl index build mykb -->
 ```text
+$ printf '# Wine\n\nTasting notes, newest first.\n' > mykb/wine/index.md
 $ okfctl index build mykb
 Wrote 1 index.md file(s) under mykb
 warning: kept hand-written wine/index.md: okfctl did not generate it, so it was not rewritten or removed
@@ -111,14 +96,14 @@ $ cat mykb/wine/index.md
 Tasting notes, newest first.
 ```
 
-The exit code is 1, so CI catches it. `index check` fails on the same file and
-says it's hand-written. The node commands keep the file too and print the same
-warning, but the node change itself still goes through.
+The `printf` threw away the generated file and put a heading and one sentence
+of yours in its place. `index build` kept your version. It exited 1, and CI
+fails. `index check` fails on that file too and calls it hand-written. Run a
+node command and you get the same warning. The note change itself goes
+through. Folders with no notes left follow the rule as well. okfctl
+deletes the old `index.md` there only if okfctl wrote it.
 
-The same rule covers a directory that no longer holds nodes. okfctl deletes
-the old `index.md` there only if okfctl wrote it. One you wrote stays put.
-
-You have two ways out. Put the entries you want into the file by hand, or let
+You've got two ways out. Put the links you want into the file by hand, or let
 okfctl take the file back:
 
 ```text
@@ -128,31 +113,29 @@ $ okfctl index check mykb
 OK: index.md is current
 ```
 
-`--overwrite-hand-written` replaces the file with the generated index. On the
-bundle-root `index.md` it still keeps the frontmatter and the H1 (§8.1). OKF
-v0.3 §8 lets a tool generate `index.md`. It doesn't ask the tool to throw away
-what a person wrote, and okfctl won't do that unless you pass the flag.
+`--overwrite-hand-written` replaces your file with the generated one. On the
+top `index.md` it still saves the header and the heading.
 
 ## Catch a `modified` date that git contradicts
 
-This copy of the bundle is in git with two commits. The second one, from April
-10, fixes a typo in `tannin.md` and leaves its `modified` field at March 2:
+People forget to change `modified` when they edit a note. Git doesn't forget.
+In a bundle under git, okfctl compares the date in the header with the day git
+last committed the file. Put the bundle in git with two commits. The dates are
+set by hand to fake six weeks of history. The second commit
+fixes a typo in tannin and leaves its `modified` field at March 2:
 
 <!-- transcript: setup
-$ git -C mykb init -q
-$ git -C mykb config user.email you@example.com
-$ git -C mykb config user.name You
-$ git -C mykb add -A
-$ GIT_COMMITTER_DATE=2026-03-02T12:00:00Z git -C mykb commit -q --date=2026-03-02T12:00:00Z -m "Start the wine notes"
-$ sed 's/dyring/drying/' mykb/wine/tannin.md > tannin.tmp
-$ mv tannin.tmp mykb/wine/tannin.md
-$ GIT_COMMITTER_DATE=2026-04-10T12:00:00Z git -C mykb commit -q --date=2026-04-10T12:00:00Z -am "Fix a typo in tannin"
+$ git config --global user.email you@example.com
+$ git config --global user.name You
 -->
 <!-- transcript: exit 1 okfctl validate --strict mykb -->
 ```text
-$ git -C mykb log --format='%cs %s'
-2026-04-10 Fix a typo in tannin
-2026-03-02 Start the wine notes
+$ git -C mykb init -q
+$ git -C mykb add -A
+$ GIT_COMMITTER_DATE=2026-03-02T12:00:00Z git -C mykb commit -q --date=2026-03-02T12:00:00Z -m "Start the wine notes"
+$ sed 's/dyring/drying/' mykb/wine/tannin.md > mykb/tannin.tmp
+$ mv mykb/tannin.tmp mykb/wine/tannin.md
+$ GIT_COMMITTER_DATE=2026-04-10T12:00:00Z git -C mykb commit -q --date=2026-04-10T12:00:00Z -am "Fix a typo in tannin"
 $ okfctl validate mykb
 warning wine/tannin.md: modified 2026-03-02 disagrees with git last-commit 2026-04-10; run `okfctl node refresh` to fix it (or `okfctl node edit` per node)
 1 drift warning(s)
@@ -162,10 +145,12 @@ warning wine/tannin.md: modified 2026-03-02 disagrees with git last-commit 2026-
 okfctl: 1 drift warning(s)
 ```
 
-A stale date is legal OKF. That's why plain `validate` warns and still exits 0,
-and why CI wants the `--strict` form (exit 1). The check never writes to a file.
-Outside a git repository there's no history to compare against. You won't
-get a warning.
+You get the note's name and the two dates. Is the bundle still valid? Yes.
+Plain `validate` warns and exits 0, and `--strict` makes the same warning exit
+1 for CI. The check never writes to a file. Outside a git repository there's
+no history to compare with, and you get no warning.
+
+`node refresh` fixes it:
 
 ```text
 $ okfctl node refresh mykb --dry-run
@@ -178,21 +163,20 @@ $ okfctl validate mykb
 OK: bundle conforms to the OKF spec floor
 ```
 
-`node refresh` set `modified` to the day of the last commit and wrote a line to
-`log.md`. It didn't touch `created` or the body. To fix one node and leave the
-others, name it: `okfctl node refresh mykb wine/tannin.md`.
+`--dry-run` shows the change and writes nothing. Without it, the run set `modified`
+to the day of the last commit and added a line to `log.md`. It didn't touch
+`created` or the body. To fix one note and leave the rest, name it:
+`okfctl node refresh mykb wine/tannin.md`.
 
 ## Keep a bulk commit from erasing your dates
 
-Git knows the day a file changed. It has no idea why. Say that on May 1 you add a
-`wine` tag to all three nodes in one commit:
+Git knows the day a file changed. It has no idea why. Commit the refresh, then
+say that on May 1 you add a `wine` tag to all three notes in one commit:
 
-<!-- transcript: setup
-$ GIT_COMMITTER_DATE=2026-04-10T12:30:00Z git -C mykb commit -q --date=2026-04-10T12:30:00Z -am "Refresh modified"
-$ for n in tannin acidity body; do sed 's/^tags: \[taste\]/tags: [taste, wine]/' mykb/wine/$n.md > tag.tmp && mv tag.tmp mykb/wine/$n.md; done
-$ GIT_COMMITTER_DATE=2026-05-01T12:00:00Z git -C mykb commit -q --date=2026-05-01T12:00:00Z -am "Tag every node wine"
--->
 ```text
+$ GIT_COMMITTER_DATE=2026-04-10T12:30:00Z git -C mykb commit -q --date=2026-04-10T12:30:00Z -am "Refresh modified"
+$ for n in tannin acidity body; do sed 's/^tags: \[taste\]/tags: [taste, wine]/' mykb/wine/$n.md > mykb/tag.tmp && mv mykb/tag.tmp mykb/wine/$n.md; done
+$ GIT_COMMITTER_DATE=2026-05-01T12:00:00Z git -C mykb commit -q --date=2026-05-01T12:00:00Z -am "Tag every node wine"
 $ okfctl validate mykb
 warning wine/acidity.md: modified 2026-03-02 disagrees with git last-commit 2026-05-01; run `okfctl node refresh` to fix it (or `okfctl node edit` per node)
 warning wine/tannin.md: modified 2026-04-10 disagrees with git last-commit 2026-05-01; run `okfctl node refresh` to fix it (or `okfctl node edit` per node)
@@ -200,11 +184,12 @@ warning wine/tannin.md: modified 2026-04-10 disagrees with git last-commit 2026-
 ```
 
 You didn't rewrite acidity on May 1. You added a word to its tags. If you run
-`node refresh` now, it puts May 1 on acidity and tannin. March 2 and April 10
-are gone for good. (Body has no `modified` field at all. There's nothing
-there for git to contradict.)
+`node refresh` now, it puts May 1 on acidity and tannin, and March 2 and April
+10 are gone for good. Body gets no warning because its header has no
+`modified` field for git to contradict.
 
-Put the commit in `.okf-drift-ignore-revs` at the bundle root:
+List the commit in a file named `.okf-drift-ignore-revs` at the top of the
+bundle:
 
 ```text
 $ git -C mykb rev-parse HEAD >> mykb/.okf-drift-ignore-revs
@@ -212,18 +197,18 @@ $ okfctl validate mykb
 OK: bundle conforms to the OKF spec floor
 ```
 
-If a node's last commit is on the list, drift looks past it to the commit
-under it. Tannin falls back to the typo fix. For acidity it's the first commit.
-Commits you didn't list still count (next week's typo fix gets caught as
-usual). The format is the one `git blame --ignore-revs-file` reads. Put one SHA
-per line, the whole hash or at least seven characters of it. Blank lines and
-`#` comments are ignored. Check the file in.
+If a note's last commit is on the list, the check looks past it to the
+commit under it. Tannin falls back to the typo fix, and acidity to the first
+commit. Commits you didn't list still count, and next week's typo fix gets
+caught as usual. The format is the one `git blame --ignore-revs-file` reads.
+Put one commit hash per line, whole or at least its first seven characters.
+Blank lines and `#` comments are fine. Commit the file with the bundle.
 
-Two parts of okfctl point you here. `okfctl migrate --apply` prints a hint to
-list its commit after you make it. And `node refresh` won't run if 10 or more
-of the nodes it would change (and at least half of them) trace back to one
-commit. It prints that commit and the line to add. `--yes` overrides the
-refusal, but then it rewrites the dates.
+okfctl points you at this file in two places. `okfctl migrate --apply` prints
+a reminder to list its commit after you make it. And `node refresh` refuses to
+run if it would change 10 or more notes and half or more of them trace back
+to one commit. It prints that commit and the line to add. `--yes` overrides
+the refusal, and then it rewrites the dates.
 
 ## Next
 

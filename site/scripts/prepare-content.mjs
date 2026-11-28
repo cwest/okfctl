@@ -104,6 +104,14 @@ export const pages = [
     description: "The core OKF ideas okfctl works with: bundles, nodes, the link graph, and the reserved files.",
   },
   {
+    src: "versions.md",
+    out: "versions.md",
+    title: "How okfctl reads a bundle's OKF version",
+    sidebarLabel: "OKF versions",
+    sidebarOrder: 2,
+    description: "How okfctl finds the OKF version a bundle declares, how paths and trust tiers read under v0.3, and what happens with an older or unknown version.",
+  },
+  {
     src: "guides/authoring.md",
     out: "guides/authoring.md",
     title: "Starting and authoring a bundle",
