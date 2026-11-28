@@ -123,9 +123,9 @@ $ okfctl analyze mykb | grep -A1 dangling
 is gone. `node rm` doesn't touch links pointing at the note it removes. The
 spec treats a link to a missing file as a note no one has written, and
 `validate` and `lint` each pass. `okfctl analyze` is where those links show
-up, in the last line above. Also, `lint` didn't call tannins an orphan with no
-note linking to it. Lint counts the link from `concepts/index.md`, and the
-index still lists tannins.
+up, in the last line above. Tannins has no notes linking to it now, but
+`lint` didn't call it an orphan. Lint counts the link from `concepts/index.md`,
+and the index still lists tannins.
 
 The [curation health guide](curation-health.md) explains `lint` and `analyze`
 in depth.
