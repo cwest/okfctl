@@ -59,8 +59,8 @@ func TestLint_FootnoteDefinition_FlagsDuplicateAndEmpty_Section4_2(t *testing.T)
 			}
 			joined += f.Message + "\n"
 		}
-		if !strings.Contains(joined, c.want) || !strings.Contains(joined, "§4.2") {
-			t.Errorf("%s: message should say %q and cite §4.2:\n%s", name, c.want, joined)
+		if !strings.Contains(joined, c.want) || !strings.Contains(joined, "footnote-definition: ") {
+			t.Errorf("%s: message should say %q under footnote-definition (§4.2):\n%s", name, c.want, joined)
 		}
 	}
 }

@@ -48,7 +48,7 @@ func TestValidateCmd_V03S32_MissingTypeWarnsExitsZero(t *testing.T) {
 	if err != nil {
 		t.Fatalf("validate no-type must exit 0 under §3.2; err=%v out=%q", err, out)
 	}
-	if !strings.Contains(out, "warning orphan.md: not a concept") || !strings.Contains(out, "§3.2") {
+	if !strings.Contains(out, "warning orphan.md: not a concept") || !strings.Contains(out, `(OKF spec, "Concepts, assets, and other files")`) {
 		t.Errorf("expected a §3.2 non-concept warning for orphan.md; out=%q", out)
 	}
 	if strings.Contains(out, "FAIL") {

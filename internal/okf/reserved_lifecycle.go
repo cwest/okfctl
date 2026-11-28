@@ -582,7 +582,7 @@ func WriteIndexReport(b *Bundle, opts IndexShapeOptions, overwrite bool) (IndexW
 		// §3.2 rule 5 / §11.2: never read or write through an index.md that
 		// is a symlink out of the bundle root.
 		if escapesBundleRoot(b.Root, p) {
-			return res, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read (OKF §3.2, §11.2)", filepath.ToSlash(rel(b.Root, p)))
+			return res, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read", filepath.ToSlash(rel(b.Root, p)))
 		}
 		rendered := RenderDirIndexWithOptions(b, dir, opts)
 		// Preserve on write (issue #185): the render is produced LF, but if the
@@ -653,7 +653,7 @@ func IndexInSyncWithOptions(b *Bundle, opts IndexShapeOptions) (bool, string) {
 		want[dir] = true
 		p := indexPathFor(b.Root, dir)
 		if escapesBundleRoot(b.Root, p) {
-			return false, fmt.Sprintf("%s is a symlink that resolves outside the bundle root; not read (OKF §3.2, §11.2)", filepath.ToSlash(rel(b.Root, p)))
+			return false, fmt.Sprintf("%s is a symlink that resolves outside the bundle root; not read", filepath.ToSlash(rel(b.Root, p)))
 		}
 		onDisk, err := os.ReadFile(p) //nolint:gosec // G304: reading the tool's own generated index file
 		if err != nil {
@@ -731,7 +731,7 @@ func AppendLog(root, message string) error {
 	// §3.2 rule 5 / §11.2: never read (or write through) a log.md that is a
 	// symlink out of the bundle root.
 	if escapesBundleRoot(root, p) {
-		return fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read (OKF §3.2, §11.2)", "log.md")
+		return fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read", "log.md")
 	}
 	existing, err := os.ReadFile(p) //nolint:gosec // G304: reading the user's own bundle log.md
 	if err != nil {
@@ -771,7 +771,7 @@ func ReadLog(root string) (string, error) {
 	// §3.2 rule 5 / §11.2: a log.md symlinked out of the bundle root is not
 	// read from the local file system.
 	if escapesBundleRoot(root, filepath.Join(root, "log.md")) {
-		return "", fmt.Errorf("log.md is a symlink that resolves outside the bundle root; not read (OKF §3.2, §11.2)")
+		return "", fmt.Errorf("log.md is a symlink that resolves outside the bundle root; not read")
 	}
 	data, err := os.ReadFile(filepath.Join(root, "log.md")) //nolint:gosec // G304: reading the user's own bundle log.md
 	if os.IsNotExist(err) {

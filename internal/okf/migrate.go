@@ -919,7 +919,7 @@ func bumpOkfSidecar(root, target string) error {
 func renderOkfSidecar(root, target string) ([]byte, []byte, error) {
 	abs := filepath.Join(root, ".okf")
 	if escapesBundleRoot(root, abs) { // §3.2 rule 5, §11.2
-		return nil, nil, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read (OKF §3.2, §11.2)", ".okf")
+		return nil, nil, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read", ".okf")
 	}
 	data, err := os.ReadFile(abs) //nolint:gosec // G304: reading the user's own bundle .okf sidecar
 	if err != nil {

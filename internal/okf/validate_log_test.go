@@ -67,10 +67,10 @@ func TestValidate_LogDateHeadingMustBeISO(t *testing.T) {
 	writeFile(t, dir, "log.md", "# Update Log\n\n## 2025-13-45\n* **Update**: Bad month and day.\n\n## last Tuesday\n* **Update**: Not a date.\n")
 
 	f := validateBundleAt(t, dir)
-	if !hasFindingMessage(f, "log.md", `date heading "2025-13-45" is not a valid YYYY-MM-DD date (§9)`) {
+	if !hasFindingMessage(f, "log.md", `date heading "2025-13-45" is not a valid YYYY-MM-DD date`) {
 		t.Errorf("V1: expected finding for 2025-13-45; got %v", findingMessagesFor(f, "log.md"))
 	}
-	if !hasFindingMessage(f, "log.md", `date heading "last Tuesday" is not a valid YYYY-MM-DD date (§9)`) {
+	if !hasFindingMessage(f, "log.md", `date heading "last Tuesday" is not a valid YYYY-MM-DD date`) {
 		t.Errorf("V1: expected finding for `last Tuesday`; got %v", findingMessagesFor(f, "log.md"))
 	}
 }
@@ -91,7 +91,7 @@ func TestValidate_LogAscendingDatesFail(t *testing.T) {
 	writeValidBundleShell(t, dir)
 	writeFile(t, dir, "log.md", "# Update Log\n\n## 2024-01-01\n* older\n\n## 2026-01-01\n* newer, listed last.\n")
 	f := validateBundleAt(t, dir)
-	if !hasFindingMessage(f, "log.md", "date headings are not newest first (§9): 2024-01-01 before 2026-01-01") {
+	if !hasFindingMessage(f, "log.md", "date headings are not newest first: 2024-01-01 before 2026-01-01") {
 		t.Errorf("V2: expected newest-first finding; got %v", findingMessagesFor(f, "log.md"))
 	}
 }
@@ -123,7 +123,7 @@ func TestValidate_LogNoDateHeadingsFail(t *testing.T) {
 	writeValidBundleShell(t, dir)
 	writeFile(t, dir, "log.md", "# Update Log\n\nSome free-form prose, no dates.\n")
 	f := validateBundleAt(t, dir)
-	if !hasFindingMessage(f, "log.md", "log has no ISO 8601 date headings (§9)") {
+	if !hasFindingMessage(f, "log.md", "log has no ISO 8601 date headings (OKF spec, \"Log files\")") {
 		t.Errorf("V3: expected no-headings finding; got %v", findingMessagesFor(f, "log.md"))
 	}
 }
@@ -163,7 +163,7 @@ func TestValidate_LogFrontmatterBearingFails(t *testing.T) {
 	writeValidBundleShell(t, dir)
 	writeFile(t, dir, "log.md", "---\ntitle: Log\n---\n\n# Update Log\n\n## 2026-05-22\n* a\n")
 	f := validateBundleAt(t, dir)
-	if !hasFindingMessage(f, "log.md", "log.md must begin with a `# ` title heading (§9); a frontmatter block is not permitted") {
+	if !hasFindingMessage(f, "log.md", "log.md must begin with a `# ` title heading; a frontmatter block is not permitted (OKF spec, \"Log files\")") {
 		t.Errorf("V4: expected frontmatter-bearing finding; got %v", findingMessagesFor(f, "log.md"))
 	}
 }
@@ -173,7 +173,7 @@ func TestValidate_LogNoTitleFails(t *testing.T) {
 	writeValidBundleShell(t, dir)
 	writeFile(t, dir, "log.md", "## 2026-05-22\n* a\n")
 	f := validateBundleAt(t, dir)
-	if !hasFindingMessage(f, "log.md", "log.md must begin with a `# ` title heading (§9); a frontmatter block is not permitted") {
+	if !hasFindingMessage(f, "log.md", "log.md must begin with a `# ` title heading; a frontmatter block is not permitted (OKF spec, \"Log files\")") {
 		t.Errorf("V4: expected missing-title finding; got %v", findingMessagesFor(f, "log.md"))
 	}
 }
@@ -208,7 +208,7 @@ func TestValidate_LogLegacyBulletsFail(t *testing.T) {
 	// date heading.
 	writeFile(t, dir, "log.md", "# Change Log\n\n- 2026-09-23 — refreshed a.md\n- 2026-08-23 — refreshed b.md\n")
 	f := validateBundleAt(t, dir)
-	if !hasFindingMessage(f, "log.md", "log has legacy dated bullets not grouped under date headings (§9); run `okfctl log append` to regroup") {
+	if !hasFindingMessage(f, "log.md", "log has legacy dated bullets not grouped under date headings; run `okfctl log append` to regroup") {
 		t.Errorf("V5: expected legacy-bullets finding; got %v", findingMessagesFor(f, "log.md"))
 	}
 }
@@ -275,10 +275,10 @@ func TestValidate_Issue176ReproBundle(t *testing.T) {
 
 	f := validateBundleAt(t, dir)
 	want := []struct{ path, msg string }{
-		{"log.md", "log has no ISO 8601 date headings (§9)"},
-		{"notes/log.md", `date heading "2025-13-45" is not a valid YYYY-MM-DD date (§9)`},
-		{"notes/log.md", `date heading "last Tuesday" is not a valid YYYY-MM-DD date (§9)`},
-		{"notes/log.md", "date headings are not newest first (§9): 2024-01-01 before 2026-01-01"},
+		{"log.md", "log has no ISO 8601 date headings (OKF spec, \"Log files\")"},
+		{"notes/log.md", `date heading "2025-13-45" is not a valid YYYY-MM-DD date`},
+		{"notes/log.md", `date heading "last Tuesday" is not a valid YYYY-MM-DD date`},
+		{"notes/log.md", "date headings are not newest first: 2024-01-01 before 2026-01-01"},
 	}
 	for _, w := range want {
 		if !hasFindingMessage(f, w.path, w.msg) {
@@ -291,11 +291,13 @@ func TestValidate_Issue176ReproBundle(t *testing.T) {
 	}
 	// Sanity: the messages we assert really are the log ones (not swallowed by
 	// unrelated findings). At minimum the four §9 findings must be present.
-	joined := ""
+	logFindings := 0
 	for _, ff := range f {
-		joined += ff.Path + ": " + ff.Message + "\n"
+		if strings.HasSuffix(ff.Path, "log.md") {
+			logFindings++
+		}
 	}
-	if !strings.Contains(joined, "§9") {
-		t.Errorf("V7: expected §9 findings in output:\n%s", joined)
+	if logFindings < len(want) {
+		t.Errorf("V7: expected at least %d §9 log findings, got %d: %v", len(want), logFindings, f)
 	}
 }

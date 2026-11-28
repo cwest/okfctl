@@ -73,7 +73,7 @@ $ cp -R "$TRANSCRIPT_FIXTURES/migrating/mykb" mykb
 ```text
 $ okfctl migrate mykb --plan migrate-plan.json --generated-by human:casey
 Wrote migrate-plan.json: 2 file(s) with deterministic edits (8 edit(s)), 2 judgment item(s).
-version: 0.1 -> hold (1 prose-citation/missing-actor item(s) still rely on the §12.1 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
+version: 0.1 -> hold (1 prose-citation/missing-actor item(s) still rely on the v0.2 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
 edits: 2 file(s); timestamp->generated 2, citations->sources 2, citation titles->sources 0, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
 attribution: source ids 2, footnote definitions 2, body references->footnotes 0
 citation lists: removed 1, kept 1
@@ -164,7 +164,7 @@ $ okfctl migrate mykb --apply --plan migrate-plan.json --dry-run
 
  # Citations
  - https://en.wikipedia.org/wiki/Tannin
-version: 0.1 -> hold (1 prose-citation/missing-actor item(s) still rely on the §12.1 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
+version: 0.1 -> hold (1 prose-citation/missing-actor item(s) still rely on the v0.2 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
 edits: 2 file(s); timestamp->generated 2, citations->sources 2, citation titles->sources 0, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
 attribution: source ids 2, footnote definitions 2, body references->footnotes 0
 citation lists: removed 1, kept 1
@@ -188,7 +188,7 @@ list only when nothing in it would be lost.
 $ okfctl migrate mykb --apply --plan migrate-plan.json
 migrated wine/acidity.md
 migrated wine/tannin.md
-2 file(s) migrated; okf_version declaration held: bundle still declares v0.1 (v0.2 fallbacks apply, §12.1).
+2 file(s) migrated; okf_version declaration held: bundle still declares v0.1 (v0.2 fallbacks apply).
 hint: after committing, list that commit's SHA in .okf-drift-ignore-revs so strict drift skips the mechanical edits (like git blame --ignore-revs-file).
 bundle valid
 note: 2 judgment item(s) were not applied (they need a decision; see the plan file).
