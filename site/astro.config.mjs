@@ -198,6 +198,7 @@ export default defineConfig({
             { label: "Index & freshness", slug: "guides/index-and-freshness" },
             { label: "Inspect & repair nodes", slug: "guides/inspect-and-repair" },
             { label: "Curation health", slug: "guides/curation-health" },
+            { label: "Trust evaluation", slug: "guides/trust-evaluation" },
             { label: "Search", slug: "guides/search" },
             { label: "Migrating", slug: "guides/migrating" },
             { label: "OKF versions", slug: "guides/versions" },
