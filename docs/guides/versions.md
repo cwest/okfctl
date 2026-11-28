@@ -43,7 +43,7 @@ examples did it. Version 0.3 changed the rule. Now any path with no leading
 means `wine/wine/acidity.md`, and there's no such file.
 
 If a bundle declares 0.2 or older (or no version at all), the spec lets a
-tool fall back to the old reading. okfctl does. You can see it in the graph.
+tool fall back to the old reading. okfctl does. You can see it in the [graph](graph.md).
 While the bundle says 0.2, there's an arrow from tannin to acidity:
 
 ```text

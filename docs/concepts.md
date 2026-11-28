@@ -182,7 +182,7 @@ arrow in the bundle's graph. The export has one arrow, from oak to tannin.
 Tannin has no link back. Even so, `search --neighbors` finds oak one hop away:
 okfctl ignores direction when it walks the graph. `--format dot` prints
 Graphviz, short enough to read here. `graph export` writes JSON by default,
-and `okfctl serve` draws the same graph in your browser.
+and `okfctl serve` [draws the same graph in your browser](guides/graph.md).
 
 A link names its target by path. Rename `tannin.md` with plain `mv` and oak's
 link points at nothing. `node mv` renames the file and rewrites the links that

@@ -332,6 +332,8 @@ graph export prints the bundle's link graph for another tool to draw or check. E
 
 JSON is the default. `--format` dot writes Graphviz DOT. Pipe that to dot -Tsvg for a picture. It never edits a file.
 
+The export formats and the orphan flag are okfctl's own, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows a real use for each format.
+
 ```
 okfctl graph export [bundle-dir] [flags]
 ```
@@ -1182,6 +1184,8 @@ Draw the bundle's link graph in your browser
 serve runs a web server on 127.0.0.1:8080 that draws the bundle's link graph in your browser, where you can click a node to see its type and links and filter the graph by type or by top-level directory. Dashed nodes are orphans. The page is part of the binary.
 
 serve loads the bundle at startup and never edits it. Restart it to pick up a change. It listens only on your own machine unless you pass `--addr`.
+
+The web view is okfctl's own feature, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows what it draws and how to read it.
 
 ```
 okfctl serve [bundle-dir] [flags]

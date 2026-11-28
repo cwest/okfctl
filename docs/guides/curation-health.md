@@ -294,7 +294,7 @@ OK: bundle conforms to the OKF spec floor
 ```
 
 The two lines ahead of `OK` name what got left out. Each command that walks a
-bundle (`validate`, `lint`, `analyze`, `eval`, `search`, `graph export`,
+bundle (`validate`, `lint`, `analyze`, `eval`, `search`, [`graph export`](graph.md),
 `index build`, and `index check`) skips the two kinds of file.
 
 The spec leaves out two kinds of file

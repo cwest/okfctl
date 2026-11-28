@@ -17,6 +17,7 @@ Each guide works through one job:
 - [Update `index.md` and fix freshness drift](guides/index-and-freshness.md)
 - [Check curation health with `lint` and `analyze`, and fail CI with `--strict`](guides/curation-health.md)
 - [Search by text, by graph, and by meaning with `okfctl-search`](guides/search.md)
+- [See the link graph with `serve` and `graph export`](guides/graph.md)
 - [Migrate a bundle to OKF v0.3](guides/migrating.md)
 - [See how okfctl reads an older or unknown OKF version](guides/versions.md)
 - [Pull in remote bundles with `registry` and `connect`](guides/remote-sources.md)

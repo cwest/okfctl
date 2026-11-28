@@ -69,7 +69,9 @@ func newServeCmd() *cobra.Command {
 			"graph by type or by top-level directory. Dashed nodes are orphans. The page is part " +
 			"of the binary.\n\n" +
 			"serve loads the bundle at startup and never edits it. Restart it to pick up a " +
-			"change. It listens only on your own machine unless you pass --addr.",
+			"change. It listens only on your own machine unless you pass --addr.\n\n" +
+			"The web view is okfctl's own feature, not part of the OKF spec. The guide at " +
+			"https://okfctl.dev/guides/graph/ shows what it draws and how to read it.",
 		Example: "  # Serve the bundle in the current directory on http://127.0.0.1:8080\n" +
 			"  okfctl serve\n\n" +
 			"  # Serve a bundle elsewhere on another port\n" +
