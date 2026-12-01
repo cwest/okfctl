@@ -22,11 +22,22 @@ tagged release, goreleaser generates the release notes from the commit log
   control that must pass. `conformance/README.md` defines the adapter contract,
   so a reader in any language can run the cases; a small Python reader under
   `conformance/adapters/python/` passes them all. `go test ./...` runs every
-  case through okfctl. One case, a bare body link in a 0.2 bundle, is a known
-  divergence: okfctl applies the §12.1 bundle-root fallback to body links,
-  where the spec names path fields only. (#305)
+  case through okfctl. (#305)
 
 ### Fixed
+
+- okfctl resolved a bare body link from the bundle root when it did not
+  resolve from its file, in a bundle that declares `okf_version` 0.2 or
+  earlier, or no version. OKF v0.3 §12.1 allows that bundle-root fallback for
+  path fields only. A body link now resolves from its file's directory (§6),
+  and if no file is there the link is broken, under every declared version.
+  For a legacy bundle this removes the graph edges such links made: `lint`
+  reports them as `broken-link` with a `/`-rooted suggestion, `node mv` and
+  `node promote` no longer rewrite them, and `validate` still passes (a broken
+  link does not make a bundle non-conformant, §6.1). Path fields keep the
+  fallback. `migrate` still finds such links and rewrites them to the
+  `/`-rooted form, so migrating a legacy bundle to v0.3 restores the edges.
+  Bundles that declare 0.3 are unchanged. (#307)
 
 - `okfctl-search` told models apart by name only, so two models with the same
   name but different vector sizes (two model directories both called `model`,

@@ -132,9 +132,7 @@ changing the expected result. okfctl's list is `knownDivergences` in
 `internal/conformance/suite_test.go`. A listed case still runs, and the test
 fails if the case starts to pass, so the list cannot go stale.
 
-| Case | Reader | Why |
-| :-- | :-- | :-- |
-| `12.1-body-link-v0.2-no-fallback` | okfctl | okfctl applies the §12.1 bundle-root fallback to body links as well as path fields in a bundle that declares 0.2 or earlier, or no version. §12.1 names path fields only. |
+No reader lists a known divergence today.
 
 The Python reference reader lists `12.1-path-field-v0.2-may-fall-back` and
 `12.1-path-field-undeclared-may-fall-back` as passing with either outcome: it

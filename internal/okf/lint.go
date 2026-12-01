@@ -373,8 +373,8 @@ func nodesByBasename(b *Bundle) map[string][]string {
 // broken-link reports, so superseded-by shares this predicate to avoid a second
 // finding for the same value. Each candidate is written in the form that
 // resolves from `from` under every declared version: the `/`-rooted path (§6
-// rule 2). A bare bundle-relative path would only resolve through the §12.1
-// fallback, so in a v0.3 bundle it can echo the very value that failed to
+// rule 2). A bare bundle-relative path resolves from the bundle root only if
+// `from` sits there, so elsewhere it can echo the very value that failed to
 // resolve.
 func brokenLinkHint(b *Bundle, byBase map[string][]string, from, tgt string) string {
 	link := tgt

@@ -162,8 +162,13 @@ func TestConformance_MigrateUndeclared_Section12_1_FallbackBeforeAndAfterBump(t 
 	if b.OkfVersion != SpecVersion || SpecVersion != "0.3" {
 		t.Fatalf("undeclared bundle reads as %q (SpecVersion %q), want 0.3", b.OkfVersion, SpecVersion)
 	}
-	if r := b.ResolveLink("sub/x.md", "y.md"); r.Form != FormRootFallback || r.Path != "y.md" {
-		t.Fatalf("§12.1: undeclared bundle must keep the fallback after the bump; got %+v", r)
+	if r := b.ResolvePathField("sub/x.md", "refs/run.py"); r.Form != FormRootFallback || r.Path != "refs/run.py" {
+		t.Fatalf("§12.1: undeclared bundle must keep the path-field fallback after the bump; got %+v", r)
+	}
+	// §12.1 names path fields only: the bare body link is broken for a reader,
+	// yet migrate still finds it and makes it "/"-rooted below.
+	if r := b.ResolveLink("sub/x.md", "y.md"); r.Exists || r.Form != FormFileRel {
+		t.Fatalf("§12.1: a body link gets no bundle-root fallback; got %+v", r)
 	}
 
 	migrateApply(t, dir)

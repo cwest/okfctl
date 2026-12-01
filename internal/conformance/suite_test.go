@@ -31,9 +31,7 @@ var suiteDir = filepath.Join("..", "..", "conformance")
 // each with the reason. A listed case still runs, and the test fails if it
 // starts to pass, so the entry has to be removed when okfctl is fixed. Never
 // change a case's expected result to match okfctl; list it here instead.
-var knownDivergences = map[string]string{
-	"12.1-body-link-v0.2-no-fallback": "okfctl extends the §12.1 bundle-root fallback from path fields to body links in 0.2 and undeclared bundles (internal/okf/resolve.go, ResolveLink), so it keeps the edge the spec's link rule leaves broken",
-}
+var knownDivergences = map[string]string{}
 
 // suiteCase is one case directory, decoded.
 type suiteCase struct {
