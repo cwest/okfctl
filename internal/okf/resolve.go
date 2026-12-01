@@ -39,8 +39,8 @@ import (
 //
 // §6.2 / §12.1 compatibility: a path field without a leading `/` that does not
 // resolve from its file MAY resolve from the bundle root when the bundle
-// declares okf_version 0.2 or earlier, or declares no version. okfctl applies
-// the same fallback to body links in those bundles (see ResolveLink). The
+// declares okf_version 0.2 or earlier, or declares no version. §12.1 names path
+// fields only, so a body link never gets the fallback (see ResolveLink). The
 // fallback keys on the DECLARED version (Bundle.DeclaredOkfVersion), never on
 // the build's SpecVersion, so an undeclared bundle keeps the fallback after
 // the tool's default version moves.
@@ -100,26 +100,35 @@ type Ref struct {
 // bundle-relative path) per §6 and §6.1. Any `#fragment` and `?query` are
 // dropped before resolution.
 //
-// §12.1 names the bundle-root fallback for path fields. okfctl extends the same
-// fallback to body links in a bundle that declares okf_version 0.2 or earlier,
-// or no version: earlier okfctl releases resolved bare links from the bundle
-// root first, and `node mv` / `node promote` wrote that form, so a legacy
-// bundle's root-relative bare links keep resolving. The fallback only ever
-// resolves more (a consumer MUST accept broken links anyway, §6.1), and the
-// file-relative target always wins when it exists. A bundle declaring 0.3 or
-// later gets strict §6 resolution.
+// A body link gets strict §6 resolution under every declared version. §12.1
+// names the bundle-root fallback for path fields only (§6.2), so in a bundle
+// declaring okf_version 0.2 or earlier, or no version, a bare link whose target
+// exists only at the bundle root is broken (§6.1) and makes no edge.
 func (b *Bundle) ResolveLink(fromFile, value string) Ref {
-	return b.resolve(fromFile, value)
+	return b.resolve(fromFile, value, false)
 }
 
 // ResolvePathField resolves a §6.2 path field value found in the file
 // fromFile. It applies the §6.2/§12.1 bundle-root fallback when the bundle
 // declares okf_version 0.2 or earlier, or declares none.
 func (b *Bundle) ResolvePathField(fromFile, value string) Ref {
-	return b.resolve(fromFile, value)
+	return b.resolve(fromFile, value, true)
 }
 
-func (b *Bundle) resolve(fromFile, value string) Ref {
+// legacyRootLink resolves a body link the way okfctl releases before the
+// §12.1 fix did: a bare link that does not resolve from its file falls back to
+// the bundle root in a bundle declaring okf_version 0.2 or earlier, or no
+// version. Readers never use it (§12.1 grants that fallback to path fields
+// only). Only migrate does, to find such links and rewrite them to the
+// `/`-rooted form (§6 rule 2), which resolves to the same target under every
+// version.
+func (b *Bundle) legacyRootLink(fromFile, value string) Ref {
+	return b.resolve(fromFile, value, true)
+}
+
+// resolve applies the §6 rules. pathField enables the §6.2/§12.1 bundle-root
+// fallback, which then applies only if the declared version permits it.
+func (b *Bundle) resolve(fromFile, value string, pathField bool) Ref {
 	v := strings.TrimSpace(value)
 	if v == "" {
 		return Ref{Kind: RefEmpty}
@@ -157,7 +166,7 @@ func (b *Bundle) resolve(fromFile, value string) Ref {
 		return Ref{Kind: RefExternal}
 	}
 	r := b.bundleRef(rel, FormFileRel)
-	if r.Exists || !b.rootFallback() {
+	if r.Exists || !pathField || !b.rootFallback() {
 		return r
 	}
 	if rootRel, esc := joinWithin("", p); !esc {
@@ -377,5 +386,5 @@ func VersionConflict(b *Bundle) (string, bool) {
 		return "", false
 	}
 	return fmt.Sprintf("okf_version %q in the bundle-root index.md disagrees with %q in the legacy .okf sidecar; "+
-		"the index.md declaration wins (§8.1, §12)", b.DeclaredOkfVersion, sc), true
+		"the index.md declaration wins", b.DeclaredOkfVersion, sc), true
 }

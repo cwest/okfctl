@@ -17,7 +17,7 @@
 package okf
 
 // Node is a single OKF concept: its bundle-relative path is its identity,
-// its frontmatter carries typed metadata (type is required, §7), and body
+// its frontmatter carries typed metadata (type is required, OKF §4.1), and body
 // holds the Markdown after the frontmatter block.
 type Node struct {
 	Path        string         // bundle-relative, e.g. "wine/tannin.md"
@@ -37,6 +37,17 @@ type Node struct {
 	// regenerates index.md MUST keep the existing root frontmatter, and §4 says
 	// it SHOULD NOT re-serialize values it did not change.
 	RawFrontmatter string
+	// BodyLine is the 1-based line of the source file that Body starts on, so
+	// a finding read from Body can name a file line. Zero when unknown (a Node
+	// built in memory); readers treat it as 1.
+	BodyLine int
+	// InvalidUTF8 records that the source file is not valid UTF-8 (§4: "Each
+	// concept is a UTF-8 Markdown file"), and InvalidUTF8Offset is the byte
+	// offset of the first invalid sequence. Load sets both from the raw bytes,
+	// which are gone once the file is parsed into strings; Validate reports
+	// them. A Node built in memory leaves InvalidUTF8 false.
+	InvalidUTF8       bool
+	InvalidUTF8Offset int
 }
 
 // Type returns the node's type value ("" if absent or not a string).

@@ -1,7 +1,7 @@
 ---
 name: okf-migrate-plan
-description: Use when working an okfctl migrate-plan.json — the judgment items okfctl migrate refuses to guess when upgrading a v0.1 or v0.2 bundle to OKF v0.3. Covers the deterministic/judgment split, handing a plan to any agent or working it by hand, and verifying the applied migration.
-version: 1.3.0
+description: Use when upgrading a v0.1 or v0.2 OKF bundle to v0.3 with okfctl migrate, or working the judgment items in a migrate-plan.json. Covers plan, dry-run, apply, the edits the tool makes and the ones it refuses to guess, and how to resolve each without inventing provenance.
+version: 2.0.0
 author: okfctl
 license: Apache-2.0
 metadata:
@@ -11,417 +11,448 @@ metadata:
     sharing: shareable
 ---
 
-# Working an okfctl migrate-plan
+# Working an okfctl migrate plan
 
 ## Overview
 
-`okfctl migrate` upgrades an OKF bundle that declares **v0.1 or v0.2, or no
-version, to v0.3**. It runs in two phases, and the split is the whole point:
+Say you've got the bundle below, whose `.okf` sidecar declares OKF v0.1. Each
+of its two nodes has a legacy `timestamp` and a body `# Citations` list. One
+citation has a URL, and the other one reads
+`- Tasting notes from the 2025 Montalcino trip, no link.` On top of that,
+`tannin.md` links `[acidity](wine/acidity.md)`, and that path works only from
+the bundle root. Plan the migration:
 
-- **Phase 1 (`okfctl migrate <bundle>`)** is a **pure read**. It computes every
-  edit it can make *safely and deterministically*, and for everything else it
-  refuses to guess — it enumerates those as **judgment items** in a plan file
-  (`migrate-plan.json`) with the context you need to decide them.
-- **Phase 2 (`okfctl migrate <bundle> --apply --plan migrate-plan.json`)** reads
-  the plan back and applies its deterministic edits, then re-validates.
-
-The plan file exists so that **a migration is something you can diff before you
-trust it.** This skill is about the half the tool deliberately hands back: what a
-judgment item is, why refusing was correct, and the three ways to work one — with
-a coding agent, with a chat model, or **by hand** (a first-class path, not a
-footnote — the file is plain, human-editable JSON on purpose).
-
-`okfctl migrate` needs **no model, no network, and no credentials** on any path.
-It runs on an airgapped box. If any instruction ever tells you to configure an
-API key for `okfctl`, that instruction is wrong — the tool does not take one.
-
-## When to Use
-
-- You ran `okfctl migrate` on a v0.1 or v0.2 bundle and are staring at a
-  `migrate-plan.json` for the first time.
-- The plan reports "N item(s) need a decision before they can migrate" and you
-  want to know what to do with them.
-- You want to hand a plan (or a slice of it) to whatever agent you already use.
-- You want to work the plan by hand with no model at all.
-
-Don't use for: authoring or moving nodes (see `okf-authoring`); orphan/coverage/
-link-health findings (see `okf-curation-health`). This skill is only the migrate
-plan-and-apply loop.
-
-## The deterministic / judgment split
-
-`okfctl migrate` applies the v0.1 renames (OKF v0.3 Appendix B) and the v0.2 →
-v0.3 edits (§13.1). Each is sometimes deterministic and sometimes a judgment
-call — the tool decides per item:
-
-| Old form | v0.3 form | Deterministic when… | Judgment when… |
-|---|---|---|---|
-| `timestamp:` frontmatter (v0.1) | `generated: {by, at}` (§7) | you pass `--generated-by <actor>` | no actor supplied → `missing-actor` |
-| body `# Citations` entry (v0.1) | `sources[]: {resource, title}` (§5.1) | the entry names exactly one follow-able resource — an absolute URL or a markdown link to a bundle path (§6.2) — anywhere in it, even across wrapped lines; the entry text becomes `title` | it names no resource, or two different ones → `prose-citation` |
-| bare link or path field that resolves only from the bundle root (v0.2, §12.1) | the same target with a leading `/` (§6 rule 2) | always: the tool knows which file it resolves to today | never |
-| §5 timestamp not in RFC 3339 form | `"2026-06-20T10:00:00Z"` | it carries an offset (`Z`, `+0000`, `-05:00`), so the instant is fixed | no offset → `timestamp-no-offset`; not a date at all → `timestamp-invalid` |
-
-The version marker waits for the judgment items. On apply, the bundle-root
-`index.md` declares `okf_version: "0.3"` (§8.1) and a legacy `.okf` sidecar, if
-present, is bumped too — but **only when no `prose-citation` or `missing-actor`
-item is left**. Those items are still readable only through the v0.1 fallbacks
-(`# Citations`, `timestamp`; Appendix B), and §12.1 grants those fallbacks only
-to a bundle that declares 0.2 or earlier, or nothing. Declaring 0.3 first would
-make every v0.3 consumer drop them. So while any remain, the plan says `hold`:
-the edits apply and the declaration waits. `--force-declare` overrides that, and
-the plan says so. A bundle that declares v0.3 already, a later version, or one
-the tool doesn't recognize is never rewritten to an older version (§12): the
-plan says `keep`.
-
-**Why the refusals are correct, not lazy.** §5.1 makes `resource` *required* for
-every `sources` entry. A "citation" that is actually an evidence finding —
-*"Personal observation from a comparative tasting, 2026. Not published
-anywhere."* — has no resource. Forcing it into `sources` would mean **fabricating
-a `resource`**, and a made-up provenance URL is worse than an honest gap. That is
-the exact failure the two-phase design exists to prevent. Same for provenance
-actors (§7): the tool will not invent *who* generated a node, so a `timestamp`
-with no supplied actor stays a judgment item rather than a guessed `generated.by`.
-And a date-time with no offset (`2026-06-20T10:00:00`) names no instant (§5,
-§13.2): only the author knows whether it meant UTC or local time, so the tool
-won't pick one.
-
-## Cold start: from a v0.1 bundle you own
-
-Build the binary once (`CGO_ENABLED=0 go build -o okfctl .` in a checkout, then
-put it on PATH). Everything below was run against a scratch two-node v0.1 bundle
-(`concepts/mouthfeel.md`, `concepts/tannin.md`); the output is reproduced
-verbatim. The two nodes carry, between them, the citation shapes that matter: a
-bare URL, markdown links to bundle paths, and pure prose findings. Both carry a
-legacy `timestamp`, and the bundle declares v0.1 in a `.okf` sidecar. `tannin.md` also links
-`[mouthfeel](concepts/mouthfeel.md)`, a bare path that resolves only from the
-bundle root.
-
-### 1. Plan (phase 1, pure read)
-
-```sh
+<!-- transcript: setup
+$ cp -R "$TRANSCRIPT_FIXTURES/migrating/mykb" mykb
+-->
+```text
+$ okfctl bundle info mykb
+nodes: 2
+reserved: 2
+okf_version: 0.1 (declared in .okf)
 $ okfctl migrate mykb --plan migrate-plan.json
-Wrote migrate-plan.json: 2 file(s) with deterministic edits (5 edit(s)), 4 judgment item(s).
-version: 0.1 -> hold (4 prose-citation/missing-actor item(s) still rely on the §12.1 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
-edits: 2 file(s); timestamp->generated 0, citations->sources 4, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
-judgment: 4 item(s); missing-actor 2, prose-citation 2
+Wrote migrate-plan.json: 2 file(s) with deterministic edits (6 edit(s)), 4 judgment item(s).
+version: 0.1 -> hold (3 prose-citation/missing-actor item(s) still rely on the v0.2 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
+edits: 2 file(s); timestamp->generated 0, citations->sources 2, citation titles->sources 0, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
+attribution: source ids 2, footnote definitions 2, body references->footnotes 0
+citation lists: removed 1, kept 1
+judgment: 4 item(s); citations-kept 1, missing-actor 2, prose-citation 1
 4 item(s) need a decision before they can migrate; see the plan file.
 ```
 
-Nothing was written to the bundle — only the plan file. Inspect it:
+Planning reads the bundle and writes nothing but `migrate-plan.json`. There are
+two kinds of work in it. Edits are changes the tool can make safely (here, two
+URL citations turn into `sources` entries, each with an `id` and a footnote
+definition holding the entry's text, the root-relative link gets a leading
+`/`, and `acidity.md`'s `# Citations` list goes because the source and
+footnote now hold all of it). Judgment items are the ones it won't guess at.
+Neither `timestamp` says who generated its node, and the Montalcino citation
+names no resource, so `tannin.md` keeps its list (`citations-kept`). Since the
+`missing-actor` and `prose-citation` items still lean on v0.1 fallbacks, the
+version stays at 0.1 for now (more on that below).
 
-```json
+## When to Use
+
+- Your bundle is on v0.1 or v0.2 (or has no version) and you want v0.3.
+- You've got a `migrate-plan.json` with judgment items to resolve.
+- You're handing judgment items to an agent, colleague, or script.
+
+For creating or relocating nodes, see `okf-authoring`. Lint findings after the
+migration go to `okf-curation-health`.
+
+## The full loop on one bundle
+
+Continuing from the plan above.
+
+### 1. Read the plan
+
+```text
+$ okfctl migrate mykb --plan migrate-plan.json > /dev/null
+$ cat migrate-plan.json
 {
   "target_version": "0.3",
   "declared_version": "0.1",
   "version_action": "hold",
   "nodes": [
     {
-      "path": "concepts/mouthfeel.md",
+      "path": "wine/acidity.md",
       "sources": [
-        { "resource": "/concepts/tannin.md", "title": "tannin glossary" },
-        { "resource": "https://en.wikipedia.org/wiki/Mouthfeel" },
-        { "resource": "/concepts/mouthfeel.md", "title": "mouthfeel" }
-      ]
+        {
+          "resource": "https://en.wikipedia.org/wiki/Acids_in_wine",
+          "id": "cite-1"
+        }
+      ],
+      "footnotes": [
+        {
+          "id": "cite-1",
+          "text": "https://en.wikipedia.org/wiki/Acids_in_wine"
+        }
+      ],
+      "remove_citations": true
     },
     {
-      "path": "concepts/tannin.md",
+      "path": "wine/tannin.md",
       "sources": [
-        { "resource": "https://en.wikipedia.org/wiki/Tannin" }
+        {
+          "resource": "https://en.wikipedia.org/wiki/Tannin",
+          "id": "cite-1"
+        }
       ],
       "paths": [
-        { "field": "link", "old": "concepts/mouthfeel.md", "new": "/concepts/mouthfeel.md" }
+        {
+          "field": "link",
+          "old": "wine/acidity.md",
+          "new": "/wine/acidity.md"
+        }
+      ],
+      "footnotes": [
+        {
+          "id": "cite-1",
+          "text": "https://en.wikipedia.org/wiki/Tannin"
+        }
       ]
     }
   ],
   "judgment": [
-    { "path": "concepts/mouthfeel.md", "kind": "missing-actor",  "context": "2026-02-03" },
-    { "path": "concepts/mouthfeel.md", "kind": "prose-citation", "context": "- Personal observation from a comparative tasting, 2026. Not published anywhere." },
-    { "path": "concepts/tannin.md",    "kind": "missing-actor",  "context": "2026-01-15T09:30:00Z" },
-    { "path": "concepts/tannin.md",    "kind": "prose-citation", "context": "- Tasting notes from a 2026 barrel sampling; no public source." }
+    {
+      "path": "wine/acidity.md",
+      "kind": "missing-actor",
+      "context": "2026-06-02T09:15:00Z"
+    },
+    {
+      "path": "wine/tannin.md",
+      "kind": "missing-actor",
+      "context": "2026-05-28T22:53:05Z"
+    },
+    {
+      "path": "wine/tannin.md",
+      "kind": "prose-citation",
+      "context": "- Tasting notes from the 2025 Montalcino trip, no link."
+    },
+    {
+      "path": "wine/tannin.md",
+      "kind": "citations-kept",
+      "context": "entry 2: names no resource, so no source holds it"
+    }
   ]
 }
 ```
 
-Read the file top to bottom:
+`nodes[]` lists the edits per file, and you can leave them as they are.
+`remove_citations` marks a node whose `# Citations` list goes. `judgment[]`
+has one entry per refusal, with the node `path`, its `kind`, and the `context`
+you need to make the call (the timestamp value, the citation line as written,
+or for `citations-kept` each entry and what removing the list would lose).
+`version_action` is `hold` while any `missing-actor` or `prose-citation` item
+is left and `bump` when none are. You'll see `keep` when the bundle declares
+v0.3, or a version the tool doesn't know.
 
-- **`version_action: "hold"`** — the bundle will NOT declare v0.3 on this apply,
-  because four items still depend on the v0.1 fallbacks. Resolve them (steps 2
-  and 3) and re-plan, and it becomes `"bump"`.
-- **`nodes[]`** — the deterministic edits the tool already worked out. `mouthfeel`
-  got three `sources`: two links to bundle paths (the link text becomes `title`;
-  the path keeps its form per §6) and a bare Wikipedia URL, which gets no
-  `title` because the entry is nothing but the URL. An entry with words around its
-  one URL — `[1] Smith, Tannin chemistry, 2024. https://…` — keeps those words as
-  `title`, so the claim travels with the resource. `tannin` got its one bare URL, and its root-relative link
-  `concepts/mouthfeel.md` becomes `/concepts/mouthfeel.md` (`paths[]`), which
-  resolves to the same file once the bundle declares v0.3. You do not need to
-  touch these.
-- **`judgment[]`** — one entry per thing the tool refused to guess. Each carries
-  the `path` (which node), the `kind` (`missing-actor` or `prose-citation`), and
-  the verbatim `context` (the timestamp value, or the citation entry) you need to
-  decide it. Both `prose-citation` items here name no resource at all. An entry
-  that names two different URLs lands here too: picking which one is "the"
-  source, or splitting the entry, is your call, not the tool's.
+### 2. Supply the actor
 
-### 2. Resolve the deterministic actor renames
+Pass `--generated-by` and each `missing-actor` item turns into a `timestamp` to
+`generated` rename:
 
-Supplying the provenance actor turns every `missing-actor` item into a real
-`generated` rename — no plan editing needed:
-
-```sh
-$ okfctl migrate mykb --plan migrate-plan.json --generated-by "human:alex"
-Wrote migrate-plan.json: 2 file(s) with deterministic edits (7 edit(s)), 2 judgment item(s).
-version: 0.1 -> hold (2 prose-citation/missing-actor item(s) still rely on the §12.1 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
-edits: 2 file(s); timestamp->generated 2, citations->sources 4, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
-judgment: 2 item(s); prose-citation 2
+```text
+$ okfctl migrate mykb --plan migrate-plan.json --generated-by human:casey
+Wrote migrate-plan.json: 2 file(s) with deterministic edits (8 edit(s)), 2 judgment item(s).
+version: 0.1 -> hold (1 prose-citation/missing-actor item(s) still rely on the v0.2 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
+edits: 2 file(s); timestamp->generated 2, citations->sources 2, citation titles->sources 0, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
+attribution: source ids 2, footnote definitions 2, body references->footnotes 0
+citation lists: removed 1, kept 1
+judgment: 2 item(s); citations-kept 1, prose-citation 1
 2 item(s) need a decision before they can migrate; see the plan file.
 ```
 
-The two `missing-actor` items are gone (folded into `nodes[].generated`); only
-the two `prose-citation` items remain, so the version is still held. Use an actor string that means something
-in your world — `human:<name>`, a tool identifier, a team handle. The tool does
-not interpret it; it records it verbatim as `generated.by` (§7).
+The tool writes the actor string as is into `generated.by` (§7). That's why
+it has to be one you can stand behind: `human:<name>`, the name of a tool, or
+a team handle.
 
-### 3. Work the remaining judgment items
+### 3. Dry-run, then apply
 
-Each `prose-citation` item is a decision only you can make. Three routes — pick
-whichever fits; they end in the same place.
+`--dry-run` prints the unified diff the apply would write and writes nothing:
 
-**Route A — hand it to an agent.** The plan is self-describing, so a slice pastes
-cleanly into any coding-agent session or chat window. A good prompt names the
-node, the citation line, and the *rules* — never "find a source," which invites a
-hallucinated URL:
-
-> Here is a `prose-citation` judgment item from an OKF migration plan:
-> `{ "path": "concepts/mouthfeel.md", "kind": "prose-citation",
-> "context": "- Personal observation from a comparative tasting, 2026." }`
-> §5.1 requires a real `resource` per source. Only three outcomes are valid:
-> (a) if a real citable URL/path exists, give it; (b) if it is an unverifiable
-> observation, say so and leave it out of `sources`; (c) if unsure, say unsure.
-> Do NOT invent a URL.
-
-A **good** decision coming back is one of: a real resource you can follow; an
-explicit "no citable source — leave it in the body / drop it"; or "I can't
-decide." A **bad** decision is a plausible-looking URL nobody can verify — reject
-it exactly as the tool would have.
-
-**Route B — a shell loop, a colleague, a ticket.** The plan's consumer is
-deliberately unspecified. Split `judgment[]` however you distribute work; the
-tool neither knows nor cares who resolves an item.
-
-**Route C — by hand (no model required).** The plan is ordinary JSON, and the
-bundle is ordinary Markdown. The tool reads the body `# Citations` list on every
-plan, so **resolve an item in the node, then re-plan**:
-
-- If the finding does have a citable resource, put it in the entry
-  (`- Winemaker interview, 2026. https://example.org/interviews/winemaker-2026`).
-  The next plan turns it into a `sources` entry, with the entry text as `title`.
-- If it has no citable resource, decide where the claim lives: move it out of
-  the `# Citations` list (into the body prose, or a §5.2 `verified` event), or
-  delete it. It is no longer a citation, so it stops being a judgment item.
-
-You can also add a resolved `resource` straight to that node's entry under
-`nodes[]` in the plan file and apply it. That writes the source, but the prose
-line is still in `# Citations`, so the next plan still lists it and still holds
-the version. Fix the body entry too, or see `--force-declare` below.
-
-Anything you leave unresolved is simply not applied. That is a valid end state:
-the bundle keeps the edits, stays at its current version, and every v0.3 consumer
-still reads the prose list through the §12.1 fallback.
-
-**When you are done deciding.** If you have worked every item you intend to
-and want v0.3 anyway, re-plan with `--force-declare`. The plan records the
-choice, and the summary tells you how many items lose the fallback:
-
-```sh
-$ okfctl migrate mykb --plan migrate-plan.json --generated-by "human:alex" --force-declare
-Wrote migrate-plan.json: 2 file(s) with deterministic edits (7 edit(s)), 2 judgment item(s).
-version: 0.1 -> declare v0.3 (forced: 2 prose-citation/missing-actor item(s) lose the §12.1 fallback)
-edits: 2 file(s); timestamp->generated 2, citations->sources 4, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
-judgment: 2 item(s); prose-citation 2
-2 item(s) need a decision before they can migrate; see the plan file.
-```
-
-### 4. Apply (phase 2) — but dry-run first, and diff
-
-**Always dry-run before the real apply.** `--dry-run` writes nothing and prints
-the unified diff the real apply would write, through the same renderer, so it is
-a faithful preview. With the held plan from step 2:
-
-```sh
+```text
 $ okfctl migrate mykb --apply --plan migrate-plan.json --dry-run
---- a/concepts/mouthfeel.md
-+++ b/concepts/mouthfeel.md
-@@ -1,7 +1,13 @@
- ---
- type: Reference
- title: Mouthfeel
--timestamp: 2026-02-03
-+generated: {by: "human:alex", at: 2026-02-03}
-+sources:
-+  - resource: /concepts/tannin.md
-+    title: tannin glossary
-+  - resource: "https://en.wikipedia.org/wiki/Mouthfeel"
-+  - resource: /concepts/mouthfeel.md
-+    title: mouthfeel
- ---
-
- # Mouthfeel
---- a/concepts/tannin.md
-+++ b/concepts/tannin.md
+--- a/wine/acidity.md
++++ b/wine/acidity.md
 @@ -1,12 +1,14 @@
  ---
  type: Reference
- title: Tannin
--timestamp: 2026-01-15T09:30:00Z
-+generated: {by: "human:alex", at: "2026-01-15T09:30:00Z"}
+ title: Acidity
+-timestamp: 2026-06-02T09:15:00Z
++generated: {by: "human:casey", at: "2026-06-02T09:15:00Z"}
 +sources:
-+  - resource: "https://en.wikipedia.org/wiki/Tannin"
++  - id: cite-1
++    resource: "https://en.wikipedia.org/wiki/Acids_in_wine"
+ ---
+
+ # Acidity
+
+ Acidity makes a wine taste fresh.
+
+-# Citations
+-- https://en.wikipedia.org/wiki/Acids_in_wine
++[^cite-1]: https://en.wikipedia.org/wiki/Acids_in_wine
+--- a/wine/tannin.md
++++ b/wine/tannin.md
+@@ -1,13 +1,18 @@
+ ---
+ type: Reference
+ title: Tannin
+-timestamp: 2026-05-28T22:53:05Z
++generated: {by: "human:casey", at: "2026-05-28T22:53:05Z"}
++sources:
++  - id: cite-1
++    resource: "https://en.wikipedia.org/wiki/Tannin"
  ---
 
  # Tannin
 
--Polyphenols that bind proteins; part of [mouthfeel](concepts/mouthfeel.md).
-+Polyphenols that bind proteins; part of [mouthfeel](/concepts/mouthfeel.md).
+ Tannin is the drying grip in red wine. It balances against
+-[acidity](wine/acidity.md).
++[acidity](/wine/acidity.md).
++
++[^cite-1]: https://en.wikipedia.org/wiki/Tannin
 
  # Citations
  - https://en.wikipedia.org/wiki/Tannin
-version: 0.1 -> hold (2 prose-citation/missing-actor item(s) still rely on the §12.1 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
-edits: 2 file(s); timestamp->generated 2, citations->sources 4, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
-judgment: 2 item(s); prose-citation 2
+version: 0.1 -> hold (1 prose-citation/missing-actor item(s) still rely on the v0.2 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
+edits: 2 file(s); timestamp->generated 2, citations->sources 2, citation titles->sources 0, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
+attribution: source ids 2, footnote definitions 2, body references->footnotes 0
+citation lists: removed 1, kept 1
+judgment: 2 item(s); citations-kept 1, prose-citation 1
 2 file(s) would change (dry run; nothing written).
-```
-
-Read the diff: `timestamp` became `generated` (the value carried across verbatim,
-at full precision), the follow-able citations became `sources`, and the
-root-relative link gained its leading `/`. Neither `index.md` nor `.okf` is in
-the diff: the version is held. Everything else — including any unrecognized
-keys — is byte-for-byte unchanged (§11: the migration is additive and never
-drops a key it doesn't understand). The body `# Citations` list is **left in
-place**; the migration *adds* frontmatter `sources`, it does not delete the prose
-list.
-
-If that is what you expect, apply for real. Snapshot the bundle first (a copy, or
-just commit it to git) so you can diff afterwards too:
-
-```sh
-$ cp -r mykb mykb-before          # or: git add -A && git commit
 $ okfctl migrate mykb --apply --plan migrate-plan.json
-migrated concepts/mouthfeel.md
-migrated concepts/tannin.md
-2 file(s) migrated; okf_version declaration held: bundle still declares v0.1 (v0.2 fallbacks apply, §12.1).
+migrated wine/acidity.md
+migrated wine/tannin.md
+2 file(s) migrated; okf_version declaration held: bundle still declares v0.1 (v0.2 fallbacks apply).
 hint: after committing, list that commit's SHA in .okf-drift-ignore-revs so strict drift skips the mechanical edits (like git blame --ignore-revs-file).
 bundle valid
 note: 2 judgment item(s) were not applied (they need a decision; see the plan file).
 ```
 
-The apply **re-validates automatically**. The closing note is the tool being
-honest: unresolved judgment items were left alone. The `hint:` line appears
-whenever an apply edits files: once you commit the migration, list that commit
-in `.okf-drift-ignore-revs` so `validate --strict` doesn't report git drift on
-every file it touched.
+With the version held, `index.md` and `.okf` don't show up in the diff at all.
+`acidity.md`'s `# Citations` list is gone: its one entry is now a source and
+a footnote holding the same text. `tannin.md`'s list stays, because the
+Montalcino line lives nowhere else. The only thing migration deletes is a list
+whose every byte is already held elsewhere. Keys the tool doesn't recognize
+come through byte for byte (§11), and apply validates the bundle when it's
+done.
 
-Now resolve the two prose items (here, by deleting both lines from their
-`# Citations` lists) and re-plan. Nothing relies on the fallback any more, so the
-plan bumps, and the only edits left are the version markers:
+Commit or copy the bundle ahead of a real apply if you want to diff it
+afterward. After you commit, add that commit's SHA to `.okf-drift-ignore-revs`
+as the `hint:` line says.
 
-```sh
+### 4. Resolve the last item and declare v0.3
+
+There's no resource to cite for the Montalcino line. This example deletes it
+from `# Citations`. Now every entry left is held by a source and a footnote, so
+the list goes, and with nothing left relying on the v0.1 fallback the plan
+bumps the version:
+
+```text
+$ grep -v Montalcino mykb/wine/tannin.md > tannin.tmp
+$ mv tannin.tmp mykb/wine/tannin.md
 $ okfctl migrate mykb --plan migrate-plan.json
-Wrote migrate-plan.json: 0 file(s) with deterministic edits (0 edit(s)), 0 judgment item(s).
+Wrote migrate-plan.json: 1 file(s) with deterministic edits (1 edit(s)), 0 judgment item(s).
 version: 0.1 -> declare v0.3
-edits: 0 file(s); timestamp->generated 0, citations->sources 0, root-relative links->/ 0, root-relative path fields->/ 0, timestamps->RFC 3339 0
+edits: 1 file(s); timestamp->generated 0, citations->sources 0, citation titles->sources 0, root-relative links->/ 0, root-relative path fields->/ 0, timestamps->RFC 3339 0
+citation lists: removed 1, kept 0
 judgment: 0 item(s); none
-$ okfctl migrate mykb --apply --plan migrate-plan.json --dry-run
---- a/.okf
-+++ b/.okf
-@@ -1,1 +1,1 @@
--okf_version: 0.1
-+okf_version: "0.3"
---- a/index.md
-+++ b/index.md
-@@ -1,1 +1,5 @@
-+---
-+okf_version: "0.3"
-+---
-+
- # Knowledge Base
-version: 0.1 -> declare v0.3
-edits: 0 file(s); timestamp->generated 0, citations->sources 0, root-relative links->/ 0, root-relative path fields->/ 0, timestamps->RFC 3339 0
-judgment: 0 item(s); none
-2 file(s) would change (dry run; nothing written).
 $ okfctl migrate mykb --apply --plan migrate-plan.json
-0 file(s) migrated; bundle declares v0.3.
+migrated wine/tannin.md
+1 file(s) migrated; bundle declares v0.3.
+hint: after committing, list that commit's SHA in .okf-drift-ignore-revs so strict drift skips the mechanical edits (like git blame --ignore-revs-file).
 bundle valid as v0.3
-```
-
-### 5. Verify
-
-`validate` is the objective gate — run it yourself, don't take the apply's word:
-
-```sh
 $ okfctl validate mykb
 OK: bundle conforms to the OKF spec floor
-$ okfctl bundle info mykb | tail -1
+$ okfctl bundle info mykb
+nodes: 2
+reserved: 2
 okf_version: 0.3 (declared in index.md)
+$ okfctl migrate mykb --plan migrate-plan.json
+Wrote migrate-plan.json: 0 file(s) with deterministic edits (0 edit(s)), 0 judgment item(s).
+version: 0.3 -> keep (already v0.3)
+edits: 0 file(s); timestamp->generated 0, citations->sources 0, citation titles->sources 0, root-relative links->/ 0, root-relative path fields->/ 0, timestamps->RFC 3339 0
+judgment: 0 item(s); none
 ```
 
-The migration is also **idempotent**, two ways. Re-running plan+apply on an
-already-migrated bundle finds `0 file(s) with deterministic edits` and produces a
-zero-byte diff. And re-applying an old plan file to a tree it already migrated
-changes nothing: every edit re-checks the file first, so a source already listed
-is not added again and a `timestamp` already renamed is not renamed twice. Safe
-to re-run; safe to run twice.
+The apply added `okf_version: "0.3"` to the root `index.md` frontmatter (§8.1)
+and bumped `.okf` to match. The last plan finds nothing to do. Applying an old
+plan to a bundle it has migrated changes nothing either. Each edit checks the
+file first.
+
+## What migrate changes, and what it hands back
+
+Migrate does the v0.1 renames (OKF v0.3 Appendix B) along with the v0.2 to v0.3
+edits (§13.1). This table says when each case turns into an edit and when it
+comes back to you as a judgment item:
+
+| Old form | v0.3 form | Edit when | Judgment item when |
+|---|---|---|---|
+| `timestamp:` (v0.1) | `generated: {by, at}` (§7) | you pass `--generated-by <actor>` | no actor: `missing-actor` |
+| body `# Citations` entry (v0.1) | `sources[]: {resource, title}` (§5.1) | the entry names exactly one resource, an absolute URL or a Markdown link to a bundle path, even across wrapped lines | it names none: `prose-citation`; it marks no work name: `source-title-unnamed` (the source is still added, untitled) |
+| body `# Citations` entry that names two or more resources | one `sources[]` entry per resource it owns, ids `<id>`, `<id>-2`, `<id>-3` (§5.1); a resource another entry also names stays one source, owned by the first entry that names it alone (else the first that splits), and this entry's body `[k]` cites that source's id too | always, in the order the entry names them; a URL inside a code span is not a resource | every resource it names is owned by another entry: `prose-citation` (nothing split) |
+| body `# Citations` entry whose resource is already in `sources` | that source's `title` (§5.1) | the source has no `title` and the entry marks the work's name | it marks no name: `source-title-unnamed` (the title stays unset); the source already has a different `title`: `source-title-conflict` (the existing title stays) |
+| body `# Citations` entry with a source, and the body `[k]` that cites it | `sources[].id`, footnote definition `[^id]: <entry text>`, body `[^id]` (§5.1, §4.2) | always: id is the plain-slug key unique after case folding, else the ordered-list number, else `cite-<n>`; `[3]–[5]` and `[1, 2]` expand, each shared source once | a `[k]` within 60 characters of the word "brief", "citation", or "node", or a link, in the same paragraph, list item, or table row, or a `[k]` that opens a line before a colon (`[^k]:` would be a footnote definition): `citation-ref-unclear`; a second entry for the same resource: `citation-unattached`; ids that collide once case is folded: `source-id-collision` (nothing written for that node) |
+| source whose `title` is its whole `# Citations` entry (an earlier run wrote it) | `title` cut to the work's name, or removed (§5.1) | the footnote definition `[^id]` holds the entry's text, in this plan or already in the body | it names no work: `source-title-unnamed` (title removed; the text is in the footnote); no footnote holds the text: `source-title-unpreserved` (title kept) |
+| link or path field that resolves only from the bundle root (§12.1) | same target with a leading `/` (§6) | always | never |
+| §5 timestamp not in RFC 3339 form | `"2026-06-20T10:00:00Z"` | it has an offset (`Z`, `+0000`, `-05:00`) | no offset: `timestamp-no-offset`; not a date: `timestamp-invalid` |
+| the body `# Citations` list itself | removed (§4.2: no citation list in the body) | the migrated file holds all of it: each entry's text (whitespace collapsed) is the footnote definition of its first source, or opens it followed by a moved title annotation, each URL or bundle path it names is a source's `resource`, every line is an entry, and no body `[k]` still cites it | anything would be lost: `citations-kept`, naming each entry and what it would lose (the whole list stays) |
+
+Feed it `[1] Smith, *Tannin chemistry*, 2024. https://…` and the new
+`title` is `Tannin chemistry`. The authors, year, and URL stay in the body. The
+tool only takes a name the entry marks for it, like the text of a leading link,
+words in quotes or italics, or the page name after a leading URL. A quote of
+the page itself isn't a name, so a repo description, an error message, or a
+quoted sentence from the docs gives no `title`. If it can't
+find one, you get no `title` and a `source-title-unnamed` item. So does a bare
+URL. When one entry has the same URL twice, that's one source.
+
+The `source-title-*` items don't hold the version back. Their resources are in
+`sources` now, and v0.3 readers find them there.
+
+An entry that names several resources becomes one source per resource, since
+§5.1 gives a source one `resource`. Given
+
+```
+[12] VERIFIED — *Export Schema*, https://a.example/schema; mirror https://b.example/mirror
+```
+
+and a body that cites it as `[12]`, migrate writes two sources, `id: "12"`
+(`title: Export Schema`) and `id: 12-2`, rewrites the body reference to
+`[^12][^12-2]`, and adds two footnote definitions: `[^12]:` holds the full
+entry text, `[^12-2]:` holds `https://b.example/mirror`. A later part is
+titled only when the entry names it with a link, and its definition is that
+link text. A URL inside a code span (`curl https://…`, a URL template) is not a
+resource and is never split off.
+
+### Why the version waits
+
+You can still read `prose-citation` and `missing-actor` items through the v0.1
+fallbacks (the body `# Citations` list and `timestamp`, Appendix B). §12.1
+only grants those fallbacks to a bundle that declares 0.2 or lower (or
+nothing). Declare 0.3 while items are open and v0.3 consumers stop reading
+them. That's why the plan says `hold`. The edits go in and the declaration
+waits.
+
+`--force-declare` overrides the hold, and the summary tells you how much you
+give up. This run uses a fresh copy of the same v0.1 bundle:
+
+<!-- transcript: setup
+$ cp -R "$TRANSCRIPT_FIXTURES/migrating/mykb" kb2
+-->
+```text
+$ okfctl migrate kb2 --plan migrate-plan.json --generated-by human:casey --force-declare
+Wrote migrate-plan.json: 2 file(s) with deterministic edits (8 edit(s)), 2 judgment item(s).
+version: 0.1 -> declare v0.3 (forced: 1 prose-citation/missing-actor item(s) lose the v0.2 fallback)
+edits: 2 file(s); timestamp->generated 2, citations->sources 2, citation titles->sources 0, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
+attribution: source ids 2, footnote definitions 2, body references->footnotes 0
+citation lists: removed 1, kept 1
+judgment: 2 item(s); citations-kept 1, prose-citation 1
+2 item(s) need a decision before they can migrate; see the plan file.
+```
+
+Bundles that declare v0.3, something later, or a version the tool doesn't
+recognize never get rewritten to an older one (§12). For those the plan says
+`keep`.
+
+### Why the tool refuses
+
+§5.1 says each `sources` entry needs a `resource`. The tasting note with no
+public source doesn't have one, and putting it in `sources` would mean making
+one up. Nor will the tool guess who generated a node (§7). And a date-time with
+no offset (say, `2026-06-20T10:00:00`) doesn't name a single instant (§5,
+§13.2). Only the author knows if they meant UTC or local time.
+
+## Resolving judgment items
+
+Fix the source node and re-plan. Each plan re-reads the body `# Citations`
+list. An item goes away when the node stops producing it.
+
+- **A citation with a real resource.** Add it to the entry, for example
+  `- *Winemaker interview*, 2026. https://example.org/interviews/winemaker-2026`.
+  The next plan makes it a `sources` entry titled with the work's name, if the
+  entry marks one.
+- **A citation that marks no name (`source-title-unnamed`).** Put the work's
+  name in quotes or italics in the entry, or set `title` on the source by hand.
+- **A whole-entry title kept (`source-title-unpreserved`).** No footnote
+  `[^id]` holds the entry's text, so the tool left the title alone. Make the
+  footnote definition hold the entry, or shorten the title yourself once the
+  text lives somewhere else. A hand-annotated title (one that opens with the
+  entry's `[key]` but says more) lands here when the author already wrote
+  `[^id]`: the tool never edits an author's footnote, so add the title's text
+  to it yourself.
+- **A title that differs from the citation (`source-title-conflict`).** The
+  tool didn't touch the old `title`. Decide which name is right and edit the
+  source.
+- **A citation with no resource.** If nothing public backs it (your notes, a
+  probe you ran, a private tool), write a §5.1 scope descriptor on the item in
+  the plan file, `"resource": "tasting notes kept by the author, 2025 trip (not
+  published)"` (plus `"title"` if it names a work), and plan again with
+  `--resolve <that plan>`. The entry converts like one with a URL: a source, an
+  id, its text as the footnote, `[k]` → `[^id]`. `--apply` refuses a plan whose
+  items carry a resource it hasn't planned, and a resolution whose `context` no
+  longer matches the entry fails the plan. Otherwise move the claim out of
+  `# Citations` and into the body, or into a §5.2 `verified` event. Or delete it.
+- **A citation with two URLs.** Split it into one entry per resource. The tool
+  won't pick one or split it for you.
+- **A timestamp with no offset.** Add the offset the author meant.
+- **A list kept (`citations-kept`).** Its context names each entry and what
+  would be lost. Fix those (most are one of the items above), or move a
+  status-key line out of the section, and the next plan removes the list.
+
+Adding a `resource` straight to a node's entry under `nodes[]` and applying it
+does work. But the prose line is still in `# Citations` afterward. The next
+plan lists it again and holds the version again. Put it on the
+`prose-citation` item and use `--resolve` instead.
+
+It's fine to leave an item unresolved. You get the edits, the bundle holds its
+declared version, and v0.3 consumers still read the prose list through the
+§12.1 fallback.
+
+### Handing an item to an agent
+
+The plan is plain JSON. You can paste one item into any agent chat. Hand it
+the rule, never "find a source":
+
+> Here is a `prose-citation` item from an OKF migration plan:
+> `{ "path": "wine/tannin.md", "kind": "prose-citation", "context": "- Tasting notes from the 2025 Montalcino trip, no link." }`
+> §5.1 says each source needs a real `resource`. Answer one of: (a) a real
+> URL or bundle path that this cites, (b) "no citable source," and it stays out
+> of `sources`, or (c) "unsure." Do not invent a URL.
+
+If the agent comes back with a URL that you can't open and check, throw it
+out the way the tool would.
 
 ## Common Pitfalls
 
-1. **Treating a judgment item as a tool failure.** It is the design working. The
-   tool did everything it could do safely; the item is there because guessing it
-   would fabricate provenance. Resolve it, or leave it — both are valid.
-
-2. **Fabricating a `resource` to clear a `prose-citation`.** A made-up URL to
-   make the plan "clean" is the exact harm the two phases prevent. If a finding
-   has no citable source, leave it out of `sources` — don't invent one.
-
-3. **Guessing an actor to clear a `missing-actor`.** Only pass `--generated-by`
-   with an actor you can stand behind. It is stamped verbatim into provenance
-   (§7); a placeholder pollutes the graph.
-
-4. **Applying without a dry-run or a snapshot.** `--dry-run` shows the exact
-   diff the real run writes, and it is free. Preview it, snapshot the bundle (copy or git commit),
-   apply, then diff. A migration you can't inspect is one you can't trust.
-
-5. **Expecting apply to delete the body `# Citations` list.** It doesn't — the
-   migration is additive. It adds frontmatter `sources`; pruning the old prose
-   list (if you want to) is a separate, manual editing choice.
-
-6. **Assuming `okfctl` needs a model or API key for the plan.** It never does.
-   The plan file's consumer (agent, colleague, shell loop, human) lives *beside*
-   the tool. Any prompt to give `okfctl` a credential is wrong.
-
-7. **Reaching for `--force-declare` to make the plan "clean".** A held version
-   is the tool protecting the prose citations you haven't decided yet: declaring
-   0.3 switches off the §12.1 fallback that is the only way a consumer still
-   reads them. Force it only once every item you care about is resolved and you
-   have chosen to let the rest go.
-
-8. **Expecting a citation with two URLs to migrate.** An entry that names two
-   different resources — `[4] Vendor docs https://a.example/x, mirrored at
-   https://b.example/x` — is a judgment item. The tool will not pick one, and it
-   will not split the entry into two sources: both change what the entry claims.
-   Split it yourself (one entry per resource) and re-plan, and each half
-   migrates. The same URL repeated within one entry counts once.
+1. Judgment items aren't failures. The tool stopped where it would have had to
+   guess, and you can resolve the item or leave it.
+2. Don't make up a `resource` to clear a `prose-citation`. A descriptor written
+   through `--resolve` says honestly what the source was ("probe run on the
+   authoring host"); a placeholder URL is a fabrication.
+3. Don't pass a placeholder to `--generated-by`. Whatever you pass lands in
+   provenance as is.
+4. Look at the real diff with `--dry-run`, and commit or copy the bundle ahead
+   of any apply.
+5. Apply deletes a `# Citations` list only when the migrated file provably
+   holds every entry's text and resource. A `citations-kept` item means it
+   didn't, and the list is still there; don't delete it by hand to clear the
+   item, since that is the citation text the item says would be lost.
+6. `--force-declare` won't give you a clean plan. It turns off the only way
+   consumers can still read the items you haven't resolved.
 
 ## Verification Checklist
 
-- [ ] Phase 1 (`okfctl migrate <bundle>`) wrote a plan and touched no node files
-- [ ] Every `missing-actor` item you can resolve was cleared with
-      `--generated-by <actor>` (a real actor, not a placeholder)
-- [ ] Every `prose-citation` item was decided (resolved with a real resource,
-      moved out of `# Citations`, or deliberately left) — no fabricated resources
-- [ ] `--apply --dry-run` previewed the exact edits and you snapshotted the
-      bundle (copy or git commit) before the real apply
-- [ ] The summary's `version:` line says what you expect: `hold` while items
-      remain, `declare v0.3` once they are resolved (or forced on purpose)
-- [ ] `okfctl validate <bundle>` exits 0 and `okfctl bundle info <bundle>` shows
-      `okf_version: 0.3 (declared in index.md)` once the version is declared
-- [ ] Re-running plan+apply produces a zero diff (idempotent)
+- [ ] The first `okfctl migrate <bundle>` wrote a plan and changed no node
+- [ ] `--generated-by` got a real actor, if you used it
+- [ ] Each `prose-citation` got a real resource, was moved out of
+      `# Citations`, or was left on purpose
+- [ ] `--apply --dry-run` showed the diff you wanted, and the bundle was
+      committed or copied ahead of the real apply
+- [ ] The `version:` line says `hold` while items are open and `declare v0.3`
+      when they're resolved or forced on purpose
+- [ ] `okfctl validate <bundle>` exits 0, and `okfctl bundle info <bundle>`
+      shows `okf_version: 0.3 (declared in index.md)` after the declaration
+- [ ] A second plan finds `0 file(s) with deterministic edits`

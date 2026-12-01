@@ -34,23 +34,26 @@ func newAnalyzeCmd() *cobra.Command {
 	var noIgnore *bool
 	c := &cobra.Command{
 		Use:   "analyze [bundle-dir]",
-		Short: "Report where a bundle is weak (freshness, gaps, connectivity, clusters, structure)",
-		Long: "analyze is a proactive curation REPORT, not a gate. Where lint answers " +
-			"\"is this corpus broken?\" (a CI gate: --strict exits non-zero), analyze answers " +
-			"\"where is this corpus weak?\" across five dimensions — coverage gaps, freshness " +
-			"(staleness from stale_after, plus an aging advisory), connectivity, tag-cluster " +
-			"synthesis candidates, and structure. It never mutates the bundle.\n\n" +
-			"Report semantics: analyze exits 0 whenever the analysis runs successfully, regardless " +
-			"of how many findings it produces. The exit code reflects whether the analysis " +
-			"succeeded, not whether the corpus is perfect. There's deliberately no --strict flag; " +
-			"use lint --strict for a gate.\n\n" +
-			"Pass --json for the machine path (the curation sweep files research cards from it).",
-		Example: "  # Human-readable weakness report for the current bundle\n" +
+		Short: "Report where a bundle is thin, stale, or poorly connected",
+		Long: "analyze shows where a bundle is thin or stale or poorly connected, to help you " +
+			"pick what to write or check next. It prints a section for each question with the " +
+			"nodes that answer it, then a count of actionable signals.\n\n" +
+			"Coverage lists links to nodes no one has written, plus nodes shorter than " +
+			"--thin-lines lines and nodes with zero citations or one. Freshness lists nodes past " +
+			"their stale_after date and nodes not checked in --aging-days days, plus " +
+			"time-sensitive nodes that have aged. Connectivity lists orphans and nodes with one " +
+			"link. Clusters lists any tag on --cluster-min or more nodes with no overview node. " +
+			"Structure lists titles and file names close enough to be one node. It also tallies " +
+			"the epistemic grades and status values it finds, for you to read.\n\n" +
+			"It never edits a file. It exits 0 whenever the report completes, however many " +
+			"signals it finds. It has no --strict flag; lint --strict is the gate for CI.\n\n" +
+			"--json prints the same report for a script.",
+		Example: "  # Report on the bundle in the current directory\n" +
 			"  okfctl analyze\n\n" +
 			"  # Report on a bundle elsewhere\n" +
-			"  okfctl analyze ./bundles/knowledge\n\n" +
-			"  # Machine-readable report (the curation sweep files research cards from this)\n" +
-			"  okfctl analyze --json ./bundles/knowledge",
+			"  okfctl analyze ./mykb\n\n" +
+			"  # The same report as JSON, for a script\n" +
+			"  okfctl analyze --json ./mykb",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
@@ -83,7 +86,7 @@ func newAnalyzeCmd() *cobra.Command {
 	c.Flags().BoolVar(&jsonOut, "json", false, "emit machine-readable JSON instead of the human report")
 	c.Flags().IntVar(&agingDays, "aging-days", 0, "age (days) past which a node's review basis (verified/generated/modified/created) is listed as aging (default 180); advisory only, staleness comes from stale_after")
 	c.Flags().IntVar(&agingDays, "stale-days", 0, "deprecated alias for --aging-days")
-	_ = c.Flags().MarkDeprecated("stale-days", "use --aging-days; staleness now comes only from stale_after (OKF §5.5)")
+	_ = c.Flags().MarkDeprecated("stale-days", "use --aging-days; staleness now comes only from stale_after")
 	c.Flags().Float64Var(&timeSensitiveFraction, "time-sensitive-fraction", 0, "flag a time-sensitive node once its age >= fraction*aging-days (default 0.5); undated marked nodes are always flagged")
 	c.Flags().IntVar(&thinLines, "thin-lines", 0, "body line count below which a node is thin (default 15)")
 	c.Flags().IntVar(&clusterMin, "cluster-min", 0, "min nodes sharing a tag to flag a synthesis cluster (default 3)")
@@ -166,11 +169,11 @@ func writeAnalyzeHuman(w io.Writer, rep okf.AnalyzeReport) {
 	for _, s := range rep.Lifecycle.Distribution {
 		mark := ""
 		if !s.Known {
-			mark = " (not a §5.4 value; not stable)"
+			mark = " (not a status the spec defines; not stable)"
 		}
 		fmt.Fprintf(w, "  - %s: %d%s\n", s.Value, s.Count, mark)
 	}
-	fmt.Fprintf(w, "  (%d node(s) excluded from current knowledge: status not stable, §5.4)\n", len(rep.Lifecycle.NotCurrent))
+	fmt.Fprintf(w, "  (%d node(s) excluded from current knowledge: status not stable)\n", len(rep.Lifecycle.NotCurrent))
 	for _, n := range rep.Lifecycle.NotCurrent {
 		line := fmt.Sprintf("  - %s (status: %s", n.Path, n.Status)
 		if n.SupersededBy != "" {
@@ -183,7 +186,7 @@ func writeAnalyzeHuman(w io.Writer, rep okf.AnalyzeReport) {
 	// the age-based list is an advisory and is labeled so it never claims a
 	// node is stale.
 	fr := rep.Freshness
-	section("Stale — past stale_after or malformed stale_after (§5.5)", len(fr.StaleAfter), func() {
+	section("Stale — past stale_after or malformed stale_after", len(fr.StaleAfter), func() {
 		for _, s := range fr.StaleAfter {
 			if s.Malformed {
 				fmt.Fprintf(w, "  - %s (stale_after: %q is malformed; never fresh)\n", s.Path, s.StaleAfter)

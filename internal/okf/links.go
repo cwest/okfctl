@@ -146,16 +146,14 @@ func scanNodeLinks(b *Bundle, fromFile, body string) []scannedLink {
 }
 
 // linkURLFor renders a bundle-relative target path as a link URL in the given
-// §6 form, as seen from the file fromFile: "/"-rooted for FormRootAbs, a bare
-// bundle-root path for FormRootFallback (the legacy §12.1 spelling is kept, not
-// silently upgraded), otherwise relative to fromFile's directory. Path segments
-// are percent-encoded where RFC 3986 requires it (§6 Identifiers).
+// §6 form, as seen from the file fromFile: "/"-rooted for FormRootAbs,
+// otherwise relative to fromFile's directory. A body link never resolves
+// through the §12.1 fallback, so FormRootFallback does not reach here. Path
+// segments are percent-encoded where RFC 3986 requires it (§6 Identifiers).
 func linkURLFor(fromFile, target string, form RefForm) string {
 	switch form {
 	case FormRootAbs:
 		return "/" + escapePath(target)
-	case FormRootFallback:
-		return escapePath(target)
 	default:
 		return escapePath(relFrom(fromFile, target))
 	}

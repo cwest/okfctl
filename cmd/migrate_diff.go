@@ -67,24 +67,25 @@ func writeMigrateSummary(out io.Writer, plan okf.MigratePlan) {
 	action := "declare v" + plan.TargetVersion
 	switch {
 	case plan.VersionAction == okf.VersionHold:
-		action = fmt.Sprintf("hold (%d prose-citation/missing-actor item(s) still rely on the §12.1 fallback "+
+		action = fmt.Sprintf("hold (%d prose-citation/missing-actor item(s) still rely on the v0.2 fallback "+
 			"that declaring v%s turns off; resolve them and re-plan, or re-plan with --force-declare)",
 			plan.FallbackItems(), plan.TargetVersion)
 	case plan.VersionAction != okf.VersionKeep && plan.ForceDeclare:
-		action = fmt.Sprintf("declare v%s (forced: %d prose-citation/missing-actor item(s) lose the §12.1 fallback)",
+		action = fmt.Sprintf("declare v%s (forced: %d prose-citation/missing-actor item(s) lose the v0.2 fallback)",
 			plan.TargetVersion, plan.FallbackItems())
 	case plan.VersionAction != okf.VersionKeep:
 	case plan.DeclaredVersion == plan.TargetVersion:
 		action = "keep (already v" + plan.TargetVersion + ")"
 	default:
-		action = "keep (§12: a version this build does not migrate from; consumed best-effort, never rewritten)"
+		action = "keep (a version this build does not migrate from; consumed best-effort, never rewritten)"
 	}
-	var gen, src, links, fields, stamps int
+	var gen, src, titles, links, fields, stamps int
 	for _, nm := range plan.Nodes {
 		if nm.Generated != nil {
 			gen++
 		}
 		src += len(nm.Sources)
+		titles += len(nm.Titles)
 		stamps += len(nm.Timestamps)
 		for _, p := range nm.Paths {
 			if p.Field == "link" {
@@ -95,8 +96,51 @@ func writeMigrateSummary(out io.Writer, plan okf.MigratePlan) {
 		}
 	}
 	fmt.Fprintf(out, "version: %s -> %s\n", declared, action)
-	fmt.Fprintf(out, "edits: %d file(s); timestamp->generated %d, citations->sources %d, root-relative links->/ %d, root-relative path fields->/ %d, timestamps->RFC 3339 %d\n",
-		len(plan.Nodes), gen, src, links, fields, stamps)
+	fmt.Fprintf(out, "edits: %d file(s); timestamp->generated %d, citations->sources %d, citation titles->sources %d, root-relative links->/ %d, root-relative path fields->/ %d, timestamps->RFC 3339 %d\n",
+		len(plan.Nodes), gen, src, titles, links, fields, stamps)
+	var ids, notes, refs int
+	for _, nm := range plan.Nodes {
+		notes += len(nm.Footnotes)
+		ids += len(nm.IDs)
+		for _, s := range nm.Sources {
+			if s.ID != "" {
+				ids++
+			}
+		}
+		for _, r := range nm.Refs {
+			refs += r.Count
+		}
+	}
+	if ids+notes+refs > 0 {
+		fmt.Fprintf(out, "attribution: source ids %d, footnote definitions %d, body references->footnotes %d\n", ids, notes, refs)
+	}
+	var shortened, removed int
+	for _, nm := range plan.Nodes {
+		for _, r := range nm.Retitles {
+			if r.Title == "" {
+				removed++
+			} else {
+				shortened++
+			}
+		}
+	}
+	if shortened+removed > 0 {
+		fmt.Fprintf(out, "titles: full-citation titles->name %d, removed (no name) %d\n", shortened, removed)
+	}
+	listsRemoved, listsKept := 0, 0
+	for _, nm := range plan.Nodes {
+		if nm.RemoveCitations {
+			listsRemoved++
+		}
+	}
+	for _, j := range plan.Judgment {
+		if j.Kind == okf.JudgmentCitationsKept {
+			listsKept++
+		}
+	}
+	if listsRemoved+listsKept > 0 {
+		fmt.Fprintf(out, "citation lists: removed %d, kept %d\n", listsRemoved, listsKept)
+	}
 	byKind := map[okf.JudgmentKind]int{}
 	for _, j := range plan.Judgment {
 		byKind[j.Kind]++

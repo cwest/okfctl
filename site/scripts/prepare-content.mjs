@@ -19,19 +19,21 @@
 //
 // This is deliberately NOT a generator. It imports no cobra, runs no okfctl,
 // and invents no fact. The command reference in particular is consumed verbatim
-// from ../docs/commands/README.md — the file that cmd.TestCommandReference_NoDrift
+// from ../docs/commands/README.md — the file that refdocs.TestCommandReference_NoDrift
 // already proves is byte-for-byte in sync with the live command tree. A second
 // doc generator here could drift from that first one; this script exists so that
 // cannot happen. The site's only job is to render a file CI has already proven
 // fresh.
 //
-// Every page written here is derived from an existing source file with only a
-// frontmatter header added. INTERNAL docs (docs/PRD.md, docs/plans/, docs/specs/,
+// Every page written here is derived from an existing source file with a
+// frontmatter header added and two reader-only adjustments: the replay test's
+// `<!-- transcript: ... -->` directives are dropped, and relative links to other
+// published docs point at their site routes. No prose changes. INTERNAL docs (docs/PRD.md, docs/plans/, docs/specs/,
 // docs/adr/) are never touched — only user-facing content is published.
 
-import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rm, cp } from "node:fs/promises";
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, posix } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -70,6 +72,71 @@ function withFrontmatter({ title, slug, sidebarLabel, sidebarOrder, description 
   return lines.join("\n") + trimmed;
 }
 
+// stripTranscriptDirectives removes the `<!-- transcript: ... -->` comments the
+// doc replay test reads. They tell the test how to set up and check a block;
+// a reader has no use for them, and Markdown passes HTML comments straight
+// into the page source. Lines inside fenced code blocks are left alone.
+export function stripTranscriptDirectives(markdown) {
+  const out = [];
+  let fence = null;
+  let inDirective = false;
+  for (const line of markdown.split("\n")) {
+    const trimmed = line.trim();
+    if (inDirective) {
+      if (trimmed.endsWith("-->")) inDirective = false;
+      continue;
+    }
+    const f = trimmed.match(/^(```|~~~)/);
+    if (f) {
+      if (fence === null) fence = f[1];
+      else if (trimmed.startsWith(fence)) fence = null;
+      out.push(line);
+      continue;
+    }
+    if (fence === null && trimmed.startsWith("<!-- transcript:")) {
+      if (!trimmed.endsWith("-->")) inDirective = true;
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+// rewriteDocLinks turns a relative link to another published doc
+// (`[guide](index-and-freshness.md#anchor)`) into that page's clean route
+// (`/guides/index-and-freshness/#anchor`). On GitHub the .md link works; on
+// the site the same href would resolve under the current page's route and
+// 404. Links inside fenced code blocks and inline code are left alone, and so
+// is any link whose target isn't a published doc.
+export function rewriteDocLinks(markdown, fromSrc, pageList = pages) {
+  const routes = new Map(pageList.map((p) => [p.src, `/${slugFor(p.out)}/`]));
+  const fromDir = posix.dirname(fromSrc);
+  const rewrite = (text) =>
+    text.replace(/\]\(([^)\s#]+\.md)(#[^)\s]*)?\)/g, (m, target, frag = "") => {
+      if (/^[a-z][a-z0-9+.-]*:/i.test(target) || target.startsWith("/")) return m;
+      const route = routes.get(posix.normalize(posix.join(fromDir, target)));
+      return route ? `](${route}${frag})` : m;
+    });
+  const out = [];
+  let fence = null;
+  for (const line of markdown.split("\n")) {
+    const f = line.trim().match(/^(```|~~~)/);
+    if (f) {
+      if (fence === null) fence = f[1];
+      else if (line.trim().startsWith(fence)) fence = null;
+      out.push(line);
+      continue;
+    }
+    if (fence !== null) {
+      out.push(line);
+      continue;
+    }
+    // Rewrite only outside inline code spans.
+    out.push(line.split(/(`[^`]*`)/).map((part, i) => (i % 2 ? part : rewrite(part))).join(""));
+  }
+  return out.join("\n");
+}
+
 // Each entry maps ONE user-facing source doc to ONE published page. The source
 // must exist; a missing source is a hard error (better a red build than a
 // silently missing page). No entry points at docs/PRD.md, docs/plans/,
@@ -85,74 +152,198 @@ function withFrontmatter({ title, slug, sidebarLabel, sidebarOrder, description 
 // `title` replaces the source doc's H1 on the published page, so it must match
 // that H1 (inline-code backticks dropped). tests/page-titles.test.mjs enforces
 // this and holds the short, commented list of deliberate exceptions.
+//
+// `section` is the sidebar group the page sits in. The page's place in that
+// group is its position in this list among pages of the same section; there is
+// no hand-typed order number (see sidebarSections). To add a guide, insert its
+// entry where it should appear.
 export const pages = [
   {
+    // The start page: docs/README.md sends new readers here first.
+    src: "install.md",
+    section: "Start here",
+    out: "install.md",
+    title: "Install",
+    sidebarLabel: "Install",
+    description: "Install okfctl and its search plugin with the install script, Homebrew, a Windows or macOS or Linux archive, a Debian or RPM package, or go install.",
+  },
+  {
     src: "concepts.md",
+    section: "Start here",
     out: "concepts.md",
     title: "Concepts",
     sidebarLabel: "Concepts",
-    sidebarOrder: 1,
     description: "The core OKF ideas okfctl works with: bundles, nodes, the link graph, and the reserved files.",
   },
   {
     src: "guides/authoring.md",
+    section: "Guides",
     out: "guides/authoring.md",
     title: "Starting and authoring a bundle",
     sidebarLabel: "Authoring a bundle",
-    sidebarOrder: 1,
+  },
+  {
+    src: "guides/templates.md",
+    section: "Guides",
+    out: "guides/templates.md",
+    title: "Type templates",
+    sidebarLabel: "Type templates",
+    description: "Write down your team's rules for one type of note as an okfctl type template, start new notes from it, and check every note against it in CI.",
   },
   {
     src: "guides/index-and-freshness.md",
+    section: "Guides",
     out: "guides/index-and-freshness.md",
     title: "Keeping index.md current and fixing freshness drift",
     sidebarLabel: "Index & freshness",
-    sidebarOrder: 2,
+  },
+  {
+    src: "guides/inspect-and-repair.md",
+    section: "Guides",
+    out: "guides/inspect-and-repair.md",
+    title: "Inspecting and repairing nodes",
+    sidebarLabel: "Inspect & repair nodes",
+    description: "List and read the nodes in an OKF bundle, fix modified dates that disagree with git, and turn a folder's index.md note into a node other OKF tools can see.",
   },
   {
     src: "guides/curation-health.md",
+    section: "Guides",
     out: "guides/curation-health.md",
     title: "Curation health: lint, analyze, and --strict in CI",
     sidebarLabel: "Curation health",
-    sidebarOrder: 3,
+  },
+  {
+    src: "guides/trust-evaluation.md",
+    section: "Guides",
+    out: "guides/trust-evaluation.md",
+    title: "Trust evaluation",
+    sidebarLabel: "Trust evaluation",
+    description: "Check that every node carries a grade and a source a reader can follow, fail CI when one doesn't, and write a worksheet for checking the claims against their sources.",
   },
   {
     src: "guides/search.md",
+    section: "Guides",
     out: "guides/search.md",
     title: "Search: core lexical/graph and the semantic plugin",
     sidebarLabel: "Search",
-    sidebarOrder: 4,
+  },
+  {
+    src: "guides/graph.md",
+    section: "Guides",
+    out: "guides/graph.md",
+    title: "Seeing the link graph",
+    sidebarLabel: "Link graph",
+    description: "Draw a bundle's link graph in your browser with okfctl serve, or export it as JSON or Graphviz DOT with okfctl graph export, and spot orphan notes in both.",
   },
   {
     src: "guides/migrating.md",
+    section: "Guides",
     out: "guides/migrating.md",
     title: "Migrating a bundle to OKF v0.3",
     sidebarLabel: "Migrating",
-    sidebarOrder: 5,
+  },
+  {
+    src: "guides/versions.md",
+    section: "Guides",
+    out: "guides/versions.md",
+    title: "How okfctl reads a bundle's OKF version",
+    sidebarLabel: "OKF versions",
+    description: "How okfctl finds the OKF version a bundle declares, how paths and trust tiers read under v0.3, and what happens with an older or unknown version.",
   },
   {
     src: "guides/remote-sources.md",
+    section: "Guides",
     out: "guides/remote-sources.md",
     title: "Remote sources: registry and connect",
     sidebarLabel: "Remote sources",
-    sidebarOrder: 6,
   },
   {
     src: "guides/plugins.md",
+    section: "Guides",
     out: "guides/plugins.md",
     title: "Extending okfctl with plugins",
     sidebarLabel: "Plugins",
-    sidebarOrder: 7,
+  },
+  {
+    src: "guides/agent-skills.md",
+    section: "Guides",
+    out: "guides/agent-skills.md",
+    title: "Using okfctl from an AI agent",
+    sidebarLabel: "Agent skills",
+    description: "Install okfctl's four agent skills in any Agent Plugins client so an AI agent authors, checks, migrates, and searches OKF bundles with the right okfctl commands.",
   },
   {
     // THE anti-drift page. Consumed verbatim from the CI-proven generated file.
     src: "commands/README.md",
+    section: "Reference",
     out: "reference/commands.md",
     title: "Command reference",
     sidebarLabel: "Command reference",
-    sidebarOrder: 1,
-    description: "Every okfctl command, its flags, and a runnable example — rendered from the generated command reference that CI keeps in sync with the binary.",
+    description: "Every okfctl command: what it does, its flags, and an example you can run.",
+  },
+  {
+    // The bundled plugin's reference, generated by cmd/gendocs from the plugin's
+    // own command tree. internal/lockstep fails when a binary in
+    // .goreleaser.yaml has no entry here.
+    src: "commands/okfctl-search.md",
+    section: "Reference",
+    out: "reference/okfctl-search.md",
+    title: "okfctl-search command reference",
+    sidebarLabel: "okfctl-search reference",
+    description: "Every okfctl-search command and flag: semantic search, the index build, and related-node lookup.",
   },
 ];
+
+// sidebarSections groups the pages by `section`, in the order each section
+// first appears, and numbers each page by its position within its section
+// (1, 2, 3, …). The list order IS the sidebar order: adding a guide is one entry
+// in the right place, and no other page's number changes. A hand-typed
+// `sidebarOrder` is refused, because two open PRs that each renumber the pages
+// after their new one merge cleanly into two pages with the same number.
+export function sidebarSections(pageList = pages) {
+  const sections = new Map();
+  for (const page of pageList) {
+    if ("sidebarOrder" in page) {
+      throw new Error(
+        `prepare-content: ${page.src} sets sidebarOrder; the order comes from its position in the pages list.`,
+      );
+    }
+    if (!page.section) throw new Error(`prepare-content: ${page.src} has no sidebar section.`);
+    if (!sections.has(page.section)) sections.set(page.section, []);
+    const list = sections.get(page.section);
+    list.push({ ...page, sidebarOrder: list.length + 1 });
+  }
+  const out = [...sections].map(([label, list]) => ({ label, pages: list }));
+  assertUniqueSidebarOrders(out);
+  return out;
+}
+
+// assertUniqueSidebarOrders fails when two pages in one section share an order;
+// the sidebar order between them would be undefined. Positions can't collide,
+// so this guards the derivation itself.
+export function assertUniqueSidebarOrders(sections) {
+  for (const { label, pages: list } of sections) {
+    const seen = new Map();
+    for (const page of list) {
+      const prior = seen.get(page.sidebarOrder);
+      if (prior) {
+        throw new Error(
+          `prepare-content: section "${label}" has order ${page.sidebarOrder} on both ${prior.src} and ${page.src}.`,
+        );
+      }
+      seen.set(page.sidebarOrder, page);
+    }
+  }
+}
+
+// sidebar is the Starlight sidebar config, built from the same list so the
+// rendered order and the frontmatter order cannot disagree. Entries name the
+// PUBLISHED slug: `autogenerate` keys off the on-disk _generated/ directory and
+// would fight the slug override.
+export const sidebar = sidebarSections().map(({ label, pages: list }) => ({
+  label,
+  items: list.map((p) => ({ label: p.sidebarLabel, slug: slugFor(p.out) })),
+}));
 
 // slugFor derives the clean, published route from the on-disk `out` path by
 // dropping the trailing ".md". This is the single source of truth for a page's
@@ -177,7 +368,7 @@ async function main() {
   await rm(genRoot, { recursive: true, force: true });
   await mkdir(genRoot, { recursive: true });
 
-  for (const page of pages) {
+  for (const page of sidebarSections().flatMap((s) => s.pages)) {
     const srcPath = join(docsRoot, page.src);
     if (!existsSync(srcPath)) {
       throw new Error(
@@ -191,9 +382,15 @@ async function main() {
     // Publish at the clean slug derived from `out`; the file stays under the
     // private _generated/ staging dir but its URL drops that prefix.
     const slug = slugFor(page.out);
-    await writeFile(outPath, withFrontmatter({ ...page, slug }, body), "utf8");
+    const published = rewriteDocLinks(stripTranscriptDirectives(body), page.src);
+    await writeFile(outPath, withFrontmatter({ ...page, slug }, published), "utf8");
     console.log(`prepared ${page.src} -> _generated/${page.out} (published at /${slug}/)`);
   }
+
+  // Images a page shows (`![...](../assets/x.png)`) live in docs/assets/. The
+  // pages are written under _generated/ with the same layout as docs/, so a
+  // copy of docs/assets/ beside them keeps each relative image path working.
+  await cp(join(docsRoot, "assets"), join(genRoot, "assets"), { recursive: true });
 
   console.log(`prepare-content: wrote ${pages.length} pages to ${genRoot}`);
 }

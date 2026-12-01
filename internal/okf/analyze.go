@@ -179,7 +179,7 @@ type FreshnessReport struct {
 	StaleAfter []StaleAfterNode `json:"stale_after"`
 	// Aging is an advisory: concepts whose freshness basis date is older than
 	// the aging threshold, or that carry no basis date. It does not claim
-	// staleness (§5.2: "Only stale_after (§5.5) decides freshness").
+	// staleness: per §5.2, only stale_after (§5.5) decides freshness.
 	Aging []AgingNode `json:"aging"`
 	// Deprecated: Stale mirrors Aging for one release under its old key. It
 	// is the age heuristic, not §5.5 staleness; read aging or stale_after.

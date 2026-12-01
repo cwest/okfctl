@@ -224,7 +224,7 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 			return err
 		}
 		if kind == KindReserved {
-			b.Reserved[rel] = reservedNode(rel, src)
+			b.Reserved[rel] = markEncoding(reservedNode(rel, src), src)
 			return nil
 		}
 		c := ClassifyMarkdown(src)
@@ -234,7 +234,7 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 			// governed by §8/§9/§12 and keep their raw frontmatter.
 			normalizeConsumerValues(c.Frontmatter)
 		}
-		n := &Node{Path: rel, Frontmatter: c.Frontmatter, Body: c.Body, HasFrontmatterBlock: c.HasBlock}
+		n := markEncoding(&Node{Path: rel, Frontmatter: c.Frontmatter, Body: c.Body, HasFrontmatterBlock: c.HasBlock, BodyLine: bodyLine(src, c.Body)}, src)
 		switch c.Kind {
 		case KindNonConcept:
 			b.NonConcepts[rel] = n
@@ -272,6 +272,16 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 	return b, nil
 }
 
+// bodyLine returns the 1-based line of src that body starts on. The parsed
+// body is the tail of the file after the frontmatter, so its offset is the
+// length difference; a body that is not a tail of src reads as line 1.
+func bodyLine(src []byte, body string) int {
+	if !strings.HasSuffix(string(src), body) {
+		return 1
+	}
+	return strings.Count(string(src[:len(src)-len(body)]), "\n") + 1
+}
+
 // reservedNode parses a reserved file (§3.1). Its concept status never depends
 // on its frontmatter; an unparseable block keeps nil Frontmatter so the §8/§9
 // checks report it.
@@ -289,7 +299,7 @@ func reservedNode(rel string, src []byte) *Node {
 // okf_version key. Load does not call it: the bundle-root index.md declaration
 // wins (§8.1, §12) and the sidecar is only the fallback (readDeclaredVersion).
 // It reads through the generalized sidecar parser (readOkfSidecar) so a bundle
-// carrying other sidecar keys (e.g. a §9.2 `templates` reference) does not
+// carrying other sidecar keys (e.g. a PRD §9.2 `templates` reference) does not
 // change the version read.
 func readOkfVersion(root string) string {
 	if v := sidecarDeclaredVersion(root); v != "" {
@@ -299,7 +309,7 @@ func readOkfVersion(root string) string {
 }
 
 // EscapedSymlinkMessage is the warning text for a Bundle.EscapedSymlinks entry.
-const EscapedSymlinkMessage = "symlink resolves outside the bundle root; not read (OKF §3.2 rule 5, §11.2)"
+const EscapedSymlinkMessage = "symlink resolves outside the bundle root; not read"
 
 // resolvedRoot returns the absolute real path of the bundle root, the boundary
 // for §3.2 rule 5.

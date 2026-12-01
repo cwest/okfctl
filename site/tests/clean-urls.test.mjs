@@ -38,13 +38,19 @@ const dist = join(siteRoot, "dist");
 const CLEAN_ROUTES = [
   "concepts",
   "guides/authoring",
+  "guides/templates",
   "guides/index-and-freshness",
+  "guides/inspect-and-repair",
   "guides/curation-health",
+  "guides/trust-evaluation",
   "guides/search",
+  "guides/graph",
   "guides/migrating",
   "guides/remote-sources",
   "guides/plugins",
+  "guides/agent-skills",
   "reference/commands",
+  "reference/okfctl-search",
 ];
 
 // The old _generated/* paths people may already have shared. They must keep

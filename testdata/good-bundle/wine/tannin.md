@@ -5,4 +5,4 @@ title: Tannin
 
 # Tannin
 
-See [acidity](wine/acidity.md).
+See [acidity](acidity.md).

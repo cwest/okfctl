@@ -11,6 +11,501 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-01
+
+`lint` can report new findings on a bundle that declares `okf_version` 0.2
+or earlier, or no version at all. A body link that worked only from the
+bundle root is now a `broken-link`, and since it no longer counts as a link
+the same file can also draw `missing-xref` and `orphan` findings. A legacy
+bundle that passed `lint --strict` on 0.12.1 can fail on this release.
+`validate` results don't change, and bundles that declare 0.3 are
+unaffected. Run `okfctl migrate` to rewrite those links with a leading `/`.
+The Fixed entry for #308 has the details.
+
+### Added
+
+- A language-neutral OKF conformance suite in `conformance/`. Each case is a
+  small bundle plus the result a reader must produce, written as JSON and
+  cited to the OKF v0.3 clause that settles it: link and path resolution (§6),
+  wikilinks (§6.1), reserved files (§3.1), broken links, unknown types and
+  keys, scalar `tags` (§11.2), the §12.1 path-field fallback for 0.3, 0.2 and
+  undeclared bundles, and non-conformant bundles (§11.1). Every rule has a
+  control that must pass. `conformance/README.md` defines the adapter contract,
+  so a reader in any language can run the cases; a small Python reader under
+  `conformance/adapters/python/` passes them all. `go test ./...` runs every
+  case through okfctl. (#306)
+
+### Fixed
+
+- okfctl resolved a bare body link from the bundle root when it did not
+  resolve from its file, in a bundle that declares `okf_version` 0.2 or
+  earlier, or no version. OKF v0.3 §12.1 allows that bundle-root fallback for
+  path fields only. A body link now resolves from its file's directory (§6),
+  and if no file is there the link is broken, under every declared version.
+  For a legacy bundle this removes the graph edges such links made: `lint`
+  reports them as `broken-link` with a `/`-rooted suggestion, `node mv` and
+  `node promote` no longer rewrite them, and `validate` still passes (a broken
+  link does not make a bundle non-conformant, §6.1). Path fields keep the
+  fallback. `migrate` still finds such links and rewrites them to the
+  `/`-rooted form, so migrating a legacy bundle to v0.3 restores the edges.
+  Bundles that declare 0.3 are unchanged. (#308)
+
+- `okfctl-search` told models apart by name only, so two models with the same
+  name but different vector sizes (two model directories both called `model`,
+  say) were treated as one. A query then compared vectors of different sizes,
+  ranking on a truncated vector or panicking, and a rebuild kept the old
+  model's vectors under the new header. `index build` now re-embeds any stored
+  vector whose size doesn't match the active model. `--semantic`, `related`,
+  `lint --semantic` and `okfctl-api` now reject such an index with the
+  existing rebuild message, including one an earlier rebuild already left with
+  mixed sizes; `okfctl-api` answers 503 instead of dropping the request.
+  (#303)
+- `index build` wrote invalid UTF-8 into `index.md` for a directory whose
+  name starts with a character longer than one byte, such as `über/` or
+  `🍷notes/`. It upper-cased the first byte of the name instead of the first
+  character, which broke the directory's heading and its entry in the parent
+  index, and `index check` still called the index current. Such names now
+  render correctly. ASCII names are unchanged, and link targets were never
+  affected. (#297)
+- `validate` passed a bundle whose concept files, `index.md` or `log.md` held
+  bytes that are not valid UTF-8, though the OKF spec defines a concept as a
+  UTF-8 Markdown file. It now fails such a file and names it with the byte
+  offset of the first bad sequence. Files that aren't concepts are not
+  checked, since they don't affect conformance. (#301)
+- `okfctl help <command>` and shell tab completion failed with "unknown
+  command" in 0.12.1, because the plugin lookup ran before the help command
+  and completion handlers were registered. Both work again, and plugin
+  dispatch is unchanged. (#302)
+- A `node mv` whose rename failed left every inbound link already rewritten
+  to a path with no file behind it, and a failure partway through the
+  rewrites left an arbitrary subset changed. `node promote` had the same gap.
+  Both now undo their changes on any failure, so a failed move or promote
+  leaves the bundle byte-identical and can be rerun. If the undo itself
+  fails, the error names each file left changed. (#304)
+
+## [0.12.1] - 2026-11-28
+
+### Changed
+
+- `okfctl plugin --help` now says its plugins are not the Agent Plugins
+  package that gives okfctl's skills to an AI agent, and points to the agent
+  skills guide. `--help` for `graph export`, `serve`, `eval` and `template`
+  says the formats, the web view, the grades and checks, and templates are
+  okfctl's own, not part of the OKF spec, and links the matching guide on
+  okfctl.dev. `node show`, `list`, `refresh` and `promote` link the inspect
+  and repair guide. Only help text changes. (#286, #287, #288, #289, #290)
+
+### Fixed
+
+- `eval sample --changed-since` sampled nothing when the bundle path went
+  through a symbolic link, such as anything under `/tmp` on a Mac, and still
+  exited 0. git reports the repo root with symlinks resolved; okfctl now
+  resolves the bundle path the same way, so a logical path and the real path
+  give identical output. (#291)
+- `node promote --help` said a rebuild deletes a hand-written subdirectory
+  `index.md`. It doesn't: `index build` and the node commands that change the
+  bundle keep the file and warn about it, and only `index build
+  --overwrite-hand-written` replaces it. The help now says so. (#287)
+
+### Documentation
+
+- New guides on okfctl.dev: type templates, inspecting and repairing nodes,
+  agent skills, trust evaluation, and the link graph (`serve` and
+  `graph export`). The README links the agent skills guide. (#286, #287,
+  #288, #289, #290)
+- The concepts page and the authoring and index-and-freshness guides are
+  rewritten for a first-time reader, and each walkthrough builds its bundle
+  from the commands shown. How okfctl reads a bundle's OKF version moves to
+  its own guide. (#284)
+- The okfctl.dev sidebar order now comes from each page's position in the
+  page list, so two pages can no longer claim the same place. (#292)
+- The install page shows install runs recorded against the published
+  v0.12.0. (#285)
+
+## [0.12.0] - 2026-11-28
+
+`lint` gains a check, so a bundle that passed `lint --strict` on 0.11.0 can
+fail on this release. On the knowledge base at `929273e` the new check
+reports 14 runs in 11 nodes. Each one names a source twice; earlier
+`migrate` runs wrote them.
+
+### Added
+
+- `lint` has a `footnote-ref-repeat` check. It reports a run of
+  adjacent footnote references that names one label twice, like `[^5][^5]`
+  or `[^2][^3][^3]`, and gives the file line. Labels match
+  case-insensitively. The same label in two runs split by text is fine.
+  `lint --strict` fails on it; `validate` doesn't, since the spec allows it.
+  (#278)
+- `okfctl-search`, the search plugin that ships with okfctl, has a command
+  reference, generated from its own command tree like okfctl's:
+  `docs/commands/okfctl-search.md`, published at
+  https://okfctl.dev/reference/okfctl-search/. The plugins guide lists it
+  under "Bundled plugins". (#280)
+
+### Changed
+
+- Messages from `validate`, `lint`, `analyze`, `migrate`, and the other
+  commands no longer cite a bare spec section number such as `(§6.2)`. Each
+  one either drops the citation, when the text already states the rule, or
+  names the spec heading in words, like `(OKF spec, "Path fields")`. Only
+  the wording changes: finding names (`footnote-definition:`,
+  `broken-link:`, and the rest) and finding counts are the same, so a script
+  that matches on a finding name keeps working. On the knowledge base,
+  `validate --strict` reports 0 and `lint --strict` reports 14, before and
+  after. (#282)
+
+### Fixed
+
+- `migrate` repeated a footnote when a range, list, or run of references
+  named two entries that share a source. With entry `[2]` naming its own
+  page and `[3]`'s, `[1]–[3]` became `[^1][^2][^3][^3]`. Now each source's
+  footnote appears once, in first-occurrence order: `[^1][^2][^3]`. The same
+  goes for a run like `[2][3]`, and for a reference next to a footnote
+  already in place (`[^1][4]`). A bare `[2]` still becomes `[^2][^3]`. On the
+  knowledge base at `929273e` the plan doesn't change. On
+  `topic/prose-citations-casey` at `b294001`, the one edit, `[1]–[6]` in the
+  skilltree decision node, now plans as `[^1][^2][^3][^4][^5][^6]`. (#278)
+- The command reference page dropped each `<placeholder>` in help prose, so
+  "mv takes the node at `<old>` to `<new>`" read "mv takes the node at to".
+  Bare flags came out with an en dash (`–strict`), which fails when pasted
+  into a terminal. The page now sets placeholders, flags, and quoted
+  environment assignments in inline code; `--help` still prints them raw.
+  Help text no longer cites the PRD or bare spec section numbers, and says
+  each rule in words. Three help claims now match the binary: `index build`
+  also keeps the root H1 and a subdirectory link's description; the list of
+  nodes `node rm` reports orphaned differs from `lint`'s orphan check, because
+  `index.md` still lists them; `--similarity-threshold` and
+  `--isolation-floor` apply only with `--semantic`. (#277)
+
+## [0.11.0] - 2026-11-28
+
+`lint` gains a check, so a bundle that passed `lint --strict` on 0.10.1 can
+fail on this release. The counts below come from one copy of the knowledge
+base at `79b4af6`, planned and linted first with 0.10.1, then with the build
+on main.
+
+### Added
+
+- `lint` has a `footnote-definition` check (§4.2). It reports a footnote
+  label defined twice in one node (labels match case-insensitively), and a
+  definition with no text. `lint --strict` fails on either. A definition
+  whose text starts on the next line, indented four spaces or a tab, has
+  text. Lines in a fenced code block aren't definitions. On the knowledge
+  base it reports nothing. (#275)
+
+### Fixed
+
+- `migrate` used to turn a body `[k]` at the start of a line, right before a
+  colon, into `[^k]:`. GFM reads that as a footnote definition. The node got
+  a second, empty definition for `k`. The next plan listed the entry as a
+  prose citation again. Now the reference stays put, after a block quote or
+  list marker too, and the plan lists it as `citation-ref-unclear`. (#275)
+
+On the knowledge base, `citation-ref-unclear` goes from 412 to 413. The new
+item is `[24]:` in `ecosystem-watch/google-kubernetes-gke-cncf-landscape-baseline.md`.
+`prose-citation` stays at 395 and no other count moves. With that node's `[24]`
+entry resolved and applied by each build, 0.10.1 wrote two `[^24]`
+definitions, one empty. Planning again brought back the prose citation (395)
+plus a `source-id-collision`. The build on main wrote one definition, and
+planning again gave 0 edits and 394 prose citations. The new check flags both
+of the definitions 0.10.1 wrote and finds nothing in the tree main wrote.
+
+## [0.10.1] - 2026-11-28
+
+Three `migrate` fixes read more of a `# Citations` list. The counts below come
+from planning one copy of the knowledge base at `df6f324`, first with 0.10.0,
+then with the build on main.
+
+### Fixed
+
+- `migrate` no longer reads a wrapped line that opens with `#` as a heading
+  (§5.1, Appendix B). A line such as `#4765 suspend/resume ...`, `#a855f7`,
+  or `#team-eng` in the middle of a `# Citations` entry ended the whole
+  section, because `#4765` looked like a level-1 heading. The entry was cut
+  there, its URL was never read, and every entry after it was dropped. Now
+  only 1 to 6 `#` followed by a space, a tab, or the end of the line make a
+  heading, as in CommonMark. On the knowledge base, 5 nodes now read their
+  lists in full. For example, openshell entry [8] keeps its issue URL, and
+  entries [9]–[25] are read for the first time. (#273)
+- `migrate` splits a multi-resource `# Citations` entry whose resource a link
+  reference definition (`[t]: https://...`) also names (§5.1). The definition
+  is the target of a `[text][t]` link, not a citation, and it gets no id. It
+  used to own the resource anyway. The entry then stayed a `prose-citation`
+  item, and resolving it gave one source for all of its resources. A
+  single-resource entry listed after such a definition used to be a
+  `citation-unattached` item, and it now takes the id. (#273)
+- `migrate` leaves an entry alone when an earlier run already converted it
+  (§12), even when the entry now names another resource. That happens
+  whenever the two fixes above read more of an entry than before. One case is
+  an entry that was cut at a `#` line and resolved by hand, whose URL is now
+  visible. The other is a multi-resource entry resolved to one resource while
+  a link reference definition owned the rest, which would now split. The
+  entry counts as converted when the footnote `[^k]` of the source with
+  `id: k` holds its text, or holds the part of it an earlier run read, up to a
+  word boundary. Without this check, the plan converted it a second time, and
+  the second source's id collided with the first, so the whole node was
+  refused as a `source-id-collision`. (#273)
+
+Edits went from 0 files to 4 (101 edits: 26 sources with ids, 26 footnote
+definitions, 49 body references). `prose-citation` rose from 476 to 484,
+`source-title-unnamed` from 1829 to 1840, and `citation-ref-unclear` from 405
+to 412, because entries that were never read are now reported. One
+`prose-citation` entry converts, and 9 appear for the first time.
+`source-id-collision` stays at 0. The apply loses no URL from the 4 files, and
+planning again after it gives 0 edits.
+
+## [0.10.0] - 2026-11-28
+
+You can now hand `migrate` the resource for a `prose-citation` entry: write
+it in the plan file. Three fixes also get more `# Citations` entries read
+right. The counts below come from planning one copy of the knowledge base at
+`8d75433`, first with 0.9.0, then with each build on main in the order they
+merged.
+
+### Added
+
+- `migrate --resolve <plan>` converts a `prose-citation` entry with a resource
+  you supply (§5.1). Write `resource` (an absolute URL, a bundle path, or a
+  plain-words scope descriptor) and optionally `title` on the item in the plan
+  file, then plan again with `--resolve` naming that file. The entry gets a
+  source, an id, its full text as the footnote, and its body `[k]` rewritten
+  to `[^id]`, as a URL entry does. A resolution whose path and context match
+  no `prose-citation` item fails the plan, and `--apply` refuses a plan whose
+  items carry a resource no plan has made into edits. After the apply, a later
+  plan reads an entry with no resource as converted when the footnote of a
+  source with an id holds its text, so the entry is not reported again even
+  while its `# Citations` list stays. On the knowledge base, resolving
+  four entries (one to a URL, three to descriptors) took `prose-citation`
+  from 601 to 597. After the apply, a fresh plan had 0 edits and the same
+  counts. (#271)
+
+### Fixed
+
+- `migrate` used to refuse a node with `source-id-collision` when a body
+  footnote label was the id of a source already in `sources` (§4.2, §5.1).
+  That happens with a source whose resource is a scope in plain words. Its
+  text lives in footnote `[^k]`, with no `# Citations` entry. A re-plan
+  counted only list entries as owners of a label, so `[^k]` looked taken. Now
+  a label that matches an id in `sources` (ignoring case) is just that
+  source's footnote. A label with no matching id still refuses the node. On
+  the knowledge base, `source-id-collision` dropped from 14 to 0. Those 14
+  nodes now show their other items too, so `citation-ref-unclear` went from
+  387 to 405 and `citation-unattached` from 42 to 46. (#268)
+- `migrate` no longer reads a wrapped line in `# Citations` that opens with
+  a bracket key range, such as `[3]–[5].` at the end of a prose note, as a
+  citation entry (§5.1, Appendix B). The line became a `prose-citation`
+  item, which held the version, and the key it opened with (`[3]`) kept
+  that node's body `[3]` references from being rewritten to their existing
+  footnote. A bracket line right after a non-blank line now starts an entry
+  only when its key is followed by a space, a colon, or the end of the line.
+  On the knowledge base, `prose-citation` fell from 608 to 606 and 7
+  body references in one node became footnotes. (#270)
+- `migrate` converts a `# Citations` entry whose only resources are full URLs
+  written in code spans (`` `https://a.example/docs` and `https://a.example/api` ``).
+  Two or more such spans used to leave the entry a `prose-citation` item; now
+  each becomes its own source, as an autolink would (§5.1). A bare host, a
+  command, or a template with a placeholder (`…`, `{id}`, `<term>`) in a code
+  span still names no source. On the knowledge base, 5 entries in 4
+  nodes became 9 sources and `prose-citation` fell from 606 to 601. (#269)
+
+## [0.9.0] - 2026-11-27
+
+`migrate` turns more `# Citations` entries into sources. It reads the
+entries under a sub-heading in the list, splits one that shares a link with
+another, and holds back fewer `[k]` references.
+
+### Fixed
+
+- `migrate` no longer skips entries under a sub-heading in `# Citations`
+  (§4.2, §5.1, §12.1, Appendix B). Any `#` line used to end the list, so in
+  one grouped as `## Tier 1`, `## Tier 2` the grouped entries got no source
+  and no `prose-citation` item, and a bundle could lose its §12.1 fallback
+  with no warning. Now only a heading at the Citations heading's level or
+  above ends the list. A deeper one is a group label: the list stays, flagged
+  `citations-kept`. On a real knowledge base that 0.8.0 had already
+  migrated, 70 more entries became sources, where 0.8.0 found none, and
+  `prose-citation` rose from 693 to 720 as the skipped entries turned
+  up. (#264)
+
+### Changed
+
+- `migrate` now splits a `# Citations` entry when one of its resources is
+  also named by another entry (§5.1, §6.2). That resource stays one source
+  with one id. The first entry that names it alone owns it, or else the
+  first entry that splits. Every other entry's body `[k]` also cites that
+  source's id. The entry gets sources only for the parts it owns, and its
+  first owned part holds its full text as the footnote. The shared resource
+  can be a bundle-path link, an `<a> · <b>` autolink list, or a DOI. An entry
+  whose every resource is owned by another entry names no work of its own and
+  stays a `prose-citation` item. On a real knowledge base, `prose-citation`
+  fell from 720 to 669 and 110 more sources were added (180, up from 70).
+  Nothing was lost: no source removed, every URL, link, and entry text still
+  in its node. A re-plan makes 0 edits. (#266)
+- `migrate` holds back fewer body `[k]` references as `citation-ref-unclear`
+  (§4.2, §5.1). The words that may point at another document's list
+  ("brief", "citation", "node", or a link) now count only in the reference's
+  own paragraph, list item, or table row, so a heading or the next paragraph
+  after `[1]` no longer blocks it. They also match only as whole words, so
+  "inode", "node2vec", "briefing", and "elicitation" no longer do. On a real
+  knowledge base this rewrote 141 more references to footnotes and
+  removed 7 more `# Citations` lists, with nothing lost: `citation-ref-unclear`
+  went from 567 to 396 and `citations-kept` from 324 to 317. (#265)
+
+## [0.8.0] - 2026-11-27
+
+`migrate` now deletes a node's body `# Citations` list (§4.2) when the
+sources and footnotes it wrote hold everything in it. A list it can't prove
+safe to delete stays put and gets reported. A source title someone annotated
+by hand doesn't lose its extra text anymore.
+
+### Added
+
+- `migrate` deletes a node's body `# Citations` list (§4.2, Appendix B) if
+  four things hold: each entry's text, with whitespace collapsed, is the
+  footnote definition of its first source; each URL or bundle path the entry
+  names is the `resource` of some source; the section holds nothing but
+  entries; no body `[k]` still points at it. The check looks at what the
+  other planned edits produce. At apply time it looks again at the bytes on
+  disk, where a list edited since planning gets caught. If any check fails the
+  list is kept, with a new `citations-kept` judgment item that names each
+  entry and what deleting it would lose. Bytes outside the section
+  don't change. A `citation lists: removed N, kept M` line joins the
+  summary. (#262)
+- `migrate` also moves a hand-annotated source `title` (one that opens with
+  its entry's `[key]` but says more than the entry, like `[S8] iCIMS, AI
+  recruiting software page (fetched 2026-11-27). VENDOR-DOC. VERIFIED.`)
+  into the footnote definition it writes for that entry, then cuts the
+  title to the work's name or removes and reports it. A footnote the author
+  wrote is never edited. In that case the title is kept and reported
+  (`source-title-unpreserved`). A bracketed name like `[Beta] Auto Routing`
+  isn't touched. A footnote holding its entry's text followed by a
+  moved annotation still counts as holding the entry. The node's
+  `# Citations` list can still be removed. (#261)
+
+## [0.7.0] - 2026-11-27
+
+`migrate` now splits a `# Citations` entry that names several resources into
+one source per resource, and cuts a source title that holds its whole entry
+down to the work's name. This release also fixes a v0.6.0 bug: a source title
+could be a quoted excerpt instead of the work's name. To clean a bundle
+migrated with 0.6.0, see Fixed.
+
+### Added
+
+- `migrate` splits a `# Citations` entry that names two or more resources
+  into one §5.1 source per resource, in the order the entry names them, with
+  ids `<id>`, `<id>-2`, `<id>-3`. The first part's footnote definition holds
+  the full entry text; a later part's holds its link text, or its resource
+  when it has none. Each part's `title` is a name only: the name the entry
+  marks for the first, link text for a later part named by a link. Every body
+  `[k]` that cites the entry becomes `[^id][^id-2]…`. A URL inside a code span
+  is not a resource. An entry with a resource that another entry of the node
+  also names stays a `prose-citation` item. `analyze` no longer counts a split
+  entry on top of the sources it became. (#259)
+- `migrate` cuts a source `title` that holds its whole `# Citations` entry
+  (as an earlier run wrote it) to the work's name, once the footnote
+  definition `[^id]` holds the entry's text (§5.1: title is a label for
+  humans). When the entry names no work the title is removed and reported
+  (`source-title-unnamed`). A title whose text no footnote holds is kept and
+  reported (`source-title-unpreserved`), so the text is never lost. A title
+  that is already a name, and the source's other keys, are left alone. The
+  plan summary gains a `titles:` line. (#258)
+
+### Fixed
+
+- `migrate` no longer takes a quoted excerpt as a source's name. In 0.6.0 the
+  name picker could title a source with the text after `Description:`,
+  `Verbatim:`, or a backticked ref and `: "`, or with a quoted sentence, for
+  example `Reauthentication failed. cannot prompt during non-interactive
+  execution`. Such a source now has no `title` and is reported as
+  `source-title-unnamed`. The fix also covers the parts of a split entry.
+  (#258)
+
+  If you migrated a bundle with 0.6.0, run 0.7.0's plan and apply on it. A
+  title that holds its whole entry is cut to the work's name or removed, which
+  clears most excerpt titles. If no footnote holds a title's text, the title
+  is kept and reported as `source-title-unpreserved`. A re-run leaves alone a
+  title that is the excerpt by itself. Reverting the 0.6.0 migration commit
+  and migrating fresh gives the cleanest result. If you re-run instead, check
+  any `title` that reads like a description, an error message, or a sentence.
+- The okfctl.dev link-preview image URL now changes when the card changes, so
+  a stale cached card is no longer shown. (#256)
+
+## [0.6.0] - 2026-11-27
+
+This release fixes a data-loss bug: `index build` and the node verbs no longer
+delete or overwrite an `index.md` that a person wrote. `migrate` now gives the
+sources it converts ids, footnote definitions, and footnote references, and
+builds links from DOI, arXiv, PubMed, and ISBN identifiers.
+
+### Added
+
+- `migrate` gives each source it converts from a `# Citations` entry a §5.1
+  `id`, writes the entry's full text as the footnote definition `[^id]: …`
+  just above `# Citations`, and rewrites the body's `[k]` references to
+  `[^id]` (§4.2), expanding `[3]–[5]` and `[1, 2]`. The id is the entry key
+  when it is a plain slug unique after case folding, else the ordered-list
+  number, else `cite-<n>`; a number-looking id is quoted. A node whose ids
+  would collide is refused (`source-id-collision`), a `[k]` near "brief",
+  "citation", "node", or a link is left for review (`citation-ref-unclear`),
+  and a second entry for one resource gets no footnote
+  (`citation-unattached`). The plan summary gains an `attribution:` line.
+- `migrate` builds a source's `resource` from a DOI, arXiv id, PubMed id, or
+  ISBN when a v0.1 `# Citations` entry names no URL: `doi.org`, `arxiv.org`,
+  `pubmed.ncbi.nlm.nih.gov`, or Open Library for books. It works offline from a
+  fixed pattern and fetches nothing. An ISBN must pass its check digit, an
+  entry with two identifiers stays a judgment item, and a DOI that the node's
+  `sources` already hold (in any letter case, or under `dx.doi.org`) is not
+  added again.
+
+### Changed
+
+- `migrate` titles a source made from a `# Citations` entry with the cited
+  work's name only (§5.1 "a label for humans"), never the entry's full text.
+  An entry that marks no name leaves the title unset and reports
+  `source-title-unnamed`. This applies to sources built from an identifier
+  too. When the entry's resource is already in `sources` (a DOI matched in any
+  spelling), an untitled source gets the name, and a source with a different
+  title keeps it and reports `source-title-conflict`.
+- Every command's `--help` now opens with a real run, and the corrections
+  it makes are checked against the binary (for example, `node rm` no longer
+  claims `lint` reports links to the removed node). The generated command
+  reference, `docs/commands/README.md`, carries the same examples, and CI
+  replays them. (#243, #246, #251)
+- The README, install guide, concepts page, guides, shipped skills, plugin
+  description, and `llms.txt` are rewritten to show a real run before they
+  explain it. CI replays every `$ okfctl` transcript in `README.md` and
+  `docs/` against the built binary, so shown output can't drift. (#236, #237,
+  #241, #242, #244, #245, #249)
+
+### Fixed
+
+- `index build`, and every node verb that rebuilds the index, no longer
+  rewrites or deletes a hand-written `index.md`. Before, a curator's text in an
+  `index.md` was destroyed with exit 0 and no message. okfctl now rewrites or
+  prunes an `index.md` only when every line is one okfctl writes (§8), and
+  keeps anything else byte for byte. `index build` names each kept file on
+  stderr and exits 1; `--overwrite-hand-written` replaces them and still keeps
+  the bundle-root frontmatter and H1 (§8.1). The node verbs keep the file,
+  print the same warning, and still succeed. `index check` notes when the file
+  it reports is hand-written. (#253)
+- A bare CR before a line ending in frontmatter (`0: 0\r\r\n 0`) now counts as
+  its own line break. The frontmatter splitter fused the CR and the CRLF into
+  one break, so the value read as `"0 0"`; YAML 1.2 §5.4 counts two breaks,
+  which makes it `"0\n0"`. Parsing and the frontmatter editor now agree on
+  such a file. (#254)
+- okfctl.dev publishes the install page, which returned 404, and the
+  link-preview card no longer claims okfctl is a single binary. (#247, #250)
+- `migrate` and `analyze` no longer split a `# Citations` entry at a
+  hard-wrapped line that begins with a back-reference (`[9]: C4 provides …`,
+  `[4]).`, `[21].`) or a bracket tag. The split wrote a fragment as a §5.1
+  `title` and a bogus judgment item. Inside an open entry, an unbulleted
+  `[key]` line now starts a new entry only when its key is the next citation
+  key in sequence (`[2]` after `[1]`, `[1b]` after `[1a]`), so tight lists
+  and lettered sub-entries still split. A run of link reference definitions
+  (`[label]: url`) still yields one entry each.
+
 ## [0.5.0] - 2026-11-27
 
 okfctl now targets **OKF v0.3**. New bundles declare `okf_version: "0.3"` on
@@ -462,7 +957,17 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/cwest/okfctl/compare/v0.12.1...v0.13.0
+[0.12.1]: https://github.com/cwest/okfctl/compare/v0.12.0...v0.12.1
+[0.12.0]: https://github.com/cwest/okfctl/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/cwest/okfctl/compare/v0.10.1...v0.11.0
+[0.10.1]: https://github.com/cwest/okfctl/compare/v0.10.0...v0.10.1
+[0.10.0]: https://github.com/cwest/okfctl/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/cwest/okfctl/compare/v0.8.0...v0.9.0
+[0.8.0]: https://github.com/cwest/okfctl/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/cwest/okfctl/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/cwest/okfctl/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/cwest/okfctl/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/cwest/okfctl/releases/tag/v0.4.0
 [0.3.1]: https://github.com/cwest/okfctl/releases/tag/v0.3.1

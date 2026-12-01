@@ -267,6 +267,9 @@ func QueryWith(s *Store, e Embedder, q string, k int, opts QueryOptions) ([]Resu
 	if s.Model != e.Name() {
 		return nil, ErrModelMismatch
 	}
+	if err := s.checkDims(e.Dim()); err != nil {
+		return nil, err
+	}
 	qv := e.Encode([]string{q})[0]
 
 	// Rank first with an effectively-unbounded k so filtering/decay never lose a
@@ -319,7 +322,12 @@ func applyDecay(in []Result, d *DecayOptions, meta map[string]NodeMeta) []Result
 
 // Related returns the nearest neighbors of the node at nodePath using its stored
 // vector, excluding the node itself. No embedder is needed — it reuses the index.
+// With no embedder to compare against, it requires every stored vector to match
+// the index's own header dim and returns ErrModelMismatch otherwise (#299).
 func Related(s *Store, nodePath string, k int) ([]Result, error) {
+	if err := s.checkDims(s.Dim); err != nil {
+		return nil, err
+	}
 	var self *Entry
 	for i := range s.Entries {
 		if s.Entries[i].Path == nodePath {

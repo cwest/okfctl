@@ -1,0 +1,18 @@
+{
+  "id": "3.1-reserved-files-not-concepts",
+  "spec": [
+    "§3.1",
+    "§6.1",
+    "§11.2"
+  ],
+  "kind": "consumer",
+  "description": "index.md and log.md are reserved at every level and are never concepts. A link to one resolves to a file that is not a concept, so it makes no edge (§6.1).",
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "guide/wine.md"
+    ],
+    "edges": []
+  }
+}

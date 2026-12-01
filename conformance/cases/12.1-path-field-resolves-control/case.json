@@ -1,0 +1,38 @@
+{
+  "id": "12.1-path-field-resolves-control",
+  "spec": [
+    "§6 rule 2",
+    "§6 rule 3",
+    "§6.2",
+    "§6.4"
+  ],
+  "kind": "consumer",
+  "description": "Control for the 12.1 path-field cases. In a 0.3 bundle a path field that resolves needs no fallback: a leading-slash sources[].resource resolves from the root and a bare superseded_by resolves from the file's directory. Both make path-field edges.",
+  "control_for": [
+    "12.1-path-field-v0.3-no-fallback",
+    "12.1-path-field-v0.2-may-fall-back",
+    "12.1-path-field-undeclared-may-fall-back",
+    "12.1-body-link-v0.2-no-fallback"
+  ],
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "guide/cork.md",
+      "guide/wine.md",
+      "oak.md"
+    ],
+    "edges": [
+      {
+        "from": "guide/wine.md",
+        "to": "oak.md",
+        "via": "path"
+      },
+      {
+        "from": "guide/wine.md",
+        "to": "guide/cork.md",
+        "via": "path"
+      }
+    ]
+  }
+}

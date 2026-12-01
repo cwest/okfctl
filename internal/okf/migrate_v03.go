@@ -97,7 +97,7 @@ func planV03Node(b *Bundle, rel string, n *Node, raw []byte, judg *[]JudgmentIte
 	var paths []PathEdit
 	seen := map[string]bool{}
 	for _, l := range scanRawLinks(n.Body) {
-		r := b.ResolveLink(rel, l.url)
+		r := b.legacyRootLink(rel, l.url)
 		if r.Kind != RefBundle || r.Form != FormRootFallback || seen[l.url] {
 			continue
 		}
@@ -345,7 +345,7 @@ func retargetBodyLinks(b *Bundle, rel string, raw []byte, links map[string]strin
 	pos := 0
 	for _, l := range scanRawLinks(body) {
 		nu, ok := links[l.url]
-		if !ok || b.ResolveLink(rel, l.url).Form != FormRootFallback {
+		if !ok || b.legacyRootLink(rel, l.url).Form != FormRootFallback {
 			continue
 		}
 		// nu already carries the fragment/query; retarget re-adds the one in
@@ -524,7 +524,7 @@ func planVersionAction(b *Bundle) string {
 func declareRootIndexVersion(root, target string) ([]byte, []byte, error) {
 	abs := filepath.Join(root, "index.md")
 	if escapesBundleRoot(root, abs) { // §3.2 rule 5, §11.2
-		return nil, nil, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read (OKF §3.2, §11.2)", "index.md")
+		return nil, nil, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read", "index.md")
 	}
 	raw, err := os.ReadFile(abs) //nolint:gosec // G304: reading the user's own bundle index.md
 	if err != nil {

@@ -109,7 +109,7 @@ func TestMigrate_ForceDeclareBumpsMarkers_Section12_1(t *testing.T) {
 	if err != nil {
 		t.Fatalf("plan: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "declare v0.3 (forced: 1 prose-citation/missing-actor item(s) lose the §12.1 fallback)") {
+	if !strings.Contains(out, "declare v0.3 (forced: 1 prose-citation/missing-actor item(s) lose the v0.2 fallback)") {
 		t.Fatalf("forced plan summary:\n%s", out)
 	}
 	if out, err := runOKF(t, "migrate", dir, "--apply", "--plan", planPath); err != nil {
@@ -344,5 +344,112 @@ func TestMigrate_ApplyWithoutPlanErrors(t *testing.T) {
 	}
 	if _, statErr := os.Stat(filepath.Join(dir, "a.md")); statErr != nil {
 		t.Fatalf("node vanished on a failed apply: %v", statErr)
+	}
+}
+
+// The plan summary counts a name filled into an existing source (§5.1), so
+// a plan with only title edits does not read as "edits: 1 file(s)" with every
+// counter at zero; source-title-conflict and source-title-unnamed show by kind.
+func TestMigrate_PlanSummaryCountsSourceTitles_Section5_1(t *testing.T) {
+	dir := mkPromoteCLIBundle(t, map[string]string{
+		"index.md": "# KB\n",
+		"log.md":   "# Log\n",
+		"a.md": "---\ntype: Concept\nsources:\n  - resource: https://wiki.acme/fpa\n" +
+			"  - resource: https://kept.example/\n    title: Kept\n" +
+			"  - resource: https://noname.example/\n---\n\n# Def\n\n# Citations\n" +
+			"- [1] Acme, *The FP&A Handbook*, 2024. https://wiki.acme/fpa\n" +
+			"- [2] Acme, *Other Work*, 2025. https://kept.example/\n" +
+			"- [3] on-box probe of https://noname.example/ returned 200.\n",
+	})
+	planPath := filepath.Join(t.TempDir(), "migrate-plan.json")
+	out, err := runOKF(t, "migrate", dir, "--plan", planPath)
+	if err != nil {
+		t.Fatalf("migrate --plan: err=%v out=%q", err, out)
+	}
+	for _, want := range []string{"citation titles->sources 1", "source-title-conflict 1", "source-title-unnamed 1"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary missing %q:\n%s", want, out)
+		}
+	}
+}
+
+// §5.1/§4.2: the summary counts the ids, footnote definitions, and body
+// references a plan rewrites, and the judgment line names a reference left
+// for review by its kind.
+func TestMigrate_PlanSummaryCountsAttribution_Section5_1(t *testing.T) {
+	dir := mkPromoteCLIBundle(t, map[string]string{
+		"index.md": "# KB\n",
+		"log.md":   "# Log\n",
+		"a.md": "---\ntype: Concept\n---\n\n# Def\n\nA claim [1] and another [1].\n\n" +
+			"This paragraph is padding, long enough to keep the reference below well away.\n\n" +
+			"The write-time brief says [1] too.\n\n# Citations\n" +
+			"- [1] Acme, *The FP&A Handbook*, 2024. https://wiki.acme/fpa\n",
+	})
+	planPath := filepath.Join(t.TempDir(), "migrate-plan.json")
+	out, err := runOKF(t, "migrate", dir, "--plan", planPath)
+	if err != nil {
+		t.Fatalf("migrate --plan: err=%v out=%q", err, out)
+	}
+	for _, want := range []string{
+		"attribution: source ids 1, footnote definitions 1, body references->footnotes 2",
+		"citation-ref-unclear 1",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary missing %q:\n%s", want, out)
+		}
+	}
+}
+
+// §5.1: the summary counts the full-citation titles a plan shortens to the
+// work's name and the ones it removes because the entry names no work. A
+// title that is already a name is in neither count.
+func TestMigrate_PlanSummaryCountsTitleShortening_Section5_1(t *testing.T) {
+	dir := mkPromoteCLIBundle(t, map[string]string{
+		"index.md": "# KB\n",
+		"log.md":   "# Log\n",
+		"a.md": "---\ntype: Concept\nsources:\n" +
+			"  - resource: https://wiki.acme/fpa\n" +
+			"    title: \"[1] Acme, *The FP&A Handbook*, 2024. https://wiki.acme/fpa\"\n" +
+			"  - resource: https://probe.example/\n" +
+			"    title: \"[2] on-box probe of https://probe.example/ returned 200.\"\n" +
+			"  - resource: https://named.example/\n" +
+			"    title: Named Work\n" +
+			"---\n\n# Def\n\n# Citations\n" +
+			"- [1] Acme, *The FP&A Handbook*, 2024. https://wiki.acme/fpa\n" +
+			"- [2] on-box probe of https://probe.example/ returned 200.\n" +
+			"- [3] Named, *Named Work*, 2026. https://named.example/\n",
+	})
+	planPath := filepath.Join(t.TempDir(), "migrate-plan.json")
+	out, err := runOKF(t, "migrate", dir, "--plan", planPath)
+	if err != nil {
+		t.Fatalf("migrate --plan: err=%v out=%q", err, out)
+	}
+	if want := "titles: full-citation titles->name 1, removed (no name) 1"; !strings.Contains(out, want) {
+		t.Errorf("summary missing %q:\n%s", want, out)
+	}
+}
+
+// §4.2: the summary counts the `# Citations` lists the plan removes and the
+// ones it keeps (citations-kept), so the eligible count is readable without
+// opening the plan file. One node is fully recoverable; the other keeps its
+// list because an entry names no resource.
+func TestMigrate_PlanSummaryCountsCitationLists_Section4_2(t *testing.T) {
+	dir := mkPromoteCLIBundle(t, map[string]string{
+		"index.md": "# KB\n",
+		"log.md":   "# Log\n",
+		"a.md": "---\ntype: Concept\n---\n\n# Def\n\nA claim [1].\n\n# Citations\n" +
+			"- [1] Acme, *The FP&A Handbook*, 2024. https://wiki.acme/fpa\n",
+		"b.md": "---\ntype: Concept\n---\n\n# Def\n\nA claim [1].\n\n# Citations\n" +
+			"- [1] on-box probe, no URL.\n",
+	})
+	planPath := filepath.Join(t.TempDir(), "migrate-plan.json")
+	out, err := runOKF(t, "migrate", dir, "--plan", planPath)
+	if err != nil {
+		t.Fatalf("migrate --plan: err=%v out=%q", err, out)
+	}
+	for _, want := range []string{"citation lists: removed 1, kept 1", "citations-kept 1"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("summary missing %q:\n%s", want, out)
+		}
 	}
 }

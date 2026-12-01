@@ -1,87 +1,303 @@
 # Concepts
 
-Read this first; it makes every other page make sense.
+This page is for you if you store notes as a folder of linked Markdown files
+and want to know what okfctl does with them. It explains the ideas the rest of
+the docs take for granted: bundles, nodes, the two files okfctl writes for you,
+links, and templates.
 
-## Bundle
+The [Open Knowledge Format](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
+(OKF) is an open format for that kind of folder. People and AI agents can read
+an OKF folder in a text editor. The spec asks for little beyond Markdown. Each
+note opens with a short YAML header naming what kind of thing it is. Any folder
+can hold an `index.md` listing what's in it and a `log.md` recording changes.
+Notes link to each other with ordinary Markdown links, by file path.
 
-A **bundle** is a directory tree of Markdown files that conforms to the Open
-Knowledge Format. `okfctl bundle init` scaffolds one: the two reserved files,
-with a bundle-root `index.md` whose frontmatter declares `okf_version: "0.3"`
-(§8.1, §12). A fresh bundle has zero concept nodes.
+Markdown itself enforces none of that. Rename `tannin.md` with `mv` and the
+link in `oak.md` goes nowhere, and you find out the day someone clicks it.
+okfctl is a command-line tool for OKF folders. `okfctl node mv` renames the
+file and fixes oak's link in one step. Other commands write new notes, rebuild
+`index.md` and `log.md` as you go, and check the folder against the spec.
 
-`okfctl bundle info <dir>` summarizes a bundle: node count, reserved-file count,
-and the `okf_version` with where it was declared (`0.3 (declared in index.md)`),
-or `undeclared` when the bundle names no version.
+Each example below builds on one bundle of wine notes. To follow along,
+[install okfctl](install.md) and run the blocks in order in an empty directory.
 
-## Node
+## A bundle is a folder of Markdown files
 
-A **node** is a single concept file: Markdown with a YAML frontmatter block. The
-one floor requirement is a non-empty `type` (OKF §7). Its path is its identity,
-so moving a node is a graph operation—`okfctl node mv` rewrites every inbound
-link rather than leaving them dangling.
+```text
+$ okfctl bundle init kb
+Initialized OKF bundle in kb
+$ okfctl bundle info kb
+nodes: 0
+reserved: 2
+okf_version: 0.3 (declared in index.md)
+$ cat kb/index.md
+---
+okf_version: "0.3"
+---
 
-`type` values are **open** (§7.4): `Reference`, `Concept`, or any other string
-all pass `validate`. The tool doesn't invent a taxonomy.
+# Knowledge Base
 
-## Reserved files: `index.md` and `log.md`
+_Progressive-disclosure entry point. Add "start here" links as nodes land._
+```
 
-Two filenames are reserved (§3.1):
+A **bundle** is the folder and everything under it. `bundle init` made the
+folder and two files in it, `index.md` and `log.md`. Those two are the
+`reserved: 2` line. There are no notes so far, and `nodes` is 0.
 
-- **`index.md`**—a generated directory listing. Per §8 one is emitted in each
-  directory that holds concepts or subdirectories. Regenerate with `okfctl index
-  build`; verify with `okfctl index check`. Only the bundle-root index carries
-  frontmatter: §8.1 bundle metadata (`okf_version`, `title`, `description`,
-  `license`, extension keys), which `index build` keeps verbatim.
-- **`log.md`**—the bundle's change history. Append with `okfctl log append`;
-  read with `okfctl log show`.
+Look at the header at the top of `index.md`, between the two `---` lines. It
+declares the version of the spec the bundle follows. `bundle info` prints that
+version along with the file it read it from. okfctl writes OKF version 0.3 and
+reads bundles from older versions too.
+[How okfctl reads a bundle's OKF version](guides/versions.md) explains how.
 
-These are maintained by the tool; you don't hand-edit them.
+## A node is one note with a `type`
 
-## The link graph
+OKF calls each note a *concept*. okfctl's commands call it a **node**. Either
+way it's one Markdown file:
 
-Nodes reference each other with ordinary Markdown links. Those links form a
-directed graph, but for traversal okfctl treats edges as **undirected**—a node
-is a neighbor whether it links to you or you link to it. `okfctl graph export`
-dumps the graph (JSON or Graphviz DOT); `okfctl serve` renders it interactively;
-`okfctl search --neighbors` queries it.
+```text
+$ okfctl node new wine/tannin --type Concept --title Tannin --bundle kb
+Created kb/wine/tannin.md
+$ head -3 kb/wine/tannin.md
+---
+type: Concept
+title: Tannin
+```
 
-## Spec floor vs. overlay
+The header is YAML, and the spec calls it *frontmatter*. `node new` wrote the
+type and title you gave it, then (below the three lines `head` shows)
+`created` and `modified` timestamps and a `# Tannin` heading.
 
-okfctl enforces the **spec floor** for everyone: the minimum every conformant
-bundle must satisfy. Anything stricter—a team's required frontmatter fields or
-body sections—lives behind an explicit opt-in **overlay**: type-templates,
-enabled with `validate --templates` (§9.4). The overlay never leaks into the
-floor. An unknown `type` value and an unrecognized future frontmatter key both
-still pass the floor; rejecting them would be over-conformance, itself a spec
-violation.
+`type` is the one key the spec insists on, and `node new` refuses to run with
+no `--type`. The spec has no list of allowed types. Any name works:
 
-Templates are authored as ordinary OKF nodes (`type: Type Template`); nothing
-lives in tool config. Inspect them with `okfctl template list` / `okfctl template
-show`.
+```text
+$ okfctl node new wine/oak --type "Barrel Note" --title Oak --bundle kb
+Created kb/wine/oak.md
+$ okfctl validate kb
+OK: bundle conforms to the OKF spec floor
+```
 
-## Versions: v0.1, v0.2, v0.3
+`validate` checks the bundle against what all OKF bundles have to meet. okfctl
+calls that the **spec floor**. `Barrel Note` is a type no other bundle uses,
+and the bundle still passes.
 
-OKF is at **v0.3**, and okfctl targets it: `okfctl bundle init` declares
-`okf_version: "0.3"`, and `okfctl migrate` upgrades older bundles to it.
+A Markdown file with no header (or with a header but no `type`) isn't a node.
+okfctl skips it with a warning. That's how a `README.md` can live in a bundle.
+A header that isn't valid YAML is different. It breaks the bundle, and
+`validate` exits 1:
 
-A bundle declares its version with `okf_version` in the frontmatter of its
-bundle-root `index.md` (§8.1, §12). okfctl reads that declaration rather than
-assuming; a legacy `.okf` sidecar is read only when the root index declares
-nothing. A bundle that declares no version is reported as `okf_version:
-undeclared (v0.2 fallbacks apply, §12.1)`: okfctl reads it with the v0.3 rules,
-plus the older fallbacks below, because those key on what the bundle *declares*.
+<!-- transcript: exit 1 okfctl validate kb -->
+```text
+$ printf -- '---\ntype: [Concept\n---\n' > kb/wine/broken.md
+$ okfctl validate kb
+FAIL wine/broken.md: unparseable frontmatter
+okfctl: 1 conformance finding(s)
+$ rm kb/wine/broken.md
+```
 
-v0.3 has two breaking changes (§13.1). A link or path field without a leading `/`
-resolves from the directory of its file, and only *current* verification events
-count toward the trust tier. A bundle that declares v0.2 or earlier, or no
-version, MAY still resolve such a value from the bundle root (§12.1), so it keeps
-working unchanged.
+The unclosed `[` is the whole problem. `FAIL` names the file, and the exit code
+is what fails a CI job. The last command deletes the file to leave the bundle
+clean for the next example.
 
-v0.2 (now v0.3 Appendix B) renamed `timestamp` → `generated.at` and the body
-`# Citations` list → frontmatter `sources`. Consumers MAY fall back to the legacy
-forms, so **v0.1 bundles stay readable**.
+A file that isn't valid UTF-8 fails the same way. The spec defines a concept
+as a UTF-8 Markdown file, so `validate` checks each node, `index.md` and
+`log.md`, and the `FAIL` line gives the byte offset of the first bad sequence:
 
-Per §12, a consumer that doesn't understand a declared version attempts
-best-effort consumption rather than refusing the bundle, so an unrecognized
-`okf_version` is never a hard failure. To convert an older bundle in place, see
-[Migrating a bundle to OKF v0.3](guides/migrating.md).
+<!-- transcript: exit 1 okfctl validate kb -->
+```text
+$ printf -- '---\ntype: Concept\n---\n\nbad \377\n' > kb/wine/latin1.md
+$ okfctl validate kb
+FAIL wine/latin1.md: file is not valid UTF-8 (first invalid sequence at byte offset 27); OKF Markdown files are UTF-8 (OKF spec, "Concept documents")
+okfctl: 1 conformance finding(s)
+$ rm kb/wine/latin1.md
+```
+
+Run `xxd -s 27 -l 16 kb/wine/latin1.md` to see the bytes at that offset. The
+usual cause is a file saved as Latin-1 or Windows-1252. Save it as UTF-8.
+
+UTF-8 text, headers that parse, and well-formed `index.md` and `log.md` files
+are the whole floor: the spec's
+[concept rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#4-concept-documents)
+and
+[conformance rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#111-bundle-conformance)
+require no more. Everything else okfctl checks is advice. You pick which of it fails
+CI.
+
+If you're writing your own OKF reader, the
+[conformance suite](https://github.com/cwest/okfctl/blob/main/conformance/README.md)
+in the okfctl repo tells you what it has to find in a bundle. Each case is a
+small bundle plus the concepts, links and findings the spec requires, cited to
+the clause that settles it. A short adapter runs the cases in any language,
+and okfctl runs every case in its own tests.
+
+## okfctl writes `index.md` and `log.md` for you
+
+```text
+$ find kb -name '*.md' | sort
+kb/index.md
+kb/log.md
+kb/wine/index.md
+kb/wine/oak.md
+kb/wine/tannin.md
+$ cat kb/wine/index.md
+# Wine
+
+## Concepts
+
+* [Oak](oak.md)
+* [Tannin](tannin.md)
+$ tail -n 2 kb/log.md
+* created wine/oak.md
+* created wine/tannin.md
+```
+
+You didn't write `wine/index.md` or either log entry. `node new` did. The spec
+reserves these two names in all folders, and neither file is ever a node.
+`index.md` lists the folder's notes by title. People and agents read that one
+file to learn what the folder holds. `log.md` records changes under date
+headings, newest on top. The two entries above sit under today's date.
+
+Node commands update the index as they go. Make a file some other way, like
+the `printf` below, and it stays off the index until you rebuild. `index check`
+exits 1 until then:
+
+<!-- transcript: exit 1 okfctl index check kb -->
+```text
+$ printf -- '---\ntype: Concept\ntitle: Acidity\n---\n\n# Acidity\n' > kb/wine/acidity.md
+$ okfctl index check kb
+index.md is out of date; run `okfctl index build` to regenerate
+okfctl: index.md is out of date
+```
+
+```text
+$ okfctl index build kb
+Wrote 2 index.md file(s) under kb
+$ okfctl index check kb
+OK: index.md is current
+$ head -3 kb/index.md
+---
+okf_version: "0.3"
+---
+```
+
+`index build` rewrote the two index files. The root header came through
+untouched, and the bundle still declares its version. The
+[index and freshness guide](guides/index-and-freshness.md) lists what else a
+rebuild preserves. If you change a note by hand, record it with
+`okfctl log append`.
+
+## Links connect nodes into a graph
+
+```text
+$ printf '\nOak aging adds [tannin](tannin.md) to the wine.\n' >> kb/wine/oak.md
+$ okfctl graph export --format dot kb
+digraph okf {
+  rankdir=LR;
+  "wine/acidity.md" [label="Acidity"];
+  "wine/oak.md" [label="Oak"];
+  "wine/tannin.md" [label="Tannin"];
+  "wine/oak.md" -> "wine/tannin.md";
+}
+$ okfctl search --neighbors wine/tannin.md kb
+wine/oak.md                              Barrel Note  depth=1
+```
+
+Nodes link to each other with ordinary Markdown links, and each link is an
+arrow in the bundle's graph. The export has one arrow, from oak to tannin.
+Tannin has no link back. Even so, `search --neighbors` finds oak one hop away:
+okfctl ignores direction when it walks the graph. `--format dot` prints
+Graphviz, short enough to read here. `graph export` writes JSON by default,
+and `okfctl serve` [draws the same graph in your browser](guides/graph.md).
+
+A link names its target by path. Rename `tannin.md` with plain `mv` and oak's
+link points at nothing. `node mv` renames the file and rewrites the links that
+point to it:
+
+```text
+$ okfctl node mv wine/tannin wine/tannins --bundle kb
+Moved wine/tannin.md -> wine/tannins.md (1 inbound link(s) rewritten)
+$ tail -1 kb/wine/oak.md
+Oak aging adds [tannin](tannins.md) to the wine.
+```
+
+The first line counts one link rewritten. The second shows it, with oak now
+pointing at `tannins.md`. `node mv` rewrites links *to* the moved node. The
+moved node's own links stay as written, and after a move to another folder
+`okfctl lint` finds any of them that no longer resolve.
+
+## The spec's rules, and your team's rules on top
+
+`validate` checks only the spec floor. A team may want more. Say each playbook
+needs an `owner` and a `## Steps` section. You write that down as a
+**[type template](guides/templates.md)**, an ordinary node whose type is `Type Template`, stored in
+the bundle with your other notes. Templates are okfctl's idea. The spec doesn't
+define them.
+
+Save this as `kb/templates/playbook.md`:
+
+```markdown
+---
+type: Type Template
+title: Playbook template
+target_type: Playbook
+required_fields: [owner]
+body_sections: [Steps]
+---
+
+# Playbook template
+```
+
+<!-- transcript: setup
+$ mkdir kb/templates
+$ printf -- '---\ntype: Type Template\ntitle: Playbook template\ntarget_type: Playbook\nrequired_fields: [owner]\nbody_sections: [Steps]\n---\n\n# Playbook template\n' > kb/templates/playbook.md
+-->
+```text
+$ okfctl node new runbooks/deploy --type Playbook --title Deploy --bundle kb
+Created kb/runbooks/deploy.md (from Playbook template)
+$ tail -n 6 kb/runbooks/deploy.md
+owner: TODO
+---
+
+# Deploy
+
+## Steps
+```
+
+`node new` found the template by its `target_type` and started the playbook
+from it. You got `owner: TODO` to fill in and an empty `## Steps` section.
+
+Now write a playbook by hand that ignores the template:
+
+<!-- transcript: exit 1 okfctl validate --templates --strict kb -->
+```text
+$ printf -- '---\ntype: Playbook\ntitle: Rollback\n---\n\n# Rollback\n' > kb/runbooks/rollback.md
+$ okfctl validate kb
+OK: bundle conforms to the OKF spec floor
+$ okfctl validate --templates kb
+warning runbooks/rollback.md: missing required field: owner (template Playbook)
+warning runbooks/rollback.md: missing body section: Steps (template Playbook)
+2 drift warning(s)
+$ okfctl validate --templates --strict kb
+warning runbooks/rollback.md: missing required field: owner (template Playbook)
+warning runbooks/rollback.md: missing body section: Steps (template Playbook)
+2 drift warning(s)
+okfctl: 2 drift warning(s)
+```
+
+Plain `validate` passes. The spec floor never reads templates, and a header
+key the spec doesn't define (`x-acme-owner`, say) never fails it either.
+`--templates` reports what rollback is missing as warnings and still exits 0.
+Add `--strict` and the same warnings exit 1 (the form to use in CI).
+okfctl's word for a note that stops matching something it should is *drift*,
+and here it's the template.
+`okfctl template list` prints the templates a bundle has.
+
+## Next
+
+- [Starting and authoring a bundle](guides/authoring.md) walks through new,
+  move, remove, and templates on a fresh bundle. It also shows how two bundles
+  can use one set of templates.
+- [How okfctl reads a bundle's OKF version](guides/versions.md) is for bundles written
+  for an older version of the spec, and for one that names a version okfctl
+  doesn't know.

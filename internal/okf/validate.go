@@ -27,6 +27,10 @@ type Finding struct {
 }
 
 // Validate enforces the OKF spec floor (PRD §6.2, §7.1; OKF v0.3 §11.1):
+//   - every concept and reserved file is valid UTF-8 (§4: "Each concept is a
+//     UTF-8 Markdown file"); the finding names the byte offset of the first
+//     invalid sequence. Non-concepts (§3.2 rule 2) are not checked: they do
+//     not affect conformance;
 //   - a concept's frontmatter block must parse as a YAML mapping (nil
 //     frontmatter == parse failure, §11.1 rule 1);
 //   - every concept node has a non-empty `type` (§4.1). Load only puts a .md in
@@ -39,7 +43,7 @@ type Finding struct {
 // conformance (§3.2 rule 2, §11.1): it is reported by ValidateWarnings, never
 // here.
 //
-// It never enforces a taxonomy of type VALUES (§7.4): unknown types pass.
+// It never enforces a taxonomy of type VALUES (PRD §7.4): unknown types pass.
 // It returns findings; an empty slice means the bundle passes the floor.
 //
 // The index-frontmatter rule closes the loop: okfctl generates index.md, so
@@ -53,6 +57,9 @@ func Validate(b *Bundle) []Finding {
 	// randomized. (The node list already sorts at cmd/node.go.)
 	for _, path := range sortedPaths(b.Nodes) {
 		n := b.Nodes[path]
+		if f, bad := encodingFinding(path, n); bad {
+			out = append(out, f)
+		}
 		if n.Frontmatter == nil {
 			out = append(out, Finding{Path: path, Message: "unparseable frontmatter"})
 			continue
@@ -80,7 +87,7 @@ func ValidateWarnings(b *Bundle) []Finding {
 		}
 		out = append(out, Finding{
 			Path:    path,
-			Message: "not a concept (" + reason + "); skipped, does not affect conformance (OKF v0.3 §3.2)",
+			Message: "not a concept (" + reason + "); skipped, does not affect conformance (OKF spec, \"Concepts, assets, and other files\")",
 		})
 	}
 	return out
@@ -118,6 +125,9 @@ func validateReserved(b *Bundle) []Finding {
 	var out []Finding
 	for _, path := range paths {
 		n := b.Reserved[path]
+		if f, bad := encodingFinding(path, n); bad {
+			out = append(out, f)
+		}
 		switch filepath.Base(path) {
 		case "index.md":
 			out = append(out, validateReservedIndex(path, n)...)
@@ -144,13 +154,13 @@ func validateReservedIndex(path string, n *Node) []Finding {
 	if path != "index.md" {
 		// §8.1 bundle metadata is bundle-root-only; a non-root index may carry
 		// no frontmatter block at all (empty or keyed).
-		return append(out, Finding{Path: path, Message: "index files contain no frontmatter (§8); only the bundle-root index may carry frontmatter (§8.1)"})
+		return append(out, Finding{Path: path, Message: "index files contain no frontmatter; only the bundle-root index may carry frontmatter (OKF spec, \"Index files\")"})
 	}
 	// Bundle-root index (v0.3 §8.1): every key is optional, so an empty block
 	// or one without okf_version is conformant. Only a concept key the spec
 	// defines is out of place here.
 	for _, key := range conceptKeysOnRootIndex(n.Frontmatter) {
-		out = append(out, Finding{Path: path, Message: "bundle-root index frontmatter carries bundle metadata (okf_version, title, description, license) and extension keys only (§8.1); found concept key: " + key})
+		out = append(out, Finding{Path: path, Message: "bundle-root index frontmatter carries bundle metadata (okf_version, title, description, license) and extension keys only (OKF spec, \"Bundle metadata\"); found concept key: " + key})
 	}
 	return out
 }

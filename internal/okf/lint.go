@@ -26,7 +26,7 @@ import (
 // validate Finding (a spec-floor violation), a lint finding is curation
 // guidance — never a format failure.
 type LintFinding struct {
-	Check   string `json:"check"` // "orphan" | "missing-xref" | "coverage-gap" | "type-hygiene" | "tag-hygiene" | "broken-link" | "status-lifecycle" | "spec-version" | "source-missing-resource" | "timestamp-form" | "verified-event" | "superseded-by"
+	Check   string `json:"check"` // "orphan" | "missing-xref" | "coverage-gap" | "type-hygiene" | "tag-hygiene" | "broken-link" | "status-lifecycle" | "spec-version" | "source-missing-resource" | "timestamp-form" | "verified-event" | "superseded-by" | "footnote-definition" | "footnote-ref-repeat"
 	Path    string `json:"path"`  // node path the finding is about ("" for bundle-level findings)
 	Message string `json:"message"`
 }
@@ -62,6 +62,8 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 	findings = append(findings, lintTimestampForms(b)...)
 	findings = append(findings, lintVerifiedEvents(b)...)
 	findings = append(findings, lintSupersededBy(b)...)
+	findings = append(findings, lintFootnoteDefinitions(b)...)
+	findings = append(findings, lintFootnoteRefRepeats(b)...)
 
 	sort.SliceStable(findings, func(i, j int) bool {
 		if findings[i].Path != findings[j].Path {
@@ -161,6 +163,13 @@ var (
 	// seen. Strip the whole matched line. Multi-line via (?m) so `^`/`$` anchor
 	// each definition line.
 	refLinkDefRe = regexp.MustCompile(`(?m)^ {0,3}\[[^\]]+\]:[ 	]*(?:<[^>]*>|\S+)(?:[ 	]+(?:"[^"]*"|'[^']*'|\([^)]*\)))?[ 	]*$`)
+	// A footnote DEFINITION `[^id]: text`, with up to three leading spaces, plus
+	// any continuation lines indented four spaces or a tab. OKF v0.3 §5.1 makes
+	// the footnote label a sources[].id and the definition the source's citation
+	// text, which consumers do not parse; it is not body prose, so a node title
+	// or time marker inside it is never a reader-written concept. The inline
+	// `[^id]` reference in the body is left alone.
+	proseFootnoteDefRe = regexp.MustCompile(`(?m)^ {0,3}\[\^[^\]\s]+\]:.*(?:\n(?: {4}|\t).*)*`)
 )
 
 // proseBody returns the node's prose body: the text a READER actually sees, with
@@ -168,7 +177,8 @@ var (
 // fenced and inline code, (3) inline markdown link DESTINATIONS while preserving
 // link TEXT, (4) bare autolink URLs, and (5) reference-style link DEFINITION
 // lines (`[label]: url "title"`) — their destinations are never seen while the
-// visible reference USAGE label (`[text][label]`) is left intact as prose. This
+// visible reference USAGE label (`[text][label]`) is left intact as prose, and
+// (6) `[^id]:` footnote definition blocks, which are §5.1 citation text. This
 // is the single seam every prose-matching check (missing-xref, coverage-gap
 // candidate terms, time-sensitive markers) must route through, so a title or
 // marker that appears only inside a URL, a code span, or frontmatter is never
@@ -198,6 +208,7 @@ func proseBody(n *Node) string {
 	}
 	body = fencedCodeRe.ReplaceAllString(body, " ")
 	body = inlineCodeRe.ReplaceAllString(body, " ")
+	body = proseFootnoteDefRe.ReplaceAllString(body, " ")
 	body = refLinkDefRe.ReplaceAllString(body, " ")
 	body = mdLinkStripRe.ReplaceAllString(body, "$1")
 	body = autolinkRe.ReplaceAllString(body, " ")
@@ -334,7 +345,7 @@ func lintBrokenLinks(b *Bundle) []LintFinding {
 				out = append(out, LintFinding{
 					Check: "broken-link",
 					Path:  p,
-					Message: fmt.Sprintf("broken-link: %s path field %s: %s resolves to no node (§6.2); %s",
+					Message: fmt.Sprintf("broken-link: %s path field %s: %s resolves to no node (OKF spec, \"Path fields\"); %s",
 						p, f.Field, f.Value, h),
 				})
 			}
@@ -362,8 +373,8 @@ func nodesByBasename(b *Bundle) map[string][]string {
 // broken-link reports, so superseded-by shares this predicate to avoid a second
 // finding for the same value. Each candidate is written in the form that
 // resolves from `from` under every declared version: the `/`-rooted path (§6
-// rule 2). A bare bundle-relative path would only resolve through the §12.1
-// fallback, so in a v0.3 bundle it can echo the very value that failed to
+// rule 2). A bare bundle-relative path resolves from the bundle root only if
+// `from` sits there, so elsewhere it can echo the very value that failed to
 // resolve.
 func brokenLinkHint(b *Bundle, byBase map[string][]string, from, tgt string) string {
 	link := tgt

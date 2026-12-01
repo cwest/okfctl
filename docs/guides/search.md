@@ -1,88 +1,214 @@
 # Search
 
-okfctl offers two kinds of search: a core, always-available lexical/graph search
-built into `okfctl` itself, and an optional semantic search shipped as the
-`okfctl-search` plugin.
+This guide shows the two ways to find things in a bundle. `okfctl search`, part
+of okfctl itself, finds nodes by the words in them and by the links between
+them. The `okfctl-search` plugin finds nodes by meaning, so a search for
+"astringent" can find a note that only says "drying grip". Neither one uses the
+network. The plugin needs a model file on your disk, and the steps to get one
+are below.
 
-## Core lexical and graph search
+All the examples use one three-node bundle. Make it first. Oak links to
+tannin, and tannin links to acidity:
 
-`okfctl search` is stdlib-only: it runs without an embedding model or a prebuilt
-index, so it's always available.
-
-- `okfctl search "query" [dir]` matches concept nodes case-insensitively by
-  title, tag, type, or body substring; restrict the match to a field with
-  `--field title|tag|type|body` (default `any`). Reserved files (`index.md`/`log.md`) are
-  never results. A zero-result query is not an error. Add `--json` for a
-  deterministic, CI-diffable array.
-- `okfctl search --neighbors <node-path> [dir]` is a graph-structural query: the
-  concept nodes within `--depth` hops (default 1) of a node in the link graph.
-  Edges are treated as **undirected**, so a reader's traversal is symmetric.
-
-Run `okfctl search --help` for the full flag set.
-
-## okfctl-search—offline semantic search (plugin)
-
-`okfctl-search` is a bundled plugin (a separate static binary; invoke as `okfctl
-search …` via plugin dispatch, or directly). It adds **semantic** search over a
-bundle's concept nodes, fully offline: a single static Go binary with zero
-runtime dependencies. Everything the embedding needs is compiled in, so there is
-nothing external to install—the Python interpreter, ONNX runtime, `sqlite-vec`,
-and model server that a typical embedding stack would require are all unnecessary.
-It shares the exact embedding
-protocol with `cwest/knowledge-base` so vectors are cross-verifiable.
-
-- `okfctl-search index build [bundle-dir]`—embed every concept node into
-  `.okfctl/index.db`, recording the embedder model + dimension. Content-hash
-  keyed: an unchanged node isn't re-embedded; deterministic for a fixed embedder.
-- `okfctl-search --semantic "query" [bundle-dir]`—rank nodes by cosine
-  similarity to the query (top-`--k`, default 5). Refuses an index built under a
-  different model (rebuild with `index build`).
-- `okfctl-search related <node-path> [bundle-dir]`—a node's nearest neighbors
-  (self excluded); the neighbor set `lint --semantic` consumes for its
-  similarity-driven checks (§8.6).
-- `--embedder hash` (default) is the offline, dependency-free embedder. It is
-  deterministic and needs no model, but it's *lexical*—it matches tokens, not
-  meaning.
-- `--lexical-gate` (off by default) gates the semantic results by a **term-wise**
-  lexical match and preserves lexical recall. It runs the semantic query wide,
-  keeps the results whose node also contains a query term (stopwords dropped,
-  plurals/inflections stemmed so `hash` and `hashes` match the same nodes), in
-  semantic order, then **appends the lexical hits the semantic band missed** so a
-  correct exact match outside the embedding's top band is never discarded. It is
-  useful for exact-identifier-shaped queries where the embedding blurs a rare
-  token. It **degrades to pure semantic** (a no-op, byte-identical to gate-off)
-  when the query has no content terms (an all-stopword question like `"how should
-  the"`) **or** a term matches more than 60% of the bundle (a term that broad
-  carries no discriminating signal—e.g. `agent` matches 73% of the reference
-  corpus). Composes with `--path`/`--type`/`--tag` (which constrain both the
-  semantic band and the appended lexical tail) and with `--half-life`.
-
-### Real semantic search with `--embedder model2vec`
-
-`--embedder model2vec` runs a genuine static embedding model (for example
-[`minishlab/potion-base-8M`](https://huggingface.co/minishlab/potion-base-8M)) in
-**pure Go**—the BERT WordPiece tokenizer and the Model2Vec inference math are
-both ported into `internal/search`, so it compiles `CGO_ENABLED=0` and inherits
-the same self-contained, dependency-free profile as the `hash` embedder. Vectors
-match the upstream `model2vec` library's own output to
-within `1e-5`, which is verified against the real model in the test suite.
-
-`okfctl` never downloads a model at runtime. Point it at a directory you already
-have on disk:
-
-```sh
-# once — persisted in okfctl's JSON config
-okfctl config set model_path ~/models/potion-base-8M
-okfctl-search --embedder model2vec index build ./my-bundle
-okfctl-search --embedder model2vec --semantic "tannin structure" ./my-bundle
-
-# or per-invocation, overriding the config
-okfctl-search --embedder model2vec --model-path ~/models/potion-base-8M --semantic "…" ./my-bundle
+```text
+$ okfctl bundle init mykb
+Initialized OKF bundle in mykb
+$ okfctl node new wine/tannin.md --type Reference --title "Tannin" --bundle mykb
+Created mykb/wine/tannin.md
+$ okfctl node new wine/oak.md --type Reference --title "Oak" --bundle mykb
+Created mykb/wine/oak.md
+$ okfctl node new wine/acidity.md --type Reference --title "Acidity" --bundle mykb
+Created mykb/wine/acidity.md
+$ echo 'Oak barrels add [tannin](tannin.md) to red wine.' >> mykb/wine/oak.md
+$ echo 'Tannin is the drying grip in red wine. It balances against [acidity](acidity.md).' >> mykb/wine/tannin.md
+$ echo 'Acidity makes a wine taste fresh.' >> mykb/wine/acidity.md
 ```
 
-The directory needs the standard model2vec layout: `config.json`,
-`model.safetensors`, and `tokenizer.json` (or `vocab.txt`). If no path is
-configured, `model2vec` fails with an actionable error rather than silently
-falling back to `hash`—a query answered by the wrong embedder is worse than one
-that refuses to run. An index records the model it was built with, so switching
-embedders requires a rebuild.
+## Find nodes by word
+
+```text
+$ okfctl search tannin mykb
+wine/oak.md                              Reference    [body]
+wine/tannin.md                           Reference    [body,title]
+$ okfctl search --field title tannin mykb
+wine/tannin.md                           Reference    [title]
+$ okfctl search merlot mykb
+```
+
+Each line shows a node's path, its type, and where the word turned up. Oak
+matched in its body, and tannin matched in its body and its title. The match
+ignores case and looks at the title, tags, type, and body, unless `--field`
+narrows it to one of `title`, `tag`, `type`, or `body`.
+
+The search for `merlot` printed nothing and exited 0. Finding nothing isn't an
+error. A script can run a search and not treat an empty result as a
+failure.
+
+## Find nodes by link
+
+`--neighbors` starts at one node and follows links out from it:
+
+```text
+$ okfctl search --neighbors wine/oak.md mykb
+wine/tannin.md                           Reference    depth=1
+$ okfctl search --neighbors wine/oak.md --depth 2 mykb
+wine/tannin.md                           Reference    depth=1
+wine/acidity.md                          Reference    depth=2
+$ okfctl search --neighbors wine/acidity.md mykb
+wine/tannin.md                           Reference    depth=1
+```
+
+`--depth` is the number of hops. From oak, one hop gets you to tannin and two
+get you to acidity. The last search shows that a link counts in both directions:
+acidity links to nothing, but tannin links to it, so tannin is its neighbor.
+
+`index.md` and `log.md` never show up as results. Add `--json` to get the results
+as a JSON array in a stable order (handy for diffs in CI), and see
+`okfctl search --help` for the rest of the flags.
+
+## Find nodes by meaning with `okfctl-search`
+
+Word search can't tell that "astringent" and "drying grip" describe the same
+thing. `okfctl-search` can. It's a separate program (a plugin) that comes in the
+same release as `okfctl`. Each install method in the
+[install guide](../install.md) puts both on your machine. Type its own name,
+`okfctl-search`, to use it. `okfctl search` always gets you the word search
+above.
+
+There are two steps. `index build` reads each node and stores a vector for it,
+which is a list of numbers that places the node by what it's about. After that,
+a search turns your query into a vector the same way and ranks the nodes by
+how close they sit to it.
+
+The piece that turns text to a vector is called an embedder. `okfctl-search`
+has two:
+
+- `hash`, the default, needs nothing installed. It only matches words, so it's
+  for trying the commands.
+- `model2vec` uses a language model that you download one time. It matches
+  meaning. The model is a set of files, mostly a table of numbers learned from
+  a large amount of text, and words used in similar ways get similar numbers.
+
+### Try it with the default embedder
+
+```text
+$ okfctl-search index build mykb
+indexed 3 node(s) with hash-test-embedder (dim 64) -> mykb/.okfctl/index.db
+$ okfctl-search --semantic "drying grip" mykb
+0.3086	wine/tannin.md
+	# Tannin Tannin is the drying grip in red wine. It balances against [acidity](acidity.md).
+0.0000	wine/acidity.md
+	# Acidity Acidity makes a wine taste fresh.
+0.0000	wine/oak.md
+	# Oak Oak barrels add [tannin](tannin.md) to red wine.
+$ okfctl-search related wine/oak.md mykb
+0.1936	wine/acidity.md
+0.1091	wine/tannin.md
+```
+
+`index build` wrote the index to `mykb/.okfctl/index.db` in the bundle and
+printed the embedder that made it (`hash-test-embedder` is what `hash` calls
+itself). Run it again after you edit nodes. It only re-reads the nodes whose
+title or body changed.
+
+`--semantic` printed each node with a score and the start of its text. Higher
+means closer in meaning, and 1 is the top. Tannin got a score above zero only
+because its text has the words "drying grip" in it. The other two got zero.
+That's as far as `hash` goes.
+
+`related` takes a node in place of a query. It lists the nodes closest to that
+node and leaves out the node itself.
+
+### Get a model
+
+`okfctl-search` reads [Model2Vec](https://github.com/MinishLab/model2vec) models.
+They're light and quick and run on an ordinary CPU with no GPU. Start with
+[`minishlab/potion-base-8M`](https://huggingface.co/minishlab/potion-base-8M),
+free under the MIT license. okfctl never downloads anything for you. You get
+the files yourself:
+
+1. Make a directory for the model.
+2. Download its three files from Hugging Face, about 30 MB in all.
+3. Tell okfctl where the directory is.
+
+```sh
+mkdir -p models/potion-base-8M
+cd models/potion-base-8M
+for f in config.json model.safetensors tokenizer.json; do
+  curl -fLO "https://huggingface.co/minishlab/potion-base-8M/resolve/main/$f"
+done
+cd ../..
+okfctl config set model_path ./models/potion-base-8M
+```
+
+`model_path` is saved in okfctl's settings file, and you only set it one time.
+okfctl reads a relative path like this one from the directory you're in when you
+run a command. If you work from more than one place, give it the full path, starting with `/`.
+To try a different model for one run, pass `--model-path <dir>`. Any Model2Vec
+model will do if its directory has `config.json`, `model.safetensors`, and
+either `tokenizer.json` or `vocab.txt`. Hugging Face lists the
+[Model2Vec models](https://huggingface.co/models?library=model2vec) people have
+published.
+
+### Search by meaning
+
+Rebuild the index with the model, then search for words the bundle never uses:
+
+<!-- transcript: skip needs a local copy of potion-base-8M, and the test downloads nothing -->
+```text
+$ okfctl-search --embedder model2vec index build mykb
+indexed 3 node(s) with potion-base-8M (dim 256) -> mykb/.okfctl/index.db
+$ okfctl-search --embedder model2vec --semantic "astringent mouthfeel" mykb
+0.3676	wine/tannin.md
+	# Tannin Tannin is the drying grip in red wine. It balances against [acidity](acidity.md).
+0.2766	wine/acidity.md
+	# Acidity Acidity makes a wine taste fresh.
+0.1921	wine/oak.md
+	# Oak Oak barrels add [tannin](tannin.md) to red wine.
+$ okfctl-search --embedder model2vec related wine/oak.md mykb
+0.6368	wine/tannin.md
+0.2605	wine/acidity.md
+$ okfctl-search --semantic "astringent mouthfeel" mykb
+okfctl-search: index model does not match the active embedder; rebuild with 'okfctl-search index build'
+```
+
+Neither "astringent" nor "mouthfeel" appears anywhere in the bundle, and tannin
+still comes out on top. Now `related` puts tannin far above acidity for oak, and
+that matches the wine: oak barrels add tannin.
+
+Look at the last command. It left off `--embedder`, so it ran as `hash` against
+an index the model built. It refused and exited 1. An index answers only
+to the embedder that made it. Pass `--embedder model2vec` on each command or
+rebuild when you switch.
+
+One more refusal is on purpose. With no model path set,
+`--embedder model2vec` exits 1 and tells you how to set one. It never falls
+back to `hash`, because results from the wrong embedder would look like an
+answer.
+
+## Narrow and reorder the results
+
+These flags work with `--semantic`:
+
+- `--k` sets how many results to print (default 5).
+- `--path`, `--type`, and `--tag` limit the results to nodes under a path, of a
+  type, or with a tag. Repeat a flag to allow more values.
+  `--not-path`, `--not-type`, and `--not-tag` leave out the nodes that match.
+- `--half-life <days>` lowers the scores of older nodes. `--min-relevance`
+  drops weak matches ahead of any aging, and `--decay-floor` (default 0.25)
+  limits how far age can pull a score down.
+- `--lexical-gate` helps when you search for one name or code that a
+  model might blur. It holds on to the meaning-ranked results that contain your
+  search term, then adds the word matches the model missed. Literal matches
+  never fall off the list. Common words like "the" don't count as terms, and
+  word forms match (`hash` finds `hashes`). The gate switches itself off for a
+  search with no content words, like `"how should the"`. It also switches off
+  for a term in more than 60% of the nodes. A word that common can't narrow
+  anything. The filters above still apply with the gate on.
+
+`okfctl lint --semantic` reads the same index to find nodes that are about the
+same thing and don't link to each other. The
+[curation health guide](curation-health.md) explains it.
+
+`okfctl-search --help` lists all the flags. `okfctl-search index build --help` and
+`okfctl-search related --help` describe the subcommands.

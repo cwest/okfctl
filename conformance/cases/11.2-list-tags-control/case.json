@@ -1,0 +1,27 @@
+{
+  "id": "11.2-list-tags-control",
+  "spec": [
+    "§4.1",
+    "§11.2 rule 2"
+  ],
+  "kind": "consumer",
+  "description": "Control for 11.2-scalar-tags-is-one-tag. A YAML list of tags reads unchanged.",
+  "control_for": [
+    "11.2-scalar-tags-is-one-tag"
+  ],
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "wine.md"
+    ],
+    "frontmatter": {
+      "wine.md": {
+        "tags": [
+          "red",
+          "white"
+        ]
+      }
+    }
+  }
+}

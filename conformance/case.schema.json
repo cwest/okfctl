@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cwest/okfctl/conformance/case.schema.json",
+  "title": "OKF conformance case",
+  "description": "One case of the OKF conformance suite: a bundle (the bundle/ directory next to this file) and what a reader must observe when it reads it. See README.md for the adapter contract and the comparison rules.",
+  "type": "object",
+  "required": ["id", "spec", "kind", "expect"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": { "type": "string" },
+    "id": {
+      "description": "The case ID. Equal to the name of the directory that holds the case. Starts with the number of the main spec section it tests.",
+      "type": "string",
+      "pattern": "^[0-9]+(\\.[0-9]+)*-[a-z0-9]+(-[a-z0-9.]+)*$"
+    },
+    "spec": {
+      "description": "The spec clauses the case tests, for example \"§6 rule 3\" or \"§11.2 rule 2\".",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "pattern": "^§[0-9]+(\\.[0-9]+)*( rule [0-9]+)?$" }
+    },
+    "kind": {
+      "description": "Who the case applies to. This release has consumer cases only.",
+      "enum": ["consumer"]
+    },
+    "description": {
+      "description": "What the bundle holds and why the spec requires the expected result.",
+      "type": "string"
+    },
+    "control_for": {
+      "description": "The IDs of the cases this case is a control for: a similar bundle that must pass where those cases must fail or omit something. A case whose bundle holds its own control lists its own ID.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" }
+    },
+    "expect": { "$ref": "#/$defs/expect" }
+  },
+  "$defs": {
+    "path": {
+      "description": "A path relative to the bundle root, with / separators and no leading /.",
+      "type": "string",
+      "pattern": "^[^/].*$"
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to", "via"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/path" },
+        "to": { "$ref": "#/$defs/path" },
+        "via": {
+          "description": "link: a §6.1 link in the body. path: a §6.2 path field in the frontmatter.",
+          "enum": ["link", "path"]
+        }
+      }
+    },
+    "violation": {
+      "type": "object",
+      "required": ["file", "rule"],
+      "additionalProperties": false,
+      "properties": {
+        "file": { "$ref": "#/$defs/path" },
+        "rule": { "enum": ["§11.1 rule 1", "§11.1 rule 2"] }
+      }
+    },
+    "concepts": {
+      "description": "The concept files (§3.2), as a set.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/path" }
+    },
+    "edges": {
+      "description": "The edges of the bundle graph (§6.4), as a set.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/edge" }
+    },
+    "violations": {
+      "description": "Each file that breaks §11.1 and the rule it breaks, as a set.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/violation" }
+    },
+    "frontmatter": {
+      "description": "For each named file, the value a reader must hold for each named key. null means the key is absent.",
+      "type": "object",
+      "additionalProperties": { "type": "object" }
+    },
+    "alternative": {
+      "description": "One permitted outcome where the spec says MAY.",
+      "type": "object",
+      "additionalProperties": false,
+      "minProperties": 1,
+      "properties": {
+        "concepts": { "$ref": "#/$defs/concepts" },
+        "edges": { "$ref": "#/$defs/edges" },
+        "violations": { "$ref": "#/$defs/violations" },
+        "frontmatter": { "$ref": "#/$defs/frontmatter" }
+      }
+    },
+    "expect": {
+      "type": "object",
+      "required": ["conformant"],
+      "additionalProperties": false,
+      "properties": {
+        "conformant": {
+          "description": "Whether the bundle is conformant (§11.1).",
+          "type": "boolean"
+        },
+        "concepts": { "$ref": "#/$defs/concepts" },
+        "edges": { "$ref": "#/$defs/edges" },
+        "violations": { "$ref": "#/$defs/violations" },
+        "frontmatter": { "$ref": "#/$defs/frontmatter" },
+        "any_of": {
+          "description": "Permitted outcomes. The reader's output must match at least one, and the fields above too.",
+          "type": "array",
+          "minItems": 2,
+          "items": { "$ref": "#/$defs/alternative" }
+        }
+      }
+    }
+  }
+}

@@ -81,7 +81,7 @@ const (
 const StatusStable = "stable"
 
 // LifecycleStatuses is the set of status values that §5.4 defines. Absent ⇒
-// stable. Unlike the open `type` vocabulary (§7.4), §5.4 names these values,
+// stable. Unlike the open `type` vocabulary (PRD §7.4), OKF §5.4 names these values,
 // and it also DEFINES what any other value means: the concept is not stable,
 // and filters to current knowledge exclude it. So a value outside this set is
 // permitted and keeps that meaning (§11.2 rule 4: keep the value, MAY warn).
@@ -338,7 +338,14 @@ func (b *Bundle) SourceCitations(path string) int {
 	for _, entry := range citationEntries(n.Body) {
 		src, ok := citationSource(entry)
 		if !ok {
-			count++ // prose, or several resources: one entry, nothing to dedupe on
+			// A multi-resource entry whose every part is already in
+			// `sources` is the provenance migrate split it into; it adds
+			// nothing. Otherwise prose, or several resources not yet
+			// split: one entry, nothing to dedupe on.
+			if parts, split := citationSourcesFrom(entry); split && b.allSeen(path, parts, seen) {
+				continue
+			}
+			count++
 			continue
 		}
 		if k := b.provenanceKey(path, src.Resource); !seen[k] {
@@ -347,6 +354,16 @@ func (b *Bundle) SourceCitations(path string) int {
 		}
 	}
 	return count
+}
+
+// allSeen reports whether every part's resource is already in seen.
+func (b *Bundle) allSeen(path string, parts []SourceEdit, seen map[string]bool) bool {
+	for _, p := range parts {
+		if !seen[b.provenanceKey(path, p.Resource)] {
+			return false
+		}
+	}
+	return true
 }
 
 // provenanceKey is the identity of a provenance resource for de-duplication.

@@ -37,6 +37,8 @@ jobs:
               - 'README.md'
               - 'CONTRIBUTING.md'
               - 'docs/**/*.md'
+              - 'site/public/llms.txt'
+              - 'plugin.json'
               - 'site/scripts/scan_page_prose.py'
               - 'site/scripts/scan_page_prose_test.py'
               - '.github/workflows/ci.yml'
@@ -45,6 +47,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # The docs lock-step check accepts the newest tag as well as the newest
+        # CHANGELOG release. Without tags, a release-prep PR fails it, because
+        # the Install page still shows runs from the release that is published.
+        with: { fetch-depth: 0 }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with: { go-version: '1.26.11' }
       - name: gofmt
@@ -55,6 +61,19 @@ jobs:
         run: CGO_ENABLED=0 go build ./...
       - name: test
         run: go test ./... -race
+      - name: doc transcripts
+        # Replays every `$ okfctl` block in README.md and docs/, and every
+        # terminal panel on the okfctl.dev homepage, against the binary built
+        # from this tree; shown output that drifts fails here.
+        # Also covered by the step above, named so the failure reads plainly.
+        run: go test ./internal/transcript/ -run 'TestDocTranscripts|TestHomepageTranscripts' -count=1 -v
+      - name: docs lock-step
+        # Every binary in .goreleaser.yaml has a reference that matches its
+        # command tree; every bundled plugin has a published reference page and
+        # an entry on the plugins guide; reader docs name only the current
+        # okfctl release. Also covered by the test step; named so the failure
+        # reads plainly.
+        run: go test ./internal/refdocs/ ./internal/lockstep/... -count=1 -v
       - name: govulncheck
         # Fails the build on a known CVE in the module graph or the toolchain.
         run: |
@@ -80,12 +99,23 @@ jobs:
   # testdata/fuzz seed corpora (regression inputs for fixed crashers) are also
   # replayed by the plain `go test ./... -race` step in build-test, so a fixed
   # crasher can never silently regress even outside this job.
+  #
+  # This job pins go1.27.4, not the go.mod toolchain, on purpose. go1.26.11's
+  # fuzz coordinator has a race (golang/go#75804): when -fuzztime expires,
+  # internal/fuzz's stop() suppresses only the worker context's error, so if a
+  # worker exits before that context reads as cancelled, the parent's
+  # "context deadline exceeded" is returned as the run's failure. That turns a
+  # clean run red with no crasher, and it can also hide a real crasher behind
+  # the same timeout message. The fix shipped in go1.27.4 and is on
+  # release-branch.go1.26 for 1.26.12, which is not released yet. Move this back
+  # to the go.mod version once it is >= 1.26.12. build-test still replays the
+  # committed seed corpora under the go.mod toolchain.
   fuzz:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: '1.26.11' }
+        with: { go-version: '1.27.4' }
       - name: fuzz untrusted-input parsers (negative control — normal input passes)
         run: |
           set -euo pipefail
@@ -153,8 +183,15 @@ jobs:
         # the exact class a source-level or body-only scan cannot see. A finding
         # fails the build; the fix is to rewrite the flagged prose to plain
         # positive statements with every technical fact preserved.
+        #
+        # site/.share-assets/og.svg is the SVG the build rasterizes into og.png,
+        # the link-preview image. Words inside a PNG are invisible to a text
+        # scan, so the card's <text> lines are gated from the SVG it was drawn
+        # from; its old "Pure Go — no CGO, no model runtime." line shipped
+        # because nothing read it. A missing og.svg fails this step (the
+        # scanner cannot read the path), so the card can never drop out unread.
         if: needs.changes.outputs.site == 'true'
-        run: python3 site/scripts/scan_page_prose.py $(find site/dist -name '*.html')
+        run: python3 site/scripts/scan_page_prose.py $(find site/dist -name '*.html') site/.share-assets/og.svg
 
   # Gates the SHIPPED Markdown prose against the SAME negative-listing cadence the
   # site gate catches in rendered HTML, PLUS spaced em-dash drift. WHY THIS EXISTS,
@@ -206,7 +243,13 @@ jobs:
       - name: prose gate — scan the shipped Markdown surfaces
         # Scans exactly the reader-facing Markdown: README.md, CONTRIBUTING.md,
         # docs/*.md, docs/guides/*.md, docs/commands/README.md — excluding the
-        # internal PRD/adr/plans/specs. A finding fails the build; the fix is to
+        # internal PRD/adr/plans/specs — plus two shipped files that are not
+        # .md: site/public/llms.txt (Markdown by the llms.txt convention, served
+        # verbatim at okfctl.dev) and the plugin.json description (the blurb an
+        # agent client shows for the plugin). Same detectors, same thresholds,
+        # including the build-internals class (no CGO / CGO_ENABLED / no model
+        # runtime / no Python sold as features; allowlist in the scanner).
+        # A finding fails the build; the fix is to
         # rewrite the flagged prose to a plain positive statement with every
         # technical fact preserved (never to weaken the pattern).
         if: needs.changes.outputs.prose == 'true' || github.ref == 'refs/heads/main'
@@ -218,6 +261,7 @@ jobs:
                     -not -path 'docs/adr/*' \
                     -not -path 'docs/plans/*' \
                     -not -path 'docs/specs/*')
+          files="$files site/public/llms.txt plugin.json"
           echo "Scanning:"; echo "$files"
           python3 site/scripts/scan_page_prose.py $files
 
@@ -265,6 +309,53 @@ jobs:
         # job puts the packaging gates in one required check.
         run: go test ./internal/agentplugin/ -race -v
 
+  # The language-neutral OKF conformance suite (conformance/). build-test runs
+  # every case through okfctl (internal/conformance). This job proves the suite
+  # stands on its own: a full JSON Schema validator accepts every case.json and
+  # rejects a malformed one, and an independent Python reader passes every case
+  # and fails, naming the case, when an expected edge is changed. Both controls,
+  # so a gate that passes everything shows up as broken.
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.12' }
+      - name: install check-jsonschema
+        run: pip install "check-jsonschema==0.35.0"
+      - name: positive control — every case.json validates against case.schema.json
+        run: check-jsonschema --schemafile conformance/case.schema.json conformance/cases/*/case.json
+      - name: negative control — a malformed case MUST be rejected
+        run: |
+          set +e
+          check-jsonschema --schemafile conformance/case.schema.json internal/conformance/testdata/invalid-case.json
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::the malformed case passed schema validation — the conformance schema gate is broken"
+            exit 1
+          fi
+      - name: Python reference reader unit tests
+        run: python3 -m unittest discover -s conformance/adapters/python -p '*_test.py' -v
+      - name: Python reference reader passes every case
+        run: python3 conformance/adapters/python/run.py
+      - name: negative control — a changed expected edge MUST fail, naming the case
+        run: |
+          work="$RUNNER_TEMP/cases"
+          cp -R conformance/cases "$work"
+          f="$work/6-relative-and-root-links/case.json"
+          sed -i 's|"to": "guide/oak.md"|"to": "guide/cork.md"|' "$f"
+          grep -q guide/cork.md "$f"
+          set +e
+          out=$(OKF_CASES_DIR="$work" python3 conformance/adapters/python/run.py 6-relative-and-root-links)
+          rc=$?
+          set -e
+          echo "$out"
+          if [ "$rc" -eq 0 ] || ! grep -q '^FAIL 6-relative-and-root-links' <<<"$out"; then
+            echo "::error::a changed expected edge did not fail the Python run — the runner is broken"
+            exit 1
+          fi
+
   # Proves the SHIPPED SKILLS work, not just the manifest. Installs the RELEASED
   # binary from the public install path and runs every command the four skills
   # document, end to end. The manifest gate proves plugin.json is well-formed;
@@ -295,6 +386,17 @@ jobs:
         # It runs from the checkout (the same file okfctl.dev serves from
         # site/public/) so a PR that changes the installer tests its own copy
         # rather than whatever was last deployed.
+        #
+        # GITHUB_TOKEN authenticates the installer's api.github.com fallback.
+        # The installer reads the latest tag from the github.com releases
+        # redirect first; when that page errors (it returns 5xx at times), the
+        # fallback is an unauthenticated API call that a shared runner IP can
+        # find rate-limited, and the job went red with "could not determine
+        # the latest version". The token is this run's read-only one
+        # (workflow permissions: contents: read), and the installer sends it
+        # only to api.github.com.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"

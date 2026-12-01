@@ -63,6 +63,18 @@ const (
 	// JudgmentMissingActor: a `timestamp` rename with no actor supplied and none
 	// inferable (§7). The consumer must supply `generated.by`.
 	JudgmentMissingActor JudgmentKind = "missing-actor"
+	// JudgmentSourceTitleConflict: a `# Citations` entry that names a
+	// different work (citationName) than the `title` its source already has
+	// (§5.1). The existing title is kept; the consumer decides. The resource
+	// is already in frontmatter, so this needs no §12.1 fallback and does not
+	// hold the version declaration.
+	JudgmentSourceTitleConflict JudgmentKind = "source-title-conflict"
+	// JudgmentSourceTitleUnnamed: a `# Citations` entry whose source has no
+	// `title` and whose text marks no work name (citationName). §5.1 title is
+	// a label for humans, the work's name; the full entry text is not one, so
+	// the title stays unset until the consumer names it. The resource is in
+	// frontmatter, so this does not hold the version declaration.
+	JudgmentSourceTitleUnnamed JudgmentKind = "source-title-unnamed"
 )
 
 // JudgmentItem is one thing the migrator refuses to guess. Path is the node it
@@ -72,6 +84,12 @@ type JudgmentItem struct {
 	Path    string       `json:"path"`
 	Kind    JudgmentKind `json:"kind"`
 	Context string       `json:"context"`
+	// Resource and Title are the resolution of a prose-citation item: the
+	// §5.1 resource (an absolute URL, a bundle path, or a scope descriptor)
+	// and the optional title its person supplies. The tool never fills
+	// them; a plan read back as MigrateOptions.Resolutions honors them.
+	Resource string `json:"resource,omitempty"`
+	Title    string `json:"title,omitempty"`
 }
 
 // GeneratedEdit is the planned §13.1 `timestamp` → `generated { by, at }`
@@ -87,9 +105,19 @@ type GeneratedEdit struct {
 // bundle-relative path kept relative per §6).
 type SourceEdit struct {
 	Resource string `json:"resource"`
-	// Title is the optional §5.1 label: the citation entry's own text, so the
-	// claim the author wrote beside the resource is carried across.
+	// Title is the optional §5.1 label ("a label for humans"): the cited
+	// work's name (citationName), never the entry's full text.
 	Title string `json:"title,omitempty"`
+	// ID is the §5.1 id the body cites the source by (CitationEntryIDs).
+	ID string `json:"id,omitempty"`
+}
+
+// SourceTitleEdit sets the optional §5.1 `title` of a `sources` entry that is
+// already listed by Resource and has no title. Title is the name of the work
+// (citationName) the matching `# Citations` entry cites.
+type SourceTitleEdit struct {
+	Resource string `json:"resource"`
+	Title    string `json:"title"`
 }
 
 // NodeMigration is the set of deterministic frontmatter edits planned for one
@@ -99,21 +127,48 @@ type NodeMigration struct {
 	Path      string         `json:"path"`
 	Generated *GeneratedEdit `json:"generated,omitempty"`
 	Sources   []SourceEdit   `json:"sources,omitempty"`
+	// Titles fill in the missing title of sources already listed in
+	// frontmatter with the cited work's name.
+	Titles []SourceTitleEdit `json:"titles,omitempty"`
 	// Paths are the v0.3 §6 rewrites of values that resolve only through the
 	// §12.1 bundle-root fallback.
 	Paths []PathEdit `json:"paths,omitempty"`
 	// Timestamps are the v0.3 §5 rewrites to the RFC 3339 form.
 	Timestamps []TimestampEdit `json:"timestamps,omitempty"`
+	// IDs set the §5.1 id of sources already listed in frontmatter.
+	IDs []SourceIDEdit `json:"ids,omitempty"`
+	// Footnotes are the §4.2 footnote definitions holding each converted
+	// entry's full text.
+	Footnotes []FootnoteEdit `json:"footnotes,omitempty"`
+	// Retitles shorten a title that holds its full citation entry to the
+	// work's name, once a footnote definition holds that text.
+	Retitles []SourceRetitleEdit `json:"retitles,omitempty"`
+	// Refs are the body citation references rewritten to footnotes.
+	Refs []RefEdit `json:"refs,omitempty"`
+	// RefKeys maps each body citation key to the id it is rewritten to; the
+	// renderer finds the planned Refs with it.
+	RefKeys map[string]string `json:"ref_keys,omitempty"`
+	// RemoveCitations removes the node's v0.1 `# Citations` section
+	// (§4.2, Appendix B) once every entry in it is recoverable from
+	// `sources` and footnote definitions (citationListLoss).
+	RemoveCitations bool `json:"remove_citations,omitempty"`
 }
 
 func (nm NodeMigration) hasEdits() bool {
-	return nm.Generated != nil || len(nm.Sources) > 0 || len(nm.Paths) > 0 || len(nm.Timestamps) > 0
+	return nm.Generated != nil || len(nm.Sources) > 0 || len(nm.Titles) > 0 || len(nm.Paths) > 0 || len(nm.Timestamps) > 0 ||
+		len(nm.IDs) > 0 || len(nm.Footnotes) > 0 || len(nm.Refs) > 0 || len(nm.Retitles) > 0 || nm.RemoveCitations
 }
 
 // EditCount is the number of deterministic edits planned for the node.
 func (nm NodeMigration) EditCount() int {
-	n := len(nm.Sources) + len(nm.Paths) + len(nm.Timestamps)
+	n := len(nm.Sources) + len(nm.Titles) + len(nm.Paths) + len(nm.Timestamps) + len(nm.IDs) + len(nm.Footnotes) + len(nm.Retitles)
+	for _, r := range nm.Refs {
+		n += r.Count
+	}
 	if nm.Generated != nil {
+		n++
+	}
+	if nm.RemoveCitations {
 		n++
 	}
 	return n
@@ -138,6 +193,10 @@ type MigratePlan struct {
 	ForceDeclare bool            `json:"force_declare,omitempty"`
 	Nodes        []NodeMigration `json:"nodes"`
 	Judgment     []JudgmentItem  `json:"judgment"`
+	// Resolved counts the prose-citation entries this plan converts from
+	// MigrateOptions.Resolutions. A resolution replayed after its apply
+	// converts nothing and is not counted. The plan file does not carry it.
+	Resolved int `json:"-"`
 }
 
 // DeclaresTarget reports whether applying the plan declares TargetVersion.
@@ -167,6 +226,11 @@ type MigrateOptions struct {
 	// remain. Those items then lose the §12.1 fallback that still carries
 	// them; the plan records the choice.
 	ForceDeclare bool
+	// Resolutions are prose-citation items with a Resource filled in,
+	// usually read back from an earlier plan file. Each entry they name
+	// converts with that resource (migrate_citation_resolve.go). One that
+	// matches no prose-citation item fails the plan.
+	Resolutions []JudgmentItem
 }
 
 // PlanMigration computes the migration plan to TargetOkfVersion for a loaded
@@ -190,7 +254,7 @@ func PlanMigration(b *Bundle, generatedBy string) (MigratePlan, error) {
 // bundle that declares 0.2 or earlier, or nothing, so declaring 0.3 first
 // would make a consumer drop those items.
 func PlanMigrationWith(b *Bundle, opts MigrateOptions) (MigratePlan, error) {
-	plan, err := planMigration(b, opts.GeneratedBy)
+	plan, err := planMigration(b, opts.GeneratedBy, opts.Resolutions)
 	if err != nil {
 		return plan, err
 	}
@@ -204,7 +268,12 @@ func PlanMigrationWith(b *Bundle, opts MigrateOptions) (MigratePlan, error) {
 	return plan, nil
 }
 
-func planMigration(b *Bundle, generatedBy string) (MigratePlan, error) {
+func planMigration(b *Bundle, generatedBy string, resolutions []JudgmentItem) (MigratePlan, error) {
+	resolved, err := resolutionIndex(resolutions)
+	if err != nil {
+		return MigratePlan{}, err
+	}
+	usedResolution := map[resolutionKey]bool{}
 	plan := MigratePlan{
 		TargetVersion:   TargetOkfVersion,
 		DeclaredVersion: b.DeclaredOkfVersion,
@@ -263,33 +332,170 @@ func planMigration(b *Bundle, generatedBy string) (MigratePlan, error) {
 			}
 		}
 
-		// Appendix B: body # Citations -> frontmatter sources. Only an entry
-		// that names exactly one follow-able resource is deterministic; a prose
-		// finding, or an entry with several resources, is a judgment item
-		// (§5.1 requires resource; never fabricate or pick one). Idempotence:
-		// skip a resource already present in the node's sources.
-		existing := existingSourceResources(n)
-		for _, item := range citationEntries(n.Body) {
-			src, ok := citationSource(item)
+		// Appendix B: body # Citations -> frontmatter sources. An entry that
+		// names exactly one follow-able resource becomes one source; one that
+		// names several becomes one source per resource (§5.1 allows one
+		// `resource` per source); a prose finding is a judgment item (§5.1
+		// requires resource; never fabricate one). Idempotence:
+		// a resource already present in the node's sources is not added
+		// again; its missing title is filled with the work's name instead.
+		existing := existingSourceTitles(n)
+		added := map[string]bool{}
+		entries := citationEntries(n.Body)
+		names := make([]map[string]bool, len(entries))
+		for i, item := range entries {
+			names[i] = citationNames(item)
+		}
+		att := make([]entryAttachment, len(entries))
+		srcIDs, _ := existingSourceIDs(n)
+		attached := map[string]bool{}
+		var retitle []retitleCandidate
+		deferred := map[string][]titleCall{}
+		attach := func(i int, res string) {
+			if linkRefDefRe.MatchString(entries[i]) {
+				// A link reference definition is no citation: it
+				// takes no id (planSourceIDs), so it must not hold
+				// the resource against the entry that cites it.
+				return
+			}
+			k := canonicalResource(res)
+			if attached[k] {
+				att[i] = entryAttachment{resource: res, duplicate: true}
+				return
+			}
+			attached[k] = true
+			att[i] = entryAttachment{resource: res, existingID: srcIDs[res]}
+		}
+		// §6.2/§12.1: a bare resource that resolves only from the bundle
+		// root is written `/`-rooted, the form its body link is rewritten
+		// to, so it resolves in the v0.3 bundle and a re-plan finds it.
+		rooted := rootedIn(b, rel)
+		splits := planCitationSplits(entries, rooted)
+		var held func(int) (noteSource, bool)
+		for i, item := range entries {
+			src, ok, fromID := citationSourceFrom(item)
 			res := src.Resource
+			// An identifier that another entry in the same list also names
+			// is a cross-reference ("attribution to arXiv:..."), not this
+			// entry's own document. Skipping it as already migrated would
+			// drop the entry with no source of its own, so it stays for
+			// judgment. Read from the body only, so a re-plan agrees.
+			if ok && fromID && citedElsewhere(names, i, canonicalResource(res)) {
+				ok = false
+			}
+			if held == nil {
+				srcs, defs := frontmatterSources(n.Frontmatter), footnoteDefsOutsideCitations(n.Body)
+				entryIDs := CitationEntryIDs(entries)
+				held = func(j int) (noteSource, bool) {
+					if linkRefDefRe.MatchString(entries[j]) {
+						return noteSource{}, false
+					}
+					return convertedSource(srcs, defs, entries[j], entryIDs[j].ID)
+				}
+			}
+			// §12: an entry a source's footnote already holds was
+			// converted on an earlier run. When that source carries
+			// another resource than the one this plan would attach (a
+			// URL now read past a line that used to cut the entry, or
+			// the first part of a split that used to be refused), the
+			// earlier conversion stands: converting again would hand a
+			// second source the same id.
+			if ok || splits[i] != nil {
+				own := rooted(res)
+				if !ok {
+					own = splits[i].parts[0].Resource
+				}
+				if s, isHeld := held(i); isHeld && canonicalResource(own) != canonicalResource(s.resource) && !resolutionWrote(rooted, own, s.resource) {
+					ok = false
+					splits[i] = nil
+				}
+			}
+			if !ok && splits[i] != nil {
+				att[i] = planSplitEntry(&plan, nm, rel, item, splits[i], existing, srcIDs, added)
+				for _, r := range append([]string{att[i].resource}, att[i].partResources()...) {
+					attached[canonicalResource(r)] = true
+				}
+				continue
+			}
+			if !ok {
+				// An entry whose text a source's footnote already holds
+				// was resolved on an earlier run; one the person resolves
+				// now takes the resource they wrote. Anything else stays
+				// for judgment (migrate_citation_resolve.go).
+				k := resolutionKey{rel, item}
+				if s, isHeld := held(i); isHeld {
+					// A resolution replayed after its apply agrees
+					// with the source; one that names another resource
+					// stays unused and fails the plan.
+					if r, isResolved := resolved[k]; isResolved && resolutionWrote(rooted, r.Resource, s.resource) {
+						usedResolution[k] = true
+					}
+					src, ok = SourceEdit{Resource: s.resource}, true
+					if t, has := lookupSourceTitle(existing, s.resource); has && t.has {
+						src.Title = t.title
+					}
+				} else if r, isResolved := resolved[k]; isResolved {
+					usedResolution[k] = true
+					plan.Resolved++
+					src, ok = SourceEdit{Resource: r.Resource, Title: r.Title}, true
+					if src.Title == "" {
+						src.Title, _ = citationName(entryText(item))
+					}
+				}
+				res = src.Resource
+			}
 			if !ok {
 				plan.Judgment = append(plan.Judgment, JudgmentItem{
 					Path: rel, Kind: JudgmentProseCitation, Context: item,
 				})
 				continue
 			}
-			// §6.2/§12.1: a bare resource that resolves only from the bundle
-			// root is written `/`-rooted, the form its body link is rewritten
-			// to, so it resolves in the v0.3 bundle and a re-plan finds it.
-			if r := b.ResolvePathField(rel, res); r.Kind == RefBundle && r.Form == FormRootFallback {
-				res = rootedURL(res, r.Path)
+			res = rooted(res)
+			if added[res] || added[canonicalResource(res)] {
+				attach(i, res)
+				continue // a second entry for a source this plan adds
 			}
-			if existing[res] {
-				continue // already migrated (idempotent)
+			if cur, ok := lookupSourceTitle(existing, res); ok {
+				attach(i, cur.resource)
+				if !att[i].duplicate && cur.has && cur.title != src.Title {
+					switch {
+					case isEntryText(cur.title, item):
+						retitle = append(retitle, retitleCandidate{entry: i, cur: cur, name: src.Title})
+						deferred[cur.resource] = []titleCall{}
+					case annotatedTitle(cur.title, item):
+						retitle = append(retitle, retitleCandidate{entry: i, cur: cur, name: src.Title, moved: true})
+						deferred[cur.resource] = []titleCall{}
+					}
+				}
+				// A source whose title may be shortened is decided once its
+				// final title is known (replayTitleCalls), so a re-plan of
+				// the result agrees with this plan.
+				if calls, ok := deferred[cur.resource]; ok {
+					deferred[cur.resource] = append(calls, titleCall{entry: item, cur: cur, name: src.Title})
+					continue
+				}
+				planSourceTitle(&plan, nm, existing, rel, item, cur, src.Title)
+				continue
+			}
+			attach(i, res)
+			if src.Title == "" && citationHasProse(item) {
+				plan.Judgment = append(plan.Judgment, JudgmentItem{
+					Path: rel, Kind: JudgmentSourceTitleUnnamed, Context: item,
+				})
 			}
 			nm.Sources = append(nm.Sources, SourceEdit{Resource: res, Title: src.Title})
-			existing[res] = true
+			added[res] = true
+			added[canonicalResource(res)] = true
 		}
+		if len(entries) > 0 {
+			ids := planSourceIDs(&plan, nm, n, rel, entries, att)
+			planRetitles(&plan, nm, n, rel, entries, ids, retitle)
+		}
+		replayTitleCalls(&plan, nm, existing, rel, deferred)
+	}
+	conflicts := replayedResolutions(b, resolved, usedResolution)
+	if err := unmatchedResolutions(resolved, usedResolution, conflicts); err != nil {
+		return MigratePlan{}, err
 	}
 
 	// v0.3 §6/§12.1 and §5 edits. Links are rewritten in every Markdown file
@@ -325,6 +531,18 @@ func planMigration(b *Bundle, generatedBy string) (MigratePlan, error) {
 		}
 		nm := nodeFor(rel)
 		nm.Paths, nm.Timestamps = paths, stamps
+	}
+
+	// §4.2, Appendix B: a node's `# Citations` list goes once its rendered
+	// bytes hold everything in it; otherwise it stays, reported. Decided last,
+	// on every edit planned above.
+	for _, rel := range sortedNodePaths(b) {
+		if n := b.Nodes[rel]; n.Frontmatter == nil || !citationsHeadRe.MatchString(n.Body) {
+			continue
+		}
+		if err := planCitationRemoval(&plan, b, rel, nodeFor(rel)); err != nil {
+			return MigratePlan{}, err
+		}
 	}
 
 	order := make([]string, 0, len(byPath))
@@ -457,10 +675,20 @@ func RenderMigration(root string, b *Bundle, nm NodeMigration) ([]byte, []byte, 
 	if err != nil {
 		return nil, nil, fmt.Errorf("migrate %s: %w", nm.Path, err)
 	}
+	if out, err = applySourceIDs(out, nm.IDs); err != nil {
+		return nil, nil, fmt.Errorf("migrate %s: %w", nm.Path, err)
+	}
+	out = renderSourceIDs(out, nm)
+	if out, err = applyTitleRewrites(out, nm.Retitles); err != nil {
+		return nil, nil, fmt.Errorf("migrate %s: %w", nm.Path, err)
+	}
 	if len(nm.Paths) > 0 || len(nm.Timestamps) > 0 {
 		if out, err = renderV03Node(b, nm.Path, out, nm); err != nil {
 			return nil, nil, fmt.Errorf("migrate %s: %w", nm.Path, err)
 		}
+	}
+	if nm.RemoveCitations {
+		out = removeCitationSection(b, nm.Path, out)
 	}
 	return raw, out, nil
 }
@@ -495,8 +723,10 @@ func RenderVersionMarkers(root string, plan MigratePlan) (map[string][2][]byte, 
 // keys that change are `timestamp` (removed) and `generated` / `sources`
 // (added, appended after the existing keys). Each edit re-checks the current
 // frontmatter first: the rename is skipped once `generated` exists or
-// `timestamp` is gone, and a source whose resource is already listed is not
-// added again, so a stale plan re-applied to a migrated file is a no-op.
+// `timestamp` is gone, a source whose resource is already listed is not
+// added again, and a title is set only on a source that is still untitled
+// (applySourceTitles), so a stale plan re-applied to a migrated file is a
+// no-op.
 // The edit is a splice (OKF v0.3
 // §4): every untouched entry keeps its bytes, and the body is preserved
 // verbatim. It
@@ -527,9 +757,9 @@ func renderMigratedNode(raw []byte, nm NodeMigration) ([]byte, error) {
 		}
 	}
 	if !rename && len(add) == 0 {
-		return raw, nil
+		return applySourceTitles(raw, nm.Titles)
 	}
-	return editFrontmatter(raw, func(root *yaml.Node) {
+	out, err := editFrontmatter(raw, func(root *yaml.Node) {
 		if rename {
 			removeKey(root, "timestamp")
 			setMapping(root, "generated", []kv{{"by", nm.Generated.By}, {"at", nm.Generated.At}})
@@ -538,6 +768,10 @@ func renderMigratedNode(raw []byte, nm NodeMigration) ([]byte, error) {
 			appendSources(root, add)
 		}
 	})
+	if err != nil {
+		return nil, err
+	}
+	return applySourceTitles(out, nm.Titles)
 }
 
 // kv is an ordered key/value pair for building a small mapping node.
@@ -575,6 +809,12 @@ func appendSources(mapping *yaml.Node, sources []SourceEdit) {
 	}
 	for _, s := range sources {
 		entry := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+		if s.ID != "" {
+			entry.Content = append(entry.Content,
+				&yaml.Node{Kind: yaml.ScalarNode, Value: "id"},
+				idScalar(s.ID),
+			)
+		}
 		entry.Content = append(entry.Content,
 			&yaml.Node{Kind: yaml.ScalarNode, Value: "resource"},
 			scalarValue(s.Resource),
@@ -642,15 +882,14 @@ func sourcesSequence(mapping *yaml.Node) *yaml.Node {
 	return nil
 }
 
-// existingSourceResources returns the set of resources already present in a
-// node's frontmatter `sources`, so a re-plan on an already-migrated node does
-// not re-add them (idempotence).
-func existingSourceResources(n *Node) map[string]bool {
-	out := map[string]bool{}
-	for _, s := range n.Sources() {
-		out[s.Resource] = true
+// citedElsewhere reports whether an entry other than skip names key.
+func citedElsewhere(names []map[string]bool, skip int, key string) bool {
+	for j, n := range names {
+		if j != skip && n[key] {
+			return true
+		}
 	}
-	return out
+	return false
 }
 
 // bumpVersionMarkers declares target in the bundle-root index.md (§8.1, §12)
@@ -680,7 +919,7 @@ func bumpOkfSidecar(root, target string) error {
 func renderOkfSidecar(root, target string) ([]byte, []byte, error) {
 	abs := filepath.Join(root, ".okf")
 	if escapesBundleRoot(root, abs) { // §3.2 rule 5, §11.2
-		return nil, nil, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read (OKF §3.2, §11.2)", ".okf")
+		return nil, nil, fmt.Errorf("%s is a symlink that resolves outside the bundle root; not read", ".okf")
 	}
 	data, err := os.ReadFile(abs) //nolint:gosec // G304: reading the user's own bundle .okf sidecar
 	if err != nil {

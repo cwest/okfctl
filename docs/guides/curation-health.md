@@ -1,167 +1,345 @@
 # Curation health: `lint`, `analyze`, and `--strict` in CI
 
-## `lint`—curation-health findings
+If your bundle lives in git, CI can flag the things a reader trips over, like a
+link to a file that moved, a note that mentions a topic and never links to it,
+and a node with no source behind it. `validate`
+won't flag any of that (a bundle with a broken link is still valid OKF), but
+three other commands will. `lint` checks links and frontmatter. `eval
+transparency` checks that each node says where its facts came from. `analyze`
+lists what the bundle is missing. By the end you'll know which of them belong in
+CI and which one is a to-do list.
 
-`okfctl lint <dir>` reports curation-health findings (orphans, missing
-cross-references, broken internal links, coverage gaps, type and tag hygiene,
-and the OKF v0.3 §5 frontmatter checks below). It's **advisory by default**
-(exits 0 even with findings); `--strict` exits nonzero on any finding, so wire
-`lint --strict` into CI as a gate. `--coverage-threshold N` tunes the
-coverage-gap check (default 3). `lint` never mutates the bundle.
+## One bundle, three checks
 
-`broken-link` covers body links and the §6.2 path fields (`sources[].resource`,
-`superseded_by`, and the rest), resolved by the §6 rules: a leading `/` from the
-bundle root, anything else from the file's own directory. In a bundle that
-declares 0.2 or earlier, or no version, a bare value that only resolves from the
-root still counts as resolved (§12.1). The "did you mean" hint names the
-candidate in a form that resolves from the linking file.
+The examples all use one bundle, `mykb`, with four nodes. Each node has
+something wrong with it:
 
-`tag-hygiene` works like `type-hygiene` on `tags`: it reports spellings that fold
-to one tag (`Wine`, `wine`, `wines`; `run-book`, `runbook`), with a per-node count
-for each, most common first. A plural folds onto its singular only when the
-singular is itself a tag in the bundle. The fold is a heuristic, so review a
-finding before you normalize.
+```text
+mykb/index.md
+mykb/log.md
+mykb/notes/body.md      epistemic: verifed (a typo), no sources
+mykb/wine/acidity.md    type: reference (lowercase), status: retired
+mykb/wine/legs.md       links to body.md, which isn't in wine/; timestamp has no time zone
+mykb/wine/oak.md        mentions acidity without linking to it
+```
 
-Four checks report frontmatter that OKF v0.3 still accepts but consumers read
-differently than the author probably meant. None of them fails `validate`:
+Each directory also has an `index.md` that lists its nodes. Start with
+`validate`, then `lint`:
 
-| check | finding |
-|---|---|
-| `timestamp-form` | a §5 timestamp (`generated.at`, `verified[].at`, `stale_after`, `sources[].last_modified`, `usage_window`) that isn't an RFC 3339 date-time with an offset or a full-date. An unparseable `stale_after` reads as stale. |
-| `verified-event` | a `verified` event missing `by` or `at`; consumers ignore it (§5.2) |
-| `superseded-by` | a `superseded_by` that resolves to no concept, or is set on a concept that isn't `deprecated` (§5.4) |
-| `status-lifecycle` | a `status` outside `draft`, `stable`, `deprecated`; the concept isn't stable and filters to current knowledge drop it (§5.4) |
+<!-- transcript: setup
+$ cp -R "$TRANSCRIPT_FIXTURES/curation-health/mykb" mykb
+-->
+```text
+$ okfctl validate mykb
+OK: bundle conforms to the OKF spec floor
+$ okfctl lint mykb
+type-hygiene: near-duplicate type values likely refer to one type: Reference, reference
+status-lifecycle: wine/acidity.md has status "retired", which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
+broken-link: wine/legs.md links to body.md which resolves to no node; did you mean /notes/body.md?
+missing-xref: wine/legs.md mentions "Body" but does not link to notes/body.md
+timestamp-form: wine/legs.md generated.at = "2026-06-20 10:00:00" is not an OKF timestamp (an RFC 3339 date-time with an offset, e.g. "2026-06-30T14:00:00Z", or a full-date, e.g. "2026-06-30"); a date-time without an offset is not valid
+missing-xref: wine/oak.md mentions "Acidity" but does not link to wine/acidity.md
+6 lint finding(s)
+```
 
-`source-missing-resource` reports a `sources` entry with no `resource`. §5.1
-requires one, so consumers ignore the entry (§11.2 rule 3).
+Notice that `validate` passed. To the OKF spec a bundle is valid as long as its
+frontmatter parses and its `index.md` and `log.md` files follow the format. The
+spec also tells tools never to reject a bundle over a broken link or an unknown
+`status` value
+([the spec's conformance rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#111-bundle-conformance)).
+Each of the six things `lint` reported is a curation problem.
 
-`okfctl analyze <dir>` reports where a bundle is *weak* rather than *wrong*:
-freshness, clusters, gaps, connectivity, and structure. Where `lint` asks "is
-anything broken?", `analyze` asks "where is this corpus thin?".
+Plain `lint` still exits 0 and won't fail a build. Add `--strict` and the same
+findings exit 1. Here the findings go to `/dev/null` to leave just the exit
+status to look at:
+
+```text
+$ okfctl lint --strict mykb > /dev/null; echo "exit status: $?"
+okfctl: 6 lint finding(s)
+exit status: 1
+```
+
+Put `lint --strict` in CI. Neither form ever changes a file.
+
+## Reading the `lint` findings
+
+Start with `broken-link`. `legs.md` lives in `wine/` and links to `body.md`.
+okfctl reads a link with no leading `/` from the directory its file is in, and
+this one points at `wine/body.md`, and there's no such file. (A leading `/`
+means the bundle root.) The hint offers a version of the link that works from
+where it sits, `/notes/body.md`. Path fields in frontmatter get the same check,
+for example `sources[].resource` and `superseded_by`.
+
+`lint` calls a link broken only if a node with that file name lives somewhere
+else in the bundle, most likely after a move or typo. Links to nodes no one
+has written are things to fill in later. `lint` says nothing about them, and
+`analyze` lists them (you'll see one below).
+
+OKF 0.2 read a bare link from the bundle root. okfctl reads every link from
+its own folder, whatever version the bundle declares, so in an older bundle a
+link that works only from the root shows up here as broken.
+[`okfctl migrate`](migrating.md) adds the leading `/` to each one. Path fields
+keep the old reading: for a bundle that declares 0.2 or older, or no version
+at all, `lint` still accepts a path field that works only from the root.
+
+The two `missing-xref` lines are simpler. `oak.md` says "acidity" and `legs.md`
+says "body", and neither one links to the node with that title. Add the links.
+
+`type-hygiene` caught `Reference` and `reference`, two spellings that probably
+mean one type. OKF lets you name types however you like. `lint` won't guess
+which one you meant and only tells you there are two. Its sibling `tag-hygiene`
+does the same for `tags`, counting `run-book`, `run_book`, and `runbook` as one
+tag, and a plural as its singular if the singular is also a tag in the bundle.
+They're guesses. You decide.
+
+`status-lifecycle` is about `acidity.md`. There are three values for `status` in
+the spec (`draft`, `stable`, and `deprecated`), and anything else means the node
+isn't stable. Tools that show only current knowledge leave it out. If "retired"
+was meant as a confidence grade, like "verified", it goes in `epistemic`.
+
+`timestamp-form` caught `2026-06-20 10:00:00`. It has no time zone, and ten in
+the morning in Tokyo and in Chicago are hours apart. Write
+`2026-06-20T10:00:00Z` or just the date. `lint` reads each timestamp field the
+spec defines this way, and a `stale_after` it can't parse makes the node count
+as stale.
+
+The [table at the end](#every-lint-check) lists the checks this bundle never
+tripped.
+
+## `eval transparency`: can a reader tell where this came from?
+
+Where `lint` looks at structure, `eval transparency` looks at provenance. It
+asks two things of each node: is there a grade (how sure the author is), and
+does it cite at least one source?
+
+<!-- transcript: exit 1 okfctl eval transparency --strict mykb -->
+```text
+$ okfctl eval transparency mykb
+grade-vocabulary: notes/body.md has epistemic: "verifed", an off-vocabulary value carried by only 1 node(s) (likely a typo/drift)
+uncited: notes/body.md carries no citations (no sources, no # Citations, no internal reference)
+grade-missing: wine/legs.md carries no epistemic or authority grade (provenance is invisible)
+uncited: wine/legs.md carries no citations (no sources, no # Citations, no internal reference)
+4 transparency finding(s)
+$ okfctl eval transparency --strict mykb
+grade-vocabulary: notes/body.md has epistemic: "verifed", an off-vocabulary value carried by only 1 node(s) (likely a typo/drift)
+uncited: notes/body.md carries no citations (no sources, no # Citations, no internal reference)
+grade-missing: wine/legs.md carries no epistemic or authority grade (provenance is invisible)
+uncited: wine/legs.md carries no citations (no sources, no # Citations, no internal reference)
+4 transparency finding(s)
+okfctl: 4 transparency finding(s)
+```
+
+Look at which nodes show up. Oak and acidity each have `epistemic: verified` and
+a source, and they're not on the list. Legs has neither. Body cites nothing and
+has its grade misspelled. Add `--strict` and the four lines stay the same, but
+the command exits 1.
+
+OKF has no fixed list of grades. okfctl makes one from your bundle out of any
+value at least two nodes use (`--grade-vocabulary-floor`, default 2). Two nodes
+here say `verified`, and the lone `verifed` stands out as a likely typo. One
+more check, `citation-unresolved`, fires if a node cites a node in the bundle
+that doesn't exist.
+
+`eval transparency` never opens a web link. It works offline. Add `--json` to
+feed the findings to a script.
+
+### Checking whether the content is right
+
+okfctl can't tell whether a claim matches its source. `eval sample` writes a
+worksheet for a person, or a model you run yourself, to check that. The
+[trust evaluation guide](trust-evaluation.md) covers both `eval` commands in
+full: every check, the trust tier, and how to read and fill in the worksheet.
+
+## `analyze`: where is the bundle thin?
+
+`analyze` is the report to read when you sit down to improve a bundle. It never
+fails a build. Most sections in this run say `✓ none`, and the ones with entries
+are your to-do list.
+
+```text
+$ okfctl analyze mykb
+# OKF Corpus Analysis
+
+4 node(s), 0 internal link(s). Aging threshold: 180d.
+
+## Coverage gaps — dangling forward-links (research opportunities)
+  - wine/legs.md → missing: body.md
+
+## Coverage gaps — thin nodes (need expansion)
+  - notes/body.md (2 lines)
+  - wine/acidity.md (2 lines)
+  - wine/legs.md (2 lines)
+  - wine/oak.md (2 lines)
+
+## Coverage gaps — uncited nodes (need sourcing)
+  - notes/body.md
+  - wine/legs.md
+
+## Coverage gaps — single-citation nodes (corroborate)
+  - wine/acidity.md
+  - wine/oak.md
+
+## Coverage gaps — known terms with no node (delegated to lint)
+  ✓ none
+
+## Epistemic grade distribution (observational — not a gate)
+  - verified: 2
+  - verifed: 1
+  (1 node(s) with no epistemic key)
+
+## Lifecycle — status distribution (observational — not a gate)
+  - stable: 3
+  - retired: 1 (not a status the spec defines; not stable)
+  (1 node(s) excluded from current knowledge: status not stable)
+  - wine/acidity.md (status: retired)
+
+## Stale — past stale_after or malformed stale_after
+  ✓ none
+
+## Aging — not reviewed in 180 days, or undated (advisory, not staleness)
+  - notes/body.md (age: n/a, basis: (none))
+  - wine/acidity.md (age: n/a, basis: (none))
+  - wine/legs.md (age: n/a, basis: (none))
+  - wine/oak.md (age: n/a, basis: (none))
+
+## Time-sensitive — marked bodies aged past the gate (re-verify claims)
+  ✓ none
+
+## Connectivity — orphan nodes (wire into the graph)
+  ✓ none
+
+## Connectivity — weakly-linked nodes
+  - notes/body.md (out:0 in:1)
+  - wine/acidity.md (out:0 in:1)
+  - wine/legs.md (out:0 in:1)
+  - wine/oak.md (out:0 in:1)
+
+## Clusters — synthesis-overview candidates
+  ✓ none
+
+## Structure — duplicate/near-duplicate titles (merge candidates)
+  ✓ none
+
+## Structure — near-duplicate slugs (rename/merge candidates)
+  ✓ none
+
+---
+17 actionable signal(s) across all dimensions.
+```
+
+Some of this repeats what you've seen. The dangling link is the one `lint`
+reported, and the uncited nodes are the ones `eval` found. The rest is new:
+
+- All four nodes are under 15 lines (`--thin-lines`), and each is flagged thin.
+- Acidity and oak each cite one source. Each could use a second source to back it up.
+- No node records when anyone last checked it. All four show up under Aging
+  as undated (`--aging-days`, default 180).
+- The header says `0 internal link(s)` because no node links to another node.
+  Each node still shows `in:1` all the same. The entry in its
+  directory's `index.md` counts as a link, and that's also why no node is an orphan.
+
+## Put it in CI
+
+```sh
+okfctl validate --strict ./mykb              # valid OKF, and dates agree with git
+okfctl index check ./mykb                    # every index.md is current
+okfctl lint --strict ./mykb                  # broken links, hygiene, frontmatter
+okfctl eval transparency --strict ./mykb     # every node graded and cited
+```
+
+Each line exits 1 when it finds something. The
+[index and freshness guide](index-and-freshness.md) explains the first two.
+
+## What every command skips
+
+A bundle can sit in a directory with files that aren't knowledge, like a
+`README.md` and a `node_modules` directory from a docs build. Add the two to a copy
+of the bundle and run `validate`:
+
+```text
+$ cp -R mykb skipped
+$ mkdir -p skipped/node_modules/pkg
+$ cp skipped/wine/oak.md skipped/node_modules/pkg/oak.md
+$ echo '# Scratch notes' > skipped/README.md
+$ okfctl validate skipped
+note: skipped 1 vendored/derived directory (node_modules); pass --no-ignore to include them
+warning README.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
+OK: bundle conforms to the OKF spec floor
+```
+
+The two lines ahead of `OK` name what got left out. Each command that walks a
+bundle (`validate`, `lint`, `analyze`, `eval`, `search`, [`graph export`](graph.md),
+`index build`, and `index check`) skips the two kinds of file.
+
+The spec leaves out two kinds of file
+([what the spec counts as part of a bundle](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#32-concepts-assets-and-other-files)).
+A file or directory whose name starts with `.` isn't part of the bundle, and
+okfctl never reads `.git`, `.venv`, or `.drafts/`. Any `.md` file with no
+frontmatter, or no `type`, isn't a node either. Most `README.md` and `AGENTS.md`
+files fall in that group. They stay out of the link graph, lint, the index, and
+search. `validate` warns about them and passes.
+
+okfctl also skips some directories by name, at any depth. They tend to
+hold Markdown that tools generated or downloaded: `node_modules`, `venv`, `env`,
+`__pycache__`, `site-packages`, `vendor`, `target`, `dist`, and `build`. If you
+really did write notes in a directory called `build`, pass `--no-ignore`. okfctl
+then walks everything except dot directories. It doesn't read `.gitignore`, and
+there's no config file for this list.
 
 ## Semantic lint (`lint --semantic`)
 
-`okfctl lint <dir> --semantic` adds two similarity-driven checks. It requires an
-index built by `okfctl-search index build`; **no embedding model is needed to
-lint**, because core only ever *reads* an index.
+Plain `lint` asks if anything links to a node. `lint --semantic` asks which nodes
+are about the same topic and still don't link to each other. To answer that it
+reads a semantic index (a file the `okfctl-search` plugin builds) that places
+each node by meaning. The [search guide](search.md) shows how to build one. With
+no index, `--semantic` fails:
 
-Structural lint asks *"is anything linked to this?"*. Semantic lint asks *"is
-anything even about the same thing?"*—the curation question the graph alone
-can't answer:
-
-| check | finding | reads as |
-|---|---|---|
-| `similar-unlinked` | two nodes scoring ≥ `--similarity-threshold` (default `0.80`) with **no link in either direction** | *"these cover the same ground and don't reference each other—missing cross-reference?"* |
-| `no-semantic-neighbors` | a node whose **best** neighbor falls below `--isolation-floor` (default `0.20`) | *"nothing in the corpus is close to this—dead concept, or missing context?"* |
-
-```sh
-okfctl-search index build ./my-bundle     # the plugin builds (needs a model)
-okfctl lint ./my-bundle --semantic        # core reads (needs none)
+<!-- transcript: exit 1 okfctl lint --semantic mykb -->
+```text
+$ okfctl lint --semantic mykb
+okfctl: no semantic index at mykb/.okfctl/index.db: run 'okfctl-search index build mykb' first
 ```
 
-Three deliberate behaviors:
+It exits 1 and doesn't fall back to the plain checks. CI can't pass while
+the semantic checks never ran. Build the index with the plugin, then lint:
 
-- **Opt-in.** Without `--semantic`, output is unchanged and the index is never
-  read.
-- **A missing index is an error, not a silent skip**—it names `okfctl-search
-  index build`. A quiet structural-only fallback would let CI believe semantic
-  checks ran when they didn't.
-- **Index drift is surfaced.** Nodes added since the last `index build` produce
-  one `stale-index` finding listing them, so a partial pass never reads as a
-  clean one.
+```sh
+okfctl-search index build ./mykb
+okfctl lint --semantic ./mykb
+```
 
-Findings are only as meaningful as the embedder that built the index. With the
-default `hash` embedder, `similar-unlinked` effectively means "shares
-vocabulary"; with `--embedder model2vec` it means genuinely related subject
-matter. Build the index with `model2vec` if you intend to act on these findings.
-See the [search guide](search.md) for embedder setup.
+The semantic pass adds two checks:
 
-## `eval`—TACA-style trustworthiness
-
-`validate` and `lint` check **format**; `eval` is the first machine gate that
-touches **trust**. TACA decomposes node trust into four dimensions—**T**ransparency, **A**ccuracy, **C**alibration, **A**lignment—and `eval`
-scores them as far as a pure-Go, offline, no-model tool can. Only Transparency is
-machine-decidable without a model or the network; the other three are *scaffolded*
-for a human or an out-of-band LLM judge, never auto-graded.
-
-### `eval transparency`—the gate
-
-Deterministic and offline, mirroring `lint`: advisory (exit 0) by default,
-`--strict` to fail CI, `--json` for tooling. Four checks:
-
-| check | meaning |
+| check | finding |
 |---|---|
-| `grade-missing` | a node carries no `epistemic` **and** no `authority` grade |
-| `grade-vocabulary` | a grade value is off-vocabulary for the corpus (a likely typo/drift) |
-| `uncited` | a node carries no citations of any kind (no `sources`, no `# Citations`, no internal reference) |
-| `citation-unresolved` | an internal citation resolves to no node in the bundle |
+| `similar-unlinked` | two nodes scoring at or above `--similarity-threshold` (default `0.80`) with no link in either direction |
+| `no-semantic-neighbors` | a node whose best neighbor scores below `--isolation-floor` (default `0.20`) |
 
-The grade vocabulary is **derived from the corpus**, not hardcoded: a value
-carried by at least `--grade-vocabulary-floor` nodes (default 2) counts as the
-vocabulary; rarer values are flagged as drift. This catches the one-off typo
-(`authority: high`) without inventing an enum the OKF spec deliberately leaves
-open. External `http(s)` citations are out of scope—verifying them needs the
-network (that's the sampler / human pass, see the `verifying-citation-link-fit`
-discipline).
+Add nodes after the last `index build` and `lint --semantic` lists them in one
+`stale-index` finding.
 
-```sh
-okfctl eval transparency --strict ./bundles/knowledge   # CI gate
-okfctl eval transparency --json ./bundles/knowledge     # tooling
-```
+The findings are only as good as the index. With the default `hash` embedder
+the index compares words, and `similar-unlinked` means two nodes use the same
+vocabulary. Build it with a language model (`--embedder model2vec`) and it
+compares meaning. Use the model if you mean to act on the findings.
 
-Wire it alongside `validate --strict` and `lint --strict` as a third
-conformance gate.
+## Every lint check
 
-### `eval sample`—the spot-check scaffold
+| check | what it reports |
+|---|---|
+| `broken-link` | a link or path field that points at no node, when a node with that name exists elsewhere |
+| `missing-xref` | a node that mentions another node's title without linking to it |
+| `type-hygiene` | two `type` values that differ only in case or separators |
+| `tag-hygiene` | two tags that differ only in case, separators, or plural |
+| `status-lifecycle` | a `status` other than `draft`, `stable`, or `deprecated` |
+| `timestamp-form` | a timestamp with no time zone, or one that won't parse |
+| `orphan` | a node nothing links to; an entry in `index.md` or `log.md` counts as a link |
+| `coverage-gap` | a term at least three nodes mention (`--coverage-threshold`) that has no node of its own |
+| `verified-event` | a `verified` entry missing `by` or `at`; tools ignore it |
+| `superseded-by` | a `superseded_by` that points at nothing, or sits on a node that isn't `deprecated` |
+| `source-missing-resource` | a `sources` entry with no `resource`; tools skip it |
+| `spec-version` | a node with its own `okf_spec_version`; the version belongs only on the root `index.md` |
+| `footnote-definition` | a footnote label defined twice in one node, or a definition with no text |
+| `footnote-ref-repeat` | one label twice in a run of adjacent footnote refs, like `[^2][^3][^3]`; labels match case-insensitively, and the same label in two runs with text between them is fine |
 
-Selects a sample of nodes and emits a structured eval-set for the three
-dimensions okfctl can't automate. It computes **no truth verdict**—it
-pre-populates every field it can extract (title, description, grades, sources,
-candidate claims) and leaves the judgment slots empty for a reviewer to fill in.
-
-```sh
-# A worksheet for 5 random nodes (deterministic, seeded)
-okfctl eval sample --sample 5 --format md ./bundles/knowledge
-
-# Machine eval-set for nodes changed on this branch (the curation/CI hook)
-okfctl eval sample --changed-since origin/main ./bundles/knowledge
-```
-
-`--changed-since` is the curation hook: a pre-merge job runs
-`eval transparency --strict` as the gate and `eval sample --changed-since` to
-drop a spot-check worksheet on the touched nodes. A periodic
-`eval sample --sample N` draws a re-verification sample to measure Calibration
-(do our `VERIFIED` labels hold up on re-check?) over time.
-
-## Skipping vendored and derived directories
-
-Every command that walks a bundle (`validate`, `lint`, `analyze`, `search`,
-`graph export`, `index build`/`check`) prunes vendored and derived directories
-by default—a Python virtualenv (`venv`), `node_modules`, a `vendor/` tree, or
-a build-output dir (`dist`, `build`, `target`, …) sitting under the bundle root
-holds `.md` files nobody authored as knowledge, and walking them pollutes every
-report. The prune is by directory **base name** at any depth (see
-`DefaultSkipDirs`), applied once in the loader so all commands share identical
-scope, and it never touches the bundle root itself.
-
-Two other exclusions come from the spec, not from this list (OKF v0.3 §3.2):
-
-- Files and directories whose names start with `.` (`.git`, `.venv`,
-  `.draft.md`, `.hidden/`) are not part of the bundle. They are never read,
-  `--no-ignore` does not bring them back, and they are not announced.
-- A `.md` file with no frontmatter or no `type` (a `README.md`, an
-  `AGENTS.md`) is not a concept. It is not a graph, lint, index, or search
-  subject, and `validate` prints a warning for it without failing.
-
-Two guardrails keep this from silently eating your work:
-
-- **`--no-ignore`** restores the full walk on any of those commands, so a
-  directory whose name happens to match the skip list (real content you
-  deliberately authored there) is always recoverable.
-- The skip is **never silent**: when the walk prunes anything, the command
-  prints a note to **stderr** naming the skipped directories and pointing at
-  `--no-ignore`.
-
-This is a built-in default, not a policy read from config—`okfctl` deliberately
-doesn't consult `.gitignore` (curation scope and version-control scope are
-different questions) and needs no `.okfctlignore` to be usable on a real tree.
+`okfctl lint --help` lists all the flags.

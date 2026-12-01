@@ -1,0 +1,19 @@
+{
+  "id": "12.1-body-link-v0.2-no-fallback",
+  "spec": [
+    "§6 rule 3",
+    "§6.1",
+    "§12.1"
+  ],
+  "kind": "consumer",
+  "description": "The bundle declares okf_version 0.2. A nested concept links to the bare target oak.md, which exists only at the bundle root. §12.1 names the bundle-root fallback for path fields only, so the link resolves from the file's directory, is broken, and makes no edge.",
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "guide/wine.md",
+      "oak.md"
+    ],
+    "edges": []
+  }
+}

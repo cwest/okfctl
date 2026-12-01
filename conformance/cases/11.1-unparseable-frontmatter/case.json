@@ -1,0 +1,18 @@
+{
+  "id": "11.1-unparseable-frontmatter",
+  "spec": [
+    "§4",
+    "§11.1 rule 1"
+  ],
+  "kind": "consumer",
+  "description": "A .md file's frontmatter block does not parse as a YAML mapping (an unclosed flow sequence), so the bundle is not conformant under §11.1 rule 1 and the violation names that file.",
+  "expect": {
+    "conformant": false,
+    "violations": [
+      {
+        "file": "wine.md",
+        "rule": "§11.1 rule 1"
+      }
+    ]
+  }
+}

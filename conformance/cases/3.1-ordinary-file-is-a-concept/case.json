@@ -1,0 +1,29 @@
+{
+  "id": "3.1-ordinary-file-is-a-concept",
+  "spec": [
+    "§3.2 rule 1",
+    "§6.1",
+    "§6.4"
+  ],
+  "kind": "consumer",
+  "description": "Control for 3.1-reserved-files-not-concepts. A sibling .md file with an ordinary name and a type is a concept, and a link to it is an edge.",
+  "control_for": [
+    "3.1-reserved-files-not-concepts",
+    "3.1-reserved-file-with-type-is-not-a-concept"
+  ],
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "guide/notes.md",
+      "guide/wine.md"
+    ],
+    "edges": [
+      {
+        "from": "guide/wine.md",
+        "to": "guide/notes.md",
+        "via": "link"
+      }
+    ]
+  }
+}
