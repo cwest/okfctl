@@ -76,7 +76,7 @@ func TestValidateStrict_Section9_LegacyBulletInsideGroupThenLogAppend(t *testing
 	if err == nil {
 		t.Fatalf("§9: validate --strict must fail on a legacy bullet inside a date group; out=%q", out)
 	}
-	if !strings.Contains(out, "FAIL log.md: log has legacy dated bullets not grouped under date headings (§9)") {
+	if !strings.Contains(out, "FAIL log.md: log has legacy dated bullets not grouped under date headings; run `okfctl log append` to regroup") {
 		t.Errorf("§9: expected the legacy-bullet finding; out=%q", out)
 	}
 

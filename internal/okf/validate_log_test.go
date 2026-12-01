@@ -309,7 +309,7 @@ func TestValidate_Issue176ReproBundle(t *testing.T) {
 // under ISO 8601 date headings). The real corpus case: a merge left two
 // `- 2026-11-27 — …` bullets inside `## 2026-11-26`, and validate passed it.
 
-const legacyBulletsMsg = "log has legacy dated bullets not grouped under date headings (§9); run `okfctl log append` to regroup"
+const legacyBulletsMsg = "log has legacy dated bullets not grouped under date headings; run `okfctl log append` to regroup"
 
 func TestValidate_Section9_LegacyBulletAfterHeadingFails(t *testing.T) {
 	dir := t.TempDir()
