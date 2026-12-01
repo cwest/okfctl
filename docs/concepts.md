@@ -124,6 +124,13 @@ and
 require no more. Everything else okfctl checks is advice. You pick which of it fails
 CI.
 
+If you're writing your own OKF reader, the
+[conformance suite](https://github.com/cwest/okfctl/blob/main/conformance/README.md)
+in the okfctl repo tells you what it has to find in a bundle. Each case is a
+small bundle plus the concepts, links and findings the spec requires, cited to
+the clause that settles it. A short adapter runs the cases in any language,
+and okfctl runs every case in its own tests.
+
 ## okfctl writes `index.md` and `log.md` for you
 
 ```text
