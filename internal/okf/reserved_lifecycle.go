@@ -22,6 +22,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // normalizeEOL folds CRLF to LF so a CRLF-checked-out reserved file (Windows
@@ -98,13 +100,16 @@ func indexDir(rel string) string {
 }
 
 // dirTitle derives a human title for a directory that has no index.md of its
-// own: the base name, first letter upper-cased. e.g. "wine/red" -> "Red".
+// own: the base name, first rune upper-cased. e.g. "wine/red" -> "Red",
+// "über" -> "Über". The first rune, not the first byte, is converted so a
+// multi-byte initial stays valid UTF-8.
 func dirTitle(dir string) string {
 	base := path.Base(dir)
 	if base == "" || base == "." {
 		return dir
 	}
-	return strings.ToUpper(base[:1]) + base[1:]
+	r, size := utf8.DecodeRuneInString(base)
+	return string(unicode.ToUpper(r)) + base[size:]
 }
 
 // IndexDirs returns the sorted bundle-relative directories that should carry an
