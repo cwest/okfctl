@@ -83,9 +83,11 @@ func TestConformance_PlanMove_Section6_V03RootRelativeBareLinkIsNotInbound(t *te
 	}
 }
 
-// §12.1: in an undeclared bundle, a bare link written from the bundle root
-// resolves via the fallback and keeps its root-relative spelling on move.
-func TestConformance_PlanMove_Section12_1_LegacyRootRelativeLinkRewritten(t *testing.T) {
+// §12.1 names the bundle-root fallback for path fields only. In an undeclared
+// bundle, a bare link written from the bundle root does not resolve (§6 rule
+// 3), so it is not an inbound link and move leaves it untouched, the same as in
+// a 0.3 bundle.
+func TestConformance_PlanMove_Section12_1_LegacyRootRelativeBareLinkIsNotInbound(t *testing.T) {
 	_, b := mkMoveBundle(t, map[string]string{
 		"wine/foo.md": nodeSrc("Foo"),
 		"red/b.md":    nodeSrc("B") + "See [x](wine/foo.md).\n",
@@ -94,9 +96,8 @@ func TestConformance_PlanMove_Section12_1_LegacyRootRelativeLinkRewritten(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, ok := findRewrite(rw, "red/b.md")
-	if !ok || r.New != "cellar/foo.md" {
-		t.Fatalf("§12.1: legacy root-relative link must be rewritten root-relative; got %+v", rw)
+	if len(rw) != 0 {
+		t.Fatalf("§12.1: a bare body link gets no bundle-root fallback, so it is not inbound; got %+v", rw)
 	}
 }
 

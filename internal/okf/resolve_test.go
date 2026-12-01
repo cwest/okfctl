@@ -294,22 +294,72 @@ func TestConformance_ResolvePathField_Section6_2_FileRelativeWinsOverFallback(t 
 	}
 }
 
-// §12.1 names the bundle-root fallback for path fields. okfctl applies the same
-// fallback to body links in a bundle declaring 0.2 or earlier, or no version:
-// earlier okfctl resolved bare links root-first and `node mv` preserved that
-// form, so a legacy bundle's root-relative bare links keep resolving. The
-// fallback never rejects anything, and the file-relative target always wins.
-func TestConformance_ResolveLink_Section12_1_LegacyLinkFallsBackToRoot(t *testing.T) {
-	b := mkResolveBundle(t, map[string]string{
+// legacyLinkFixture is a bundle where sub/x.md holds a bare body link and
+// sub/p.md a bare path field, both naming z/y.md, which resolves only from the
+// bundle root. index "" leaves the version undeclared (no index.md).
+func legacyLinkFixture(index string) map[string]string {
+	files := map[string]string{
 		"z/y.md":   rdoc("Y", "", "y"),
 		"sub/x.md": rdoc("X", "", "See [y](z/y.md)."),
-	})
-	r := b.ResolveLink("sub/x.md", "z/y.md")
-	if !r.Exists || r.Path != "z/y.md" || r.Form != FormRootFallback {
-		t.Fatalf("§12.1 legacy link: want root fallback z/y.md; got %+v", r)
+		"sub/p.md": rdoc("P", "computation: z/y.md\n", "p"),
 	}
-	if !hasEdge(b, "sub/x.md", "z/y.md") {
-		t.Fatalf("§12.1 legacy link: want edge; got %v", b.OutboundLinks("sub/x.md"))
+	if index != "" {
+		files["index.md"] = index + "\n* [Y](z/y.md)\n* [X](sub/x.md)\n* [P](sub/p.md)\n"
+	}
+	return files
+}
+
+// Positive control. §12.1 names the bundle-root fallback for path fields only
+// (§6.2). In a bundle declaring 0.2, or no version, a bare body link resolves
+// from its file's directory (§6 rule 3); a target that exists only at the
+// bundle root leaves the link broken (§6.1): no edge, and lint reports it.
+// A broken link does not make the bundle non-conformant (§6.1, §11.2).
+func TestConformance_ResolveLink_Section12_1_LegacyLinkHasNoRootFallback(t *testing.T) {
+	for name, index := range map[string]string{"declared 0.2": v02Index, "undeclared": ""} {
+		t.Run(name, func(t *testing.T) {
+			b := mkResolveBundle(t, legacyLinkFixture(index))
+			r := b.ResolveLink("sub/x.md", "z/y.md")
+			if r.Kind != RefBundle || r.Exists || r.Path != "sub/z/y.md" || r.Form != FormFileRel {
+				t.Fatalf("§6 rule 3: want unresolved file-relative sub/z/y.md; got %+v", r)
+			}
+			if hasEdge(b, "sub/x.md", "z/y.md") {
+				t.Fatalf("§12.1: a body link gets no bundle-root fallback; got edges %v", b.OutboundLinks("sub/x.md"))
+			}
+			var body []LintFinding
+			for _, f := range findingsFor(Lint(b, LintOptions{}), "broken-link") {
+				if f.Path == "sub/x.md" {
+					body = append(body, f)
+				}
+			}
+			if len(body) != 1 || !strings.Contains(body[0].Message, "z/y.md") {
+				t.Fatalf("§6.1: want one broken-link for sub/x.md's body link; got %+v", body)
+			}
+			if f := Validate(b); len(f) != 0 {
+				t.Fatalf("§11.2: a broken link must not make the bundle non-conformant; got %+v", f)
+			}
+		})
+	}
+}
+
+// Negative control. The same legacy fixture's bare path field still resolves
+// through the §12.1 bundle-root fallback (§6.2) and is a graph edge (§6.4).
+func TestConformance_ResolvePathField_Section12_1_LegacyPathFieldKeepsRootFallback(t *testing.T) {
+	for name, index := range map[string]string{"declared 0.2": v02Index, "undeclared": ""} {
+		t.Run(name, func(t *testing.T) {
+			b := mkResolveBundle(t, legacyLinkFixture(index))
+			r := b.ResolvePathField("sub/p.md", "z/y.md")
+			if !r.Exists || r.Path != "z/y.md" || r.Form != FormRootFallback {
+				t.Fatalf("§12.1: want root-fallback z/y.md; got %+v", r)
+			}
+			if !hasEdge(b, "sub/p.md", "z/y.md") {
+				t.Fatalf("§6.4: want path-field edge; got %v", b.OutboundLinks("sub/p.md"))
+			}
+			for _, f := range findingsFor(Lint(b, LintOptions{}), "broken-link") {
+				if f.Path == "sub/p.md" {
+					t.Fatalf("§12.1: a path field resolved by the fallback is not broken; got %+v", f)
+				}
+			}
+		})
 	}
 }
 
@@ -435,21 +485,22 @@ func TestConformance_BundleVersion_Section8_1_DeclarationSources(t *testing.T) {
 
 // AGENTS.md conformance layer 4: a v0.1 bundle (declared in the legacy .okf
 // sidecar, legacy `timestamp`, body `# Citations`) keeps resolving under the §6
-// resolver: it gets the §12.1 fallback, its legacy fallbacks still read, and
-// its root-relative bare links keep their edges.
+// resolver: its bare path fields get the §12.1 fallback and its legacy
+// fallbacks still read. Its body link is written file-relative (§6 rule 3),
+// since §12.1 grants no bundle-root fallback to links.
 func TestConformance_Resolve_Section12_1_V01BundleStillConsumable(t *testing.T) {
 	b := mkResolveBundle(t, map[string]string{
 		".okf":     "okf_version: 0.1\n",
 		"index.md": "# KB\n\n* [T](wine/tannin.md)\n",
 		"wine/tannin.md": "---\ntype: Concept\ntitle: Tannin\ntimestamp: 2026-01-02T03:04:05Z\nresource: wine/acidity.md\n---\n\n" +
-			"See [acidity](wine/acidity.md).\n\n# Citations\n\n- [1] https://example.com/tannin\n",
+			"See [acidity](acidity.md).\n\n# Citations\n\n- [1] https://example.com/tannin\n",
 		"wine/acidity.md": rdoc("Acidity", "", "a"),
 	})
 	if b.DeclaredOkfVersion != "0.1" || b.OkfVersionSource != VersionFromSidecar {
 		t.Fatalf("v0.1 sidecar declaration: got %q from %q", b.DeclaredOkfVersion, b.OkfVersionSource)
 	}
 	if !hasEdge(b, "wine/tannin.md", "wine/acidity.md") {
-		t.Fatalf("§12.1 v0.1: root-relative bare link must keep its edge; got %v", b.OutboundLinks("wine/tannin.md"))
+		t.Fatalf("§6 v0.1: file-relative link must keep its edge; got %v", b.OutboundLinks("wine/tannin.md"))
 	}
 	if r := b.ResolvePathField("wine/tannin.md", "wine/acidity.md"); r.Form != FormRootFallback || !r.Exists {
 		t.Fatalf("§12.1 v0.1: bare path field must resolve via fallback; got %+v", r)

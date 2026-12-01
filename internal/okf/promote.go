@@ -151,8 +151,8 @@ func PromotePlan(b *Bundle, basename string) ([]PromoteChange, error) {
 // any, in either the "dir/index.md" or "dir/" spelling, and the §6 form the
 // link was written in. srcPath is the linking file. Resolution is the shared §6
 // resolver: a "/"-rooted url from the bundle root, a bare url from the linking
-// file's directory, with the §12.1 bundle-root fallback for bundles declaring
-// 0.2 or earlier, or no version. Only a url that resolves to a directory
+// file's directory (a body link gets no §12.1 bundle-root fallback). Only a url
+// that resolves to a directory
 // present in newFor (a directory being promoted) matches.
 func (b *Bundle) resolvePromotedDir(srcPath, url string, newFor map[string]string) (string, RefForm, bool) {
 	dirURL, ok := linkDirPart(url)
