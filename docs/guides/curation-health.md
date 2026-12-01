@@ -75,9 +75,12 @@ else in the bundle, most likely after a move or typo. Links to nodes no one
 has written are things to fill in later. `lint` says nothing about them, and
 `analyze` lists them (you'll see one below).
 
-OKF used to read a bare link from the bundle root. For a bundle that
-declares 0.2 or older, or no version at all, `lint` still accepts a link that
-works only from the root.
+OKF 0.2 read a bare link from the bundle root. okfctl reads every link from
+its own folder, whatever version the bundle declares, so in an older bundle a
+link that works only from the root shows up here as broken.
+[`okfctl migrate`](migrating.md) adds the leading `/` to each one. Path fields
+keep the old reading: for a bundle that declares 0.2 or older, or no version
+at all, `lint` still accepts a path field that works only from the root.
 
 The two `missing-xref` lines are simpler. `oak.md` says "acidity" and `legs.md`
 says "body", and neither one links to the node with that title. Add the links.
