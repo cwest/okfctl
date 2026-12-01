@@ -309,6 +309,53 @@ jobs:
         # job puts the packaging gates in one required check.
         run: go test ./internal/agentplugin/ -race -v
 
+  # The language-neutral OKF conformance suite (conformance/). build-test runs
+  # every case through okfctl (internal/conformance). This job proves the suite
+  # stands on its own: a full JSON Schema validator accepts every case.json and
+  # rejects a malformed one, and an independent Python reader passes every case
+  # and fails, naming the case, when an expected edge is changed. Both controls,
+  # so a gate that passes everything shows up as broken.
+  conformance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.12' }
+      - name: install check-jsonschema
+        run: pip install "check-jsonschema==0.35.0"
+      - name: positive control — every case.json validates against case.schema.json
+        run: check-jsonschema --schemafile conformance/case.schema.json conformance/cases/*/case.json
+      - name: negative control — a malformed case MUST be rejected
+        run: |
+          set +e
+          check-jsonschema --schemafile conformance/case.schema.json internal/conformance/testdata/invalid-case.json
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::the malformed case passed schema validation — the conformance schema gate is broken"
+            exit 1
+          fi
+      - name: Python reference reader unit tests
+        run: python3 -m unittest discover -s conformance/adapters/python -p '*_test.py' -v
+      - name: Python reference reader passes every case
+        run: python3 conformance/adapters/python/run.py
+      - name: negative control — a changed expected edge MUST fail, naming the case
+        run: |
+          work="$RUNNER_TEMP/cases"
+          cp -R conformance/cases "$work"
+          f="$work/6-relative-and-root-links/case.json"
+          sed -i 's|"to": "guide/oak.md"|"to": "guide/cork.md"|' "$f"
+          grep -q guide/cork.md "$f"
+          set +e
+          out=$(OKF_CASES_DIR="$work" python3 conformance/adapters/python/run.py 6-relative-and-root-links)
+          rc=$?
+          set -e
+          echo "$out"
+          if [ "$rc" -eq 0 ] || ! grep -q '^FAIL 6-relative-and-root-links' <<<"$out"; then
+            echo "::error::a changed expected edge did not fail the Python run — the runner is broken"
+            exit 1
+          fi
+
   # Proves the SHIPPED SKILLS work, not just the manifest. Installs the RELEASED
   # binary from the public install path and runs every command the four skills
   # document, end to end. The manifest gate proves plugin.json is well-formed;

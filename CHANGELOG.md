@@ -11,6 +11,21 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- A language-neutral OKF conformance suite in `conformance/`. Each case is a
+  small bundle plus the result a reader must produce, written as JSON and
+  cited to the OKF v0.3 clause that settles it: link and path resolution (§6),
+  wikilinks (§6.1), reserved files (§3.1), broken links, unknown types and
+  keys, scalar `tags` (§11.2), the §12.1 path-field fallback for 0.3, 0.2 and
+  undeclared bundles, and non-conformant bundles (§11.1). Every rule has a
+  control that must pass. `conformance/README.md` defines the adapter contract,
+  so a reader in any language can run the cases; a small Python reader under
+  `conformance/adapters/python/` passes them all. `go test ./...` runs every
+  case through okfctl. One case, a bare body link in a 0.2 bundle, is a known
+  divergence: okfctl applies the §12.1 bundle-root fallback to body links,
+  where the spec names path fields only. (#305)
+
 ### Fixed
 
 - `okfctl-search` told models apart by name only, so two models with the same

@@ -1,0 +1,23 @@
+{
+  "id": "3.1-reserved-file-with-type-is-not-a-concept",
+  "spec": [
+    "§3.1",
+    "§8",
+    "§11.1 rule 2"
+  ],
+  "kind": "consumer",
+  "description": "A subdirectory index.md that carries frontmatter with a type is still not a concept (§3.1: whatever frontmatter they contain). It also breaks §8, which gives a subdirectory index no frontmatter, so the bundle is not conformant under §11.1 rule 2.",
+  "expect": {
+    "conformant": false,
+    "violations": [
+      {
+        "file": "guide/index.md",
+        "rule": "§11.1 rule 2"
+      }
+    ],
+    "concepts": [
+      "guide/wine.md"
+    ],
+    "edges": []
+  }
+}

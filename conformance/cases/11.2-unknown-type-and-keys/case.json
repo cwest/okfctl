@@ -1,0 +1,25 @@
+{
+  "id": "11.2-unknown-type-and-keys",
+  "spec": [
+    "§4.1",
+    "§11.2"
+  ],
+  "kind": "consumer",
+  "description": "Consumers MUST accept unknown type values and MUST NOT reject unknown keys at any level, also inside a sources entry. The concept stays a concept, the bundle stays conformant, and the reader keeps the values.",
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "wine.md"
+    ],
+    "frontmatter": {
+      "wine.md": {
+        "type": "Sommelier Tasting Note",
+        "x-acme-owner": "team:cellar",
+        "flavour_wheel": {
+          "primary": "cherry"
+        }
+      }
+    }
+  }
+}

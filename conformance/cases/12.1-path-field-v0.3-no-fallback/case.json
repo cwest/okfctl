@@ -1,0 +1,19 @@
+{
+  "id": "12.1-path-field-v0.3-no-fallback",
+  "spec": [
+    "§6 rule 3",
+    "§6.2",
+    "§12.1"
+  ],
+  "kind": "consumer",
+  "description": "The bundle declares okf_version 0.3. A nested concept's sources[].resource is the bare path oak.md, which does not exist next to the file; it exists only at the bundle root. In 0.3 the bare path resolves from the file's directory only, so it resolves to nothing and there is no edge.",
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "guide/wine.md",
+      "oak.md"
+    ],
+    "edges": []
+  }
+}

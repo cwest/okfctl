@@ -1,0 +1,31 @@
+{
+  "id": "12.1-path-field-undeclared-may-fall-back",
+  "spec": [
+    "§6.2",
+    "§12.1"
+  ],
+  "kind": "consumer",
+  "description": "The bundle declares no okf_version. A nested concept's sources[].resource is the bare path oak.md, which exists only at the bundle root. §12.1 says a consumer MAY resolve it from the bundle root, so both outcomes are permitted: a path-field edge to oak.md, or no edge.",
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "guide/wine.md",
+      "oak.md"
+    ],
+    "any_of": [
+      {
+        "edges": [
+          {
+            "from": "guide/wine.md",
+            "to": "oak.md",
+            "via": "path"
+          }
+        ]
+      },
+      {
+        "edges": []
+      }
+    ]
+  }
+}

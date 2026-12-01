@@ -1,0 +1,21 @@
+{
+  "id": "11.1-log-with-frontmatter",
+  "spec": [
+    "§9",
+    "§11.1 rule 2"
+  ],
+  "kind": "consumer",
+  "description": "log.md has no frontmatter (§9). A log.md that carries a frontmatter block does not agree with §9, so the bundle is not conformant under §11.1 rule 2, and the log is still not a concept.",
+  "expect": {
+    "conformant": false,
+    "violations": [
+      {
+        "file": "log.md",
+        "rule": "§11.1 rule 2"
+      }
+    ],
+    "concepts": [
+      "oak.md"
+    ]
+  }
+}

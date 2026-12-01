@@ -1,0 +1,8 @@
+{
+  "id": "6-x",
+  "spec": ["section 6"],
+  "kind": "producer",
+  "expect": {
+    "edges": [{ "from": "a.md", "to": "b.md", "via": "wikilink" }]
+  }
+}

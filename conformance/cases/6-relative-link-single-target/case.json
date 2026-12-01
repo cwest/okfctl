@@ -1,0 +1,28 @@
+{
+  "id": "6-relative-link-single-target",
+  "spec": [
+    "§6 rule 3",
+    "§6.1",
+    "§6.4"
+  ],
+  "kind": "consumer",
+  "description": "Control for 6-relative-and-root-links. Only guide/oak.md exists, so the bare link from guide/wine.md resolves from its own directory to guide/oak.md and nothing else.",
+  "control_for": [
+    "6-relative-and-root-links"
+  ],
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "guide/oak.md",
+      "guide/wine.md"
+    ],
+    "edges": [
+      {
+        "from": "guide/wine.md",
+        "to": "guide/oak.md",
+        "via": "link"
+      }
+    ]
+  }
+}
