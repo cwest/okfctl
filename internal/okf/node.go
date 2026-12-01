@@ -41,6 +41,13 @@ type Node struct {
 	// a finding read from Body can name a file line. Zero when unknown (a Node
 	// built in memory); readers treat it as 1.
 	BodyLine int
+	// InvalidUTF8 records that the source file is not valid UTF-8 (§4: "Each
+	// concept is a UTF-8 Markdown file"), and InvalidUTF8Offset is the byte
+	// offset of the first invalid sequence. Load sets both from the raw bytes,
+	// which are gone once the file is parsed into strings; Validate reports
+	// them. A Node built in memory leaves InvalidUTF8 false.
+	InvalidUTF8       bool
+	InvalidUTF8Offset int
 }
 
 // Type returns the node's type value ("" if absent or not a string).

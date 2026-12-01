@@ -100,9 +100,28 @@ The unclosed `[` is the whole problem. `FAIL` names the file, and the exit code
 is what fails a CI job. The last command deletes the file to leave the bundle
 clean for the next example.
 
-Headers that parse, plus well-formed `index.md` and `log.md` files, are all the
-[spec's conformance rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#111-bundle-conformance)
-require. Everything else okfctl checks is advice. You pick which of it fails
+A file that isn't valid UTF-8 fails the same way. The spec defines a concept
+as a UTF-8 Markdown file, so `validate` checks each node, `index.md` and
+`log.md`, and the `FAIL` line gives the byte offset of the first bad sequence:
+
+<!-- transcript: exit 1 okfctl validate kb -->
+```text
+$ printf -- '---\ntype: Concept\n---\n\nbad \377\n' > kb/wine/latin1.md
+$ okfctl validate kb
+FAIL wine/latin1.md: file is not valid UTF-8 (first invalid sequence at byte offset 27); OKF Markdown files are UTF-8 (OKF spec, "Concept documents")
+okfctl: 1 conformance finding(s)
+$ rm kb/wine/latin1.md
+```
+
+Run `xxd -s 27 -l 16 kb/wine/latin1.md` to see the bytes at that offset. The
+usual cause is a file saved as Latin-1 or Windows-1252. Save it as UTF-8.
+
+UTF-8 text, headers that parse, and well-formed `index.md` and `log.md` files
+are the whole floor: the spec's
+[concept rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#4-concept-documents)
+and
+[conformance rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#111-bundle-conformance)
+require no more. Everything else okfctl checks is advice. You pick which of it fails
 CI.
 
 ## okfctl writes `index.md` and `log.md` for you

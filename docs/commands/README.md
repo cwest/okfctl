@@ -1299,7 +1299,7 @@ Flags:
 
 Check a bundle against the OKF spec floor, and optionally your team's type templates
 
-validate checks a bundle against the floor every OKF bundle has to meet. Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and log.md has to follow the spec's layout for it. A floor failure prints FAIL and always exits 1.
+validate checks a bundle against the floor every OKF bundle has to meet. Every node, index.md and log.md has to be valid UTF-8, and a FAIL names the byte offset of the first bad sequence. Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and log.md has to follow the spec's layout for it. A floor failure prints FAIL and always exits 1.
 
 It never edits a file. A .md file with no frontmatter or no type isn't a concept to the spec. validate warns about it and the run still passes. It also warns about drift: a node whose modified date disagrees with its last git commit (outside a git repo it's silent), or an okf_version in the legacy .okf sidecar that disagrees with the one in index.md.
 
