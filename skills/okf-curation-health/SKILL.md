@@ -222,7 +222,8 @@ linker).
 that some node declares as a `title` or in `aliases`.
 
 Bare `lint` exits 0 even with findings. CI won't fail until you pass
-`--strict`. Unparseable frontmatter and malformed reserved files show up in
+`--strict`. Unparseable frontmatter, files that aren't valid UTF-8, and
+malformed reserved files show up in
 `validate` output and never in `lint`. Drift from `--templates` is a warning
 (exit 0) until you add `--strict`. A floor violation exits 1 no matter what.
 

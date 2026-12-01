@@ -224,7 +224,7 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 			return err
 		}
 		if kind == KindReserved {
-			b.Reserved[rel] = reservedNode(rel, src)
+			b.Reserved[rel] = markEncoding(reservedNode(rel, src), src)
 			return nil
 		}
 		c := ClassifyMarkdown(src)
@@ -234,7 +234,7 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 			// governed by §8/§9/§12 and keep their raw frontmatter.
 			normalizeConsumerValues(c.Frontmatter)
 		}
-		n := &Node{Path: rel, Frontmatter: c.Frontmatter, Body: c.Body, HasFrontmatterBlock: c.HasBlock, BodyLine: bodyLine(src, c.Body)}
+		n := markEncoding(&Node{Path: rel, Frontmatter: c.Frontmatter, Body: c.Body, HasFrontmatterBlock: c.HasBlock, BodyLine: bodyLine(src, c.Body)}, src)
 		switch c.Kind {
 		case KindNonConcept:
 			b.NonConcepts[rel] = n

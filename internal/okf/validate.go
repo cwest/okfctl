@@ -27,6 +27,10 @@ type Finding struct {
 }
 
 // Validate enforces the OKF spec floor (PRD §6.2, §7.1; OKF v0.3 §11.1):
+//   - every concept and reserved file is valid UTF-8 (§4: "Each concept is a
+//     UTF-8 Markdown file"); the finding names the byte offset of the first
+//     invalid sequence. Non-concepts (§3.2 rule 2) are not checked: they do
+//     not affect conformance;
 //   - a concept's frontmatter block must parse as a YAML mapping (nil
 //     frontmatter == parse failure, §11.1 rule 1);
 //   - every concept node has a non-empty `type` (§4.1). Load only puts a .md in
@@ -53,6 +57,9 @@ func Validate(b *Bundle) []Finding {
 	// randomized. (The node list already sorts at cmd/node.go.)
 	for _, path := range sortedPaths(b.Nodes) {
 		n := b.Nodes[path]
+		if f, bad := encodingFinding(path, n); bad {
+			out = append(out, f)
+		}
 		if n.Frontmatter == nil {
 			out = append(out, Finding{Path: path, Message: "unparseable frontmatter"})
 			continue
@@ -118,6 +125,9 @@ func validateReserved(b *Bundle) []Finding {
 	var out []Finding
 	for _, path := range paths {
 		n := b.Reserved[path]
+		if f, bad := encodingFinding(path, n); bad {
+			out = append(out, f)
+		}
 		switch filepath.Base(path) {
 		case "index.md":
 			out = append(out, validateReservedIndex(path, n)...)

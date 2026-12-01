@@ -29,6 +29,8 @@ func newValidateCmd() *cobra.Command {
 		Use:   "validate [bundle-dir]",
 		Short: "Check a bundle against the OKF spec floor, and optionally your team's type templates",
 		Long: "validate checks a bundle against the floor every OKF bundle has to meet. " +
+			"Every node, index.md and log.md has to be valid UTF-8, and a FAIL names the byte " +
+			"offset of the first bad sequence. " +
 			"Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and " +
 			"log.md has to follow the spec's layout for it. A floor failure prints FAIL and always exits 1.\n\n" +
 			"It never edits a file. A .md file with no frontmatter or no type isn't a concept " +
