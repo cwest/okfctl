@@ -92,7 +92,8 @@ func Execute() error {
 // unknownSubcommand reports the first non-flag arg when it matches no built-in
 // subcommand of root (so it is a candidate for plugin dispatch). It returns the
 // candidate name, the remaining args after it, and ok=false when the first arg
-// is a flag, is empty, or names a real built-in.
+// is a flag, is empty, or names a real built-in (including Cobra's `help` and
+// shell-completion request commands).
 func unknownSubcommand(root *cobra.Command, args []string) (name string, rest []string, ok bool) {
 	// Only the first positional arg can name a subcommand; inspect it alone.
 	if len(args) == 0 {
@@ -101,6 +102,12 @@ func unknownSubcommand(root *cobra.Command, args []string) (name string, rest []
 	a := args[0]
 	if strings.HasPrefix(a, "-") {
 		return "", nil, false // a leading flag (e.g. --help) is cobra's
+	}
+	// Cobra adds `help` and the hidden shell-completion request commands only
+	// inside ExecuteC, so root.Commands() does not list them yet here.
+	switch a {
+	case "help", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd:
+		return "", nil, false
 	}
 	for _, c := range root.Commands() {
 		if c.Name() == a || c.HasAlias(a) {
