@@ -1,0 +1,27 @@
+{
+  "id": "11.2-broken-link-stays-conformant",
+  "spec": [
+    "§6.1",
+    "§11.2"
+  ],
+  "kind": "consumer",
+  "description": "Consumers MUST accept broken links. One link points at a file that does not exist and one at a real concept. The bundle stays conformant and the graph holds exactly the working edge.",
+  "control_for": [
+    "11.2-broken-link-stays-conformant"
+  ],
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "oak.md",
+      "wine.md"
+    ],
+    "edges": [
+      {
+        "from": "wine.md",
+        "to": "oak.md",
+        "via": "link"
+      }
+    ]
+  }
+}

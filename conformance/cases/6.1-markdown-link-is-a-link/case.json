@@ -1,0 +1,27 @@
+{
+  "id": "6.1-markdown-link-is-a-link",
+  "spec": [
+    "§6.1",
+    "§6.4"
+  ],
+  "kind": "consumer",
+  "description": "Control for 6.1-wikilink-is-not-a-link. The same text written as [Oak](oak.md) is a link and makes one edge.",
+  "control_for": [
+    "6.1-wikilink-is-not-a-link"
+  ],
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "oak.md",
+      "wine.md"
+    ],
+    "edges": [
+      {
+        "from": "wine.md",
+        "to": "oak.md",
+        "via": "link"
+      }
+    ]
+  }
+}

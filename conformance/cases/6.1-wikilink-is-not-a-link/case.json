@@ -1,0 +1,17 @@
+{
+  "id": "6.1-wikilink-is-not-a-link",
+  "spec": [
+    "§6.1"
+  ],
+  "kind": "consumer",
+  "description": "Only [text](target) links and reference-style links are links. [[Oak]] is not a link in OKF, so it makes no edge, even though a concept titled Oak sits next to the file.",
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "oak.md",
+      "wine.md"
+    ],
+    "edges": []
+  }
+}

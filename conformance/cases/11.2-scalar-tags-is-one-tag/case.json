@@ -1,0 +1,22 @@
+{
+  "id": "11.2-scalar-tags-is-one-tag",
+  "spec": [
+    "§11.2 rule 2"
+  ],
+  "kind": "consumer",
+  "description": "A scalar tags value is one tag. Consumers MUST NOT split it at commas, so \"red, white\" reads as the one-item list [\"red, white\"].",
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "wine.md"
+    ],
+    "frontmatter": {
+      "wine.md": {
+        "tags": [
+          "red, white"
+        ]
+      }
+    }
+  }
+}

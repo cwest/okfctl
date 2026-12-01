@@ -1,0 +1,24 @@
+{
+  "id": "11.2-known-type-control",
+  "spec": [
+    "§4.1",
+    "§3.2 rule 1"
+  ],
+  "kind": "consumer",
+  "description": "Control for 11.2-unknown-type-and-keys. A concept with a type the spec uses as an example, and no extension keys, is a conformant concept.",
+  "control_for": [
+    "11.2-unknown-type-and-keys"
+  ],
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "wine.md"
+    ],
+    "frontmatter": {
+      "wine.md": {
+        "type": "Reference"
+      }
+    }
+  }
+}

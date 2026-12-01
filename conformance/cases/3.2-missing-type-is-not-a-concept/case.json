@@ -1,0 +1,21 @@
+{
+  "id": "3.2-missing-type-is-not-a-concept",
+  "spec": [
+    "§3.2 rule 2",
+    "§11.1"
+  ],
+  "kind": "consumer",
+  "description": "Control for 11.1-unparseable-frontmatter. A .md file whose frontmatter parses but has no type, and one with no frontmatter, are not concepts. They do not affect conformance (§11.1), so a missing type is not a violation, and a link from a non-concept is not a graph edge (§6.4).",
+  "control_for": [
+    "11.1-unparseable-frontmatter",
+    "11.1-log-with-frontmatter"
+  ],
+  "expect": {
+    "conformant": true,
+    "violations": [],
+    "concepts": [
+      "oak.md"
+    ],
+    "edges": []
+  }
+}
