@@ -11,6 +11,12 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Fixed
+
+- `validate` now flags a legacy `- YYYY-MM-DD — msg` log bullet that sits
+  under a `## YYYY-MM-DD` heading, not only one before the first heading
+  (§9), and `okfctl log append` regroups it under its own date. (#235)
+
 ## [0.13.0] - 2026-12-01
 
 `lint` can report new findings on a bundle that declares `okf_version` 0.2
