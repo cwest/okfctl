@@ -16,6 +16,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -50,6 +51,11 @@ func loadSemanticIndex(bundleDir string, b *okf.Bundle) (okf.SemanticIndex, erro
 	k := len(b.Nodes) // every other node, so a check never misses a pair
 	for path := range b.Nodes {
 		res, err := search.Related(s, path, k)
+		if errors.Is(err, search.ErrModelMismatch) {
+			// Vectors of the wrong size cannot be scored at all (#299); calling
+			// every node "absent from the index" would hide the real fault.
+			return nil, fmt.Errorf("semantic index %s: %w", p, err)
+		}
 		if err != nil {
 			continue // not in the index; reported as drift by the checks
 		}

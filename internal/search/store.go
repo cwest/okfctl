@@ -19,6 +19,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"sort"
 
@@ -29,6 +30,28 @@ import (
 // model a store was built under. Vectors are never comparable across models, so
 // the guard refuses rather than returning meaningless similarities.
 var ErrModelMismatch = errors.New("index model does not match the active embedder; rebuild with 'okfctl-search index build'")
+
+// checkDims returns ErrModelMismatch unless the header Dim and the length of
+// every stored vector (entries and passages) equal want. Two models can share a
+// name, so the name check alone cannot tell their vectors apart (#299). Every
+// vector is checked, not just the header, because an index rebuilt before this
+// guard existed can carry the right header over vectors of the old size.
+func (s *Store) checkDims(want int) error {
+	if s.Dim != want {
+		return fmt.Errorf("%w (index dim %d, expected %d)", ErrModelMismatch, s.Dim, want)
+	}
+	for _, en := range s.Entries {
+		if len(en.Vector) != want {
+			return fmt.Errorf("%w (%s has a %d-dim vector, expected %d)", ErrModelMismatch, en.Path, len(en.Vector), want)
+		}
+	}
+	for _, p := range s.Passages {
+		if len(p.Vector) != want {
+			return fmt.Errorf("%w (a passage of %s has a %d-dim vector, expected %d)", ErrModelMismatch, p.NodePath, len(p.Vector), want)
+		}
+	}
+	return nil
+}
 
 // Entry is one concept node's embedding record: its bundle-relative path, the
 // content hash keying re-embed decisions, and the vector itself.
@@ -95,8 +118,10 @@ func passageEmbedText(title, passageText string) string {
 }
 
 // BuildIndex embeds every concept node in b under embedder e, reusing an entry
-// from prev when the node's content hash is unchanged (no re-embed). It also
-// builds an additive passage layer: each node body is split on markdown headings
+// from prev when the node's content hash is unchanged and its vector has e's
+// dim (no re-embed). A stored vector of any other length came from a different
+// model that shares e's name, so it is re-embedded rather than mixed in (#299).
+// It also builds an additive passage layer: each node body is split on markdown headings
 // (chunkByHeadings) and every passage is embedded, again reusing an unchanged
 // passage's prior vector. Entries and passages are sorted deterministically so
 // the serialization is stable for a fixed embedder.
@@ -138,7 +163,7 @@ func BuildIndex(b *okf.Bundle, e Embedder, prev *Store) *Store {
 		// Whole-node entry (unchanged: keep Related and the model guard intact).
 		h := contentHash(n)
 		entryIdx := len(entries)
-		if old, ok := prevByPath[p]; ok && old.Hash == h {
+		if old, ok := prevByPath[p]; ok && old.Hash == h && len(old.Vector) == e.Dim() {
 			entries = append(entries, old) // unchanged: reuse vector
 		} else {
 			entries = append(entries, Entry{Path: p, Hash: h}) // vector filled below
@@ -150,7 +175,7 @@ func BuildIndex(b *okf.Bundle, e Embedder, prev *Store) *Store {
 		for _, ch := range chunkByHeadings(n.Body) {
 			ph := passageContentHash(title, ch.Text)
 			passageIdx := len(passages)
-			if old, ok := prevPassageByKey[passageKey(p, ph)]; ok {
+			if old, ok := prevPassageByKey[passageKey(p, ph)]; ok && len(old.Vector) == e.Dim() {
 				passages = append(passages, old) // unchanged: reuse vector
 				continue
 			}
