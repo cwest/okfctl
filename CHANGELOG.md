@@ -11,6 +11,17 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-01
+
+`lint` can report new findings on a bundle that declares `okf_version` 0.2
+or earlier, or no version at all. A body link that worked only from the
+bundle root is now a `broken-link`, and since it no longer counts as a link
+the same file can also draw `missing-xref` and `orphan` findings. A legacy
+bundle that passed `lint --strict` on 0.12.1 can fail on this release.
+`validate` results don't change, and bundles that declare 0.3 are
+unaffected. Run `okfctl migrate` to rewrite those links with a leading `/`.
+The Fixed entry for #308 has the details.
+
 ### Added
 
 - A language-neutral OKF conformance suite in `conformance/`. Each case is a
@@ -22,7 +33,7 @@ tagged release, goreleaser generates the release notes from the commit log
   control that must pass. `conformance/README.md` defines the adapter contract,
   so a reader in any language can run the cases; a small Python reader under
   `conformance/adapters/python/` passes them all. `go test ./...` runs every
-  case through okfctl. (#305)
+  case through okfctl. (#306)
 
 ### Fixed
 
@@ -37,7 +48,7 @@ tagged release, goreleaser generates the release notes from the commit log
   link does not make a bundle non-conformant, §6.1). Path fields keep the
   fallback. `migrate` still finds such links and rewrites them to the
   `/`-rooted form, so migrating a legacy bundle to v0.3 restores the edges.
-  Bundles that declare 0.3 are unchanged. (#307)
+  Bundles that declare 0.3 are unchanged. (#308)
 
 - `okfctl-search` told models apart by name only, so two models with the same
   name but different vector sizes (two model directories both called `model`,
@@ -48,7 +59,29 @@ tagged release, goreleaser generates the release notes from the commit log
   `lint --semantic` and `okfctl-api` now reject such an index with the
   existing rebuild message, including one an earlier rebuild already left with
   mixed sizes; `okfctl-api` answers 503 instead of dropping the request.
-  (#299)
+  (#303)
+- `index build` wrote invalid UTF-8 into `index.md` for a directory whose
+  name starts with a character longer than one byte, such as `über/` or
+  `🍷notes/`. It upper-cased the first byte of the name instead of the first
+  character, which broke the directory's heading and its entry in the parent
+  index, and `index check` still called the index current. Such names now
+  render correctly. ASCII names are unchanged, and link targets were never
+  affected. (#297)
+- `validate` passed a bundle whose concept files, `index.md` or `log.md` held
+  bytes that are not valid UTF-8, though the OKF spec defines a concept as a
+  UTF-8 Markdown file. It now fails such a file and names it with the byte
+  offset of the first bad sequence. Files that aren't concepts are not
+  checked, since they don't affect conformance. (#301)
+- `okfctl help <command>` and shell tab completion failed with "unknown
+  command" in 0.12.1, because the plugin lookup ran before the help command
+  and completion handlers were registered. Both work again, and plugin
+  dispatch is unchanged. (#302)
+- A `node mv` whose rename failed left every inbound link already rewritten
+  to a path with no file behind it, and a failure partway through the
+  rewrites left an arbitrary subset changed. `node promote` had the same gap.
+  Both now undo their changes on any failure, so a failed move or promote
+  leaves the bundle byte-identical and can be rerun. If the undo itself
+  fails, the error names each file left changed. (#304)
 
 ## [0.12.1] - 2026-11-28
 
@@ -924,7 +957,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/cwest/okfctl/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/cwest/okfctl/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/cwest/okfctl/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/cwest/okfctl/compare/v0.10.1...v0.11.0
