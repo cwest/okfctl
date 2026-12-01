@@ -106,7 +106,7 @@ Three layers, cheapest first. Run all three:
 
 ```sh
 # 1. Spec-conformance suite — the closed generate→validate loop.
-go test ./internal/okf/ ./cmd/ -run Conformance -race -v
+go test ./internal/okf/ ./internal/conformance/ ./cmd/ -run Conformance -race -v
 
 # 2. Full suite (conformance is necessary, not sufficient).
 gofmt -l . && go vet ./... && go test ./... -race

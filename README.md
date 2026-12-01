@@ -119,6 +119,11 @@ code 1 since the spec also says each concept has a non-empty `type` (§4.1).
 a stricter rule, like a `servings` field on each Recipe, put it in a type
 template. Templates run only when you call `okfctl validate --templates`.
 
+The [`conformance/`](conformance/README.md) directory holds a conformance
+suite that any OKF reader can run, in any language. Each case is a small
+bundle plus the concepts, graph edges and findings the spec requires, cited to
+the clause that settles it. okfctl runs every case in its own tests.
+
 ## Commands
 
 Run `okfctl <cmd> --help` for the flags. The
