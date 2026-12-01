@@ -91,8 +91,15 @@ func (h *HashEmbedder) embedOne(text string) []float64 {
 }
 
 // cosine returns the cosine similarity of two equal-length vectors (0.0 if
-// either is a zero vector), mirroring the KB cosine().
+// either is a zero vector), mirroring the KB cosine(). Vectors of different
+// lengths come from different models and have no meaningful similarity, so they
+// also score 0.0 rather than truncating or indexing past the shorter one (#299).
+// Query and Related reject such an index before scoring; this guard keeps any
+// other caller from panicking.
 func cosine(a, b []float64) float64 {
+	if len(a) != len(b) {
+		return 0.0
+	}
 	var dot, na, nb float64
 	for i := range a {
 		dot += a[i] * b[i]

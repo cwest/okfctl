@@ -11,6 +11,19 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Fixed
+
+- `okfctl-search` told models apart by name only, so two models with the same
+  name but different vector sizes (two model directories both called `model`,
+  say) were treated as one. A query then compared vectors of different sizes,
+  ranking on a truncated vector or panicking, and a rebuild kept the old
+  model's vectors under the new header. `index build` now re-embeds any stored
+  vector whose size doesn't match the active model. `--semantic`, `related`,
+  `lint --semantic` and `okfctl-api` now reject such an index with the
+  existing rebuild message, including one an earlier rebuild already left with
+  mixed sizes; `okfctl-api` answers 503 instead of dropping the request.
+  (#299)
+
 ## [0.12.1] - 2026-11-28
 
 ### Changed
