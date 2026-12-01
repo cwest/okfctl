@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-01
+
 ### Fixed
 
 - `validate` now flags a legacy `- YYYY-MM-DD — msg` log bullet that sits
@@ -963,7 +965,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/cwest/okfctl/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/cwest/okfctl/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/cwest/okfctl/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/cwest/okfctl/compare/v0.11.0...v0.12.0
