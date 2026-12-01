@@ -130,19 +130,21 @@ func ApplyMove(root string, b *Bundle, old, new string, rewrites []LinkRewrite) 
 		}
 		edited[rw.NodePath] = content
 	}
-	for path, content := range edited {
-		abs := filepath.Join(root, filepath.FromSlash(path))
-		if err := os.WriteFile(abs, []byte(content), 0o644); err != nil { //nolint:gosec // G306: a bundle node is a shareable knowledge document; 0o644 is intended
-			return fmt.Errorf("write %s: %w", path, err)
+
+	// Every write below is journaled: on any failure (a rewrite, the mkdir, or
+	// the rename) the notes already written are restored and any directory
+	// created for the move is removed, so a failed move changes nothing.
+	j := &journal{root: root}
+	for _, path := range sortedEditKeys(edited) {
+		if err := j.write(path, []byte(edited[path])); err != nil {
+			return j.rollback(err)
 		}
 	}
-
-	// Bundle directories hold shareable knowledge documents; 0o755 is intended.
-	if err := os.MkdirAll(filepath.Dir(newAbs), 0o755); err != nil { //nolint:gosec // G301: shareable bundle content dir
-		return fmt.Errorf("mkdir for %s: %w", new, err)
+	if err := j.mkdirAll(filepath.ToSlash(filepath.Dir(new))); err != nil {
+		return j.rollback(err)
 	}
-	if err := os.Rename(oldAbs, newAbs); err != nil {
-		return fmt.Errorf("move %s -> %s: %w", old, new, err)
+	if err := fsRename(oldAbs, newAbs); err != nil {
+		return j.rollback(fmt.Errorf("move %s -> %s: %w", old, new, err))
 	}
 	return nil
 }

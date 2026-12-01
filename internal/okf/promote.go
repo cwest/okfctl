@@ -228,10 +228,15 @@ func PromoteApply(root string, b *Bundle, changes []PromoteChange) error {
 			edited[rw.NodePath] = content
 		}
 	}
-	for p, content := range edited {
-		abs := filepath.Join(root, filepath.FromSlash(p))
-		if err := os.WriteFile(abs, []byte(content), 0o644); err != nil { //nolint:gosec // G306: a bundle node is a shareable knowledge document; 0o644 is intended
-			return fmt.Errorf("write %s: %w", p, err)
+	// Every write below is journaled: on any failure (a link rewrite, a new
+	// concept write, or an old index removal) the rewritten notes are
+	// restored, each created concept file is removed, and each removed index
+	// is put back, so a failed promote changes nothing and a rerun is not
+	// refused with "destination exists".
+	j := &journal{root: root}
+	for _, p := range sortedEditKeys(edited) {
+		if err := j.write(p, []byte(edited[p])); err != nil {
+			return j.rollback(err)
 		}
 	}
 
@@ -242,22 +247,22 @@ func PromoteApply(root string, b *Bundle, changes []PromoteChange) error {
 		newAbs := filepath.Join(root, filepath.FromSlash(ch.NewPath))
 		raw, err := os.ReadFile(oldAbs) //nolint:gosec // G304: reading a node from the user's own bundle
 		if err != nil {
-			return fmt.Errorf("read %s: %w", ch.OldPath, err)
+			return j.rollback(fmt.Errorf("read %s: %w", ch.OldPath, err))
 		}
 		if _, err := os.Stat(newAbs); err == nil {
-			return fmt.Errorf("destination already exists: %s", ch.NewPath)
+			return j.rollback(fmt.Errorf("destination already exists: %s", ch.NewPath))
 		} else if !os.IsNotExist(err) {
-			return fmt.Errorf("stat %s: %w", ch.NewPath, err)
+			return j.rollback(fmt.Errorf("stat %s: %w", ch.NewPath, err))
 		}
 		// The promoted file is byte-identical to the old index — same
 		// frontmatter (created untouched) and the same verbatim body. Only its
 		// PATH changes; that alone flips it from an illegal directory index to a
 		// legal concept node.
-		if err := os.WriteFile(newAbs, raw, 0o644); err != nil { //nolint:gosec // G306: a bundle node is a shareable knowledge document; 0o644 is intended
-			return fmt.Errorf("write %s: %w", ch.NewPath, err)
+		if err := j.write(ch.NewPath, raw); err != nil {
+			return j.rollback(err)
 		}
-		if err := os.Remove(oldAbs); err != nil {
-			return fmt.Errorf("remove %s: %w", ch.OldPath, err)
+		if err := j.remove(ch.OldPath); err != nil {
+			return j.rollback(err)
 		}
 	}
 	return nil
