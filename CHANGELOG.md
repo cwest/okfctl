@@ -40,6 +40,19 @@ tagged release, goreleaser generates the release notes from the commit log
   as they were. `--set` refuses `created`, `modified`, and keys whose value is
   a mapping. Other keys keep their place and their text (OKF v0.3 §4). (#318)
 
+### Fixed
+
+- `node edit --set` refuses a key with a dot in it, such as
+  `provenance.author=x`. It used to write a literal top-level key that no
+  reader looks at and still report `bundle valid`. Keys are top-level only;
+  edit nested fields in your editor. (#321)
+- `node new --body-file` and `node edit --body-file` refuse content whose
+  first line is a `---` frontmatter fence. It used to land in the body as a
+  second YAML block that readers don't parse (OKF v0.3 §4). Pass only the
+  body, and use `--set` for fields. A `---` later in the body is still a
+  horizontal rule. Both refusals exit 1 and leave the bundle byte for byte as
+  it was. (#321)
+
 ## [0.13.1] - 2026-12-01
 
 ### Fixed

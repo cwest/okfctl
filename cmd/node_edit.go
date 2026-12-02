@@ -34,6 +34,9 @@ func readBodyFile(cmd *cobra.Command, path string) ([]byte, error) {
 		if err != nil {
 			return nil, fmt.Errorf("--body-file -: read standard input: %w", err)
 		}
+		if err := refuseBodyFrontmatter(path, b); err != nil {
+			return nil, err
+		}
 		return b, nil
 	}
 	// path is a file the user named on the command line to use as the body.
@@ -41,7 +44,23 @@ func readBodyFile(cmd *cobra.Command, path string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("--body-file: %w", err)
 	}
+	if err := refuseBodyFrontmatter(path, b); err != nil {
+		return nil, err
+	}
 	return b, nil
+}
+
+// refuseBodyFrontmatter rejects body content whose first line is a `---`
+// fence. --body-file supplies only the body; the node's frontmatter is
+// written separately, so a second fenced block would sit in the body where
+// no reader parses it (OKF v0.3 §4: frontmatter is the block that opens the
+// file). A `---` later in the body is a horizontal rule and passes.
+func refuseBodyFrontmatter(path string, b []byte) error {
+	first, _, _ := strings.Cut(string(b), "\n")
+	if strings.TrimSuffix(first, "\r") != "---" {
+		return nil
+	}
+	return fmt.Errorf("--body-file %s: the content starts with a --- frontmatter fence; pass only the body, and use --set for frontmatter fields", path)
 }
 
 // parseSets turns repeated --set key=value flags into FieldSets, one per key
@@ -56,6 +75,12 @@ func parseSets(raw []string) ([]okf.FieldSet, error) {
 			return nil, fmt.Errorf("--set %q: want key=value", kv)
 		}
 		key = strings.TrimSpace(key)
+		// A dot is not a path into a nested mapping: written as-is it would
+		// become a literal top-level key that no reader looks at (OKF v0.3
+		// §4), and the edit would still report the bundle valid.
+		if strings.Contains(key, ".") {
+			return nil, fmt.Errorf("--set %q: keys are top-level only, and a dot does not reach a nested field; edit nested fields in your editor", kv)
+		}
 		if i, seen := idx[key]; seen {
 			sets[i].Values = append(sets[i].Values, val)
 			continue

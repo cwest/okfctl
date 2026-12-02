@@ -49,8 +49,9 @@ func newNodeCmd() *cobra.Command {
 			"--body-file <file> writes that file's content as the body in place of the heading " +
 			"(and any template body headings); --body-file - reads it from standard input. The " +
 			"frontmatter is the same as without it, template fields included. An empty file " +
-			"gives a node with frontmatter only. new reads the file before it writes anything, so a " +
-			"missing file exits 1 and leaves the bundle as it was. It also validates the node " +
+			"gives a node with frontmatter only. The file holds only the body: content whose first " +
+			"line is a --- frontmatter fence is refused. new reads the file before it writes anything, so a " +
+			"missing or refused file exits 1 and leaves the bundle as it was. It also validates the node " +
 			"before it writes it: when the node would fail, new prints the findings, exits 1, " +
 			"and writes nothing.\n\n" +
 			"Overwriting a node, writing outside the bundle, and a path that starts with a dot " +
@@ -401,17 +402,20 @@ func newNodeCmd() *cobra.Command {
 			"To edit without an editor, pass --body-file, --set, or both. No editor runs. " +
 			"--body-file <file> replaces the body with that file's content and keeps the " +
 			"frontmatter; --body-file - reads standard input, and an empty body is allowed. " +
+			"Content whose first line is a --- frontmatter fence is refused: pass only the body. " +
 			"--set key=value sets one frontmatter field and can be repeated. Other keys keep " +
 			"their place and their text, and a new key goes at the end. tags=a,b sets the list " +
 			"[a, b], and repeating --set tags adds to it. Each --set sources=<resource> adds one " +
 			"sources entry, and together they replace the list. Any other key takes one value, " +
 			"written as a string. An empty value removes the key. --set refuses created, modified, " +
 			"and keys whose value is a mapping (generated, verified, and others): edit those in " +
-			"your editor.\n\n" +
+			"your editor. Keys are top-level only, so --set refuses a key with a dot in it " +
+			"(provenance.author=x) instead of writing it as a literal key.\n\n" +
 			"The checks and the log and index steps are the same as after an editor. One thing " +
 			"differs: edit judges the new content before it writes it. If it fails, edit prints " +
 			"the findings and exits 1, and the node, log.md, and index.md stay byte for byte as " +
-			"they were. A missing --body-file exits 1 before anything is read or written.\n\n" +
+			"they were. A missing or refused --body-file, or a refused --set, exits 1 before " +
+			"anything is written.\n\n" +
 			"edit won't open index.md or log.md.",
 		Example: "  $ okfctl bundle init desk\n" +
 			"  Initialized OKF bundle in desk\n" +
