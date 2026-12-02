@@ -343,3 +343,39 @@ compares meaning. Use the model if you mean to act on the findings.
 | `footnote-ref-repeat` | one label twice in a run of adjacent footnote refs, like `[^2][^3][^3]`; labels match case-insensitively, and the same label in two runs with text between them is fine |
 
 `okfctl lint --help` lists all the flags.
+
+## Missing backlinks on a change (`--check one-way-link --since`)
+
+One check is off by default:
+
+| check | what it reports |
+|---|---|
+| `one-way-link` | a node links to another node that doesn't link back; one finding per pair, keyed on the node that links |
+
+Turn it on for one run with `--check one-way-link`, or for every run on a
+bundle by adding `lint_checks: one-way-link` to its `.okf` file. A backlink
+counts in any form the graph counts: a `/`-rooted or relative link, a
+reference-style link, or a path field such as `sources[].resource` or
+`superseded_by`. A link to a node that doesn't exist, a link to the node
+itself, and links from `index.md` and `log.md` never make a finding.
+
+On a whole bundle the check is loud, since most links in a growing bundle point
+one way. Scope it to a change with `--since`:
+
+```sh
+okfctl lint --check one-way-link --since origin/main ./mykb
+```
+
+`--since <ref>` keeps only findings on nodes added or modified since the ref,
+counting edits not yet committed and new files git doesn't track yet. It
+scopes every check, not just this one, so a node you didn't touch never shows
+up. A one-way-link finding is kept when the changed node is the one that
+links without a link back. A ref git can't resolve, or a bundle outside a git
+repository, exits 1 before any check runs.
+
+With `--json`, each one-way-link object carries `from` and `to`, so a script
+can list the backlinks to add (`to` should link to `from`).
+
+`--min-backlinks N` goes with `--since`. It flags each node added since the
+ref that fewer than `N` other nodes link to, as a `min-backlinks` finding. Links
+from `index.md` and `log.md` don't count.

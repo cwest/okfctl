@@ -76,6 +76,9 @@ func newLintCmd() *cobra.Command {
 	var similarityThreshold float64
 	var isolationFloor float64
 	var noIgnore *bool
+	var checks []string
+	var since string
+	var minBacklinks int
 	c := &cobra.Command{
 		Use:   "lint [bundle-dir]",
 		Short: "Report what a curator should look at: orphans, unlinked mentions, broken links, hygiene",
@@ -107,6 +110,10 @@ func newLintCmd() *cobra.Command {
 			"                             no text\n" +
 			"    footnote-ref-repeat      one footnote label twice in a run of adjacent\n" +
 			"                             references, like [^2][^3][^3]\n\n" +
+			"One check is off by default. Turn it on with --check, or list it under " +
+			"lint_checks in the bundle's .okf file (lint_checks: one-way-link):\n\n" +
+			"    one-way-link             a node links to another that doesn't link back;\n" +
+			"                             one finding per pair, keyed on the linking node\n\n" +
 			"A link to a file that exists nowhere isn't a finding. The spec treats it as " +
 			"knowledge no one has written yet. analyze lists it under coverage. The two " +
 			"hygiene checks group spellings that look alike, but two tags can look alike and " +
@@ -118,7 +125,16 @@ func newLintCmd() *cobra.Command {
 			"no-semantic-neighbors flags a node with nothing close to it. Nodes added since the " +
 			"last build aren't in the index. lint can't check them and names them in one " +
 			"stale-index finding. lint loads no model to do this. It reads the index. With no " +
-			"index on disk, lint exits 1 and says to build one.",
+			"index on disk, lint exits 1 and says to build one.\n\n" +
+			"--since keeps only findings on nodes added or modified since a git ref, " +
+			"counting changes not yet committed and new files git doesn't track yet. It applies " +
+			"to every check, keyed on the node a finding names, so findings about the whole " +
+			"bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. A one-way-link finding " +
+			"is kept when the changed node is the one that links without a link back. A ref git " +
+			"can't resolve, or a bundle outside a git repository, exits 1 before any check runs. " +
+			"--min-backlinks, with --since, flags each node added since the ref that fewer " +
+			"other nodes link to than the number you give. Links from index.md and log.md " +
+			"don't count.",
 		Example: "  # Report findings for the bundle in the current directory (exits 0)\n" +
 			"  okfctl lint\n\n" +
 			"  # Fail CI on any finding\n" +
@@ -126,7 +142,11 @@ func newLintCmd() *cobra.Command {
 			"  # Print findings as JSON for another tool\n" +
 			"  okfctl lint --json ./mykb\n\n" +
 			"  # Add the similarity checks (needs okfctl-search index build ./mykb first)\n" +
-			"  okfctl lint --semantic ./mykb",
+			"  okfctl lint --semantic ./mykb\n\n" +
+			"  # On a pull request, list missing backlinks from the nodes it changed\n" +
+			"  okfctl lint --check one-way-link --since origin/main ./mykb\n\n" +
+			"  # Also flag new nodes that fewer than two others link to\n" +
+			"  okfctl lint --since origin/main --min-backlinks 2 ./mykb",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
@@ -137,7 +157,26 @@ func newLintCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			findings := okf.Lint(b, okf.LintOptions{CoverageThreshold: coverageThreshold})
+			resolvedChecks, err := resolveLintChecks(checks, b.Root)
+			if err != nil {
+				return err
+			}
+			if minBacklinks < 0 {
+				return fmt.Errorf("--min-backlinks must be 0 or more, got %d", minBacklinks)
+			}
+			if minBacklinks > 0 && since == "" {
+				return fmt.Errorf("--min-backlinks checks nodes added since a ref, so it needs --since")
+			}
+			// Resolve the scope before running any check: a bad ref or a
+			// bundle outside git is an error, never a silent full run.
+			var scope *sinceScope
+			if since != "" {
+				scope, err = lintSinceScope(dir, since, b)
+				if err != nil {
+					return err
+				}
+			}
+			findings := okf.Lint(b, okf.LintOptions{CoverageThreshold: coverageThreshold, Checks: resolvedChecks})
 			if semantic {
 				// A missing index is an error rather than a quiet structural-only
 				// pass: a CI job must never believe it ran semantic checks when it
@@ -151,9 +190,18 @@ func newLintCmd() *cobra.Command {
 					IsolationFloor:      isolationFloor,
 				})...)
 			}
+			if scope != nil {
+				findings = okf.FilterLintFindings(findings, scope.changed)
+				findings = append(findings, okf.LintMinBacklinks(b, scope.added, minBacklinks)...)
+				okf.SortLintFindings(findings)
+				if len(findings) == 0 {
+					findings = nil
+				}
+			}
 			if jsonOut {
 				// Machine path: marshal the findings as a bare JSON array,
-				// preserving Lint()'s (path, then check) sort. A clean bundle
+				// preserving Lint()'s (path, then check, then from/to) sort. A
+				// one-way-link object also carries from and to. A clean bundle
 				// emits "[]" (never null, never the human "OK" line) so a CI
 				// consumer can always `jq length`. Under --strict the JSON is
 				// still the only thing on stdout — the non-zero exit is
@@ -192,6 +240,9 @@ func newLintCmd() *cobra.Command {
 	c.Flags().BoolVar(&semantic, "semantic", false, "also run similarity checks against the index built by 'okfctl-search index build'")
 	c.Flags().Float64Var(&similarityThreshold, "similarity-threshold", 0, "cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)")
 	c.Flags().Float64Var(&isolationFloor, "isolation-floor", 0, "score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)")
+	c.Flags().StringArrayVar(&checks, "check", nil, "also run an optional check: one-way-link (repeatable; adds to the .okf lint_checks key)")
+	c.Flags().StringVar(&since, "since", "", "report only findings on nodes added or modified since this git ref (e.g. origin/main)")
+	c.Flags().IntVar(&minBacklinks, "min-backlinks", 0, "with --since, flag each node added since the ref that fewer than N other nodes link to")
 	noIgnore = addNoIgnoreFlag(c)
 	return c
 }

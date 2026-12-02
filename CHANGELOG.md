@@ -11,6 +11,20 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `lint --check one-way-link` reports each link from one node to another that
+  doesn't link back, one finding per pair, with `from` and `to` in `--json`.
+  It reads the same resolved graph `graph export` uses, so a backlink through
+  a path field or another link form counts. The check is off by default; turn
+  it on per run with `--check` or per bundle with `lint_checks: one-way-link`
+  in `.okf`. (#317)
+- `lint --since <ref>` keeps only findings on nodes added or modified since a
+  git ref, including uncommitted and untracked files. It scopes every check.
+  A ref git can't resolve, or a bundle outside git, exits 1. With it,
+  `--min-backlinks N` flags each added node that fewer than `N` other nodes
+  link to. (#317)
+
 ## [0.13.1] - 2026-12-01
 
 ### Fixed

@@ -494,9 +494,16 @@ It never edits a file. No finding makes a bundle fail the spec, so validate can 
     footnote-ref-repeat      one footnote label twice in a run of adjacent
                              references, like [^2][^3][^3]
 
+One check is off by default. Turn it on with `--check`, or list it under lint_checks in the bundle's .okf file (lint_checks: one-way-link):
+
+    one-way-link             a node links to another that doesn't link back;
+                             one finding per pair, keyed on the linking node
+
 A link to a file that exists nowhere isn't a finding. The spec treats it as knowledge no one has written yet. analyze lists it under coverage. The two hygiene checks group spellings that look alike, but two tags can look alike and still mean different things. Read the finding first and rename later. An unparseable stale_after gets a timestamp-form finding and never counts as fresh.
 
 `--semantic` adds two checks that read the index okfctl-search index build writes. similar-unlinked flags two nodes that read alike with no link between them. no-semantic-neighbors flags a node with nothing close to it. Nodes added since the last build aren't in the index. lint can't check them and names them in one stale-index finding. lint loads no model to do this. It reads the index. With no index on disk, lint exits 1 and says to build one.
+
+`--since` keeps only findings on nodes added or modified since a git ref, counting changes not yet committed and new files git doesn't track yet. It applies to every check, keyed on the node a finding names, so findings about the whole bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. A one-way-link finding is kept when the changed node is the one that links without a link back. A ref git can't resolve, or a bundle outside a git repository, exits 1 before any check runs. `--min-backlinks`, with `--since`, flags each node added since the ref that fewer other nodes link to than the number you give. Links from index.md and log.md don't count.
 
 ```
 okfctl lint [bundle-dir] [flags]
@@ -516,17 +523,26 @@ okfctl lint --json ./mykb
 
 # Add the similarity checks (needs okfctl-search index build ./mykb first)
 okfctl lint --semantic ./mykb
+
+# On a pull request, list missing backlinks from the nodes it changed
+okfctl lint --check one-way-link --since origin/main ./mykb
+
+# Also flag new nodes that fewer than two others link to
+okfctl lint --since origin/main --min-backlinks 2 ./mykb
 ```
 
 Flags:
 
 ```
+      --check stringArray            also run an optional check: one-way-link (repeatable; adds to the .okf lint_checks key)
       --coverage-threshold int       min distinct nodes that must mention a term to report a coverage gap (default 3)
       --isolation-floor float        score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)
       --json                         emit findings as a machine-readable JSON array (sorted path, then check) instead of the human report
+      --min-backlinks int            with --since, flag each node added since the ref that fewer than N other nodes link to
       --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --semantic                     also run similarity checks against the index built by 'okfctl-search index build'
       --similarity-threshold float   cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)
+      --since string                 report only findings on nodes added or modified since this git ref (e.g. origin/main)
       --strict                       exit non-zero if there are any findings (default: advisory, exit 0)
 ```
 

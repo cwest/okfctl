@@ -171,6 +171,12 @@ for it to be reported (the default is 3).
 None of these will make `validate` fail, as OKF v0.3 §11 leaves such a bundle
 conformant. Each of them fails `lint --strict`.
 
+`one-way-link` is off by default. `--check one-way-link` (or
+`lint_checks: one-way-link` in the bundle's `.okf`) reports each link whose
+target doesn't link back; fix it by adding the backlink or accepting the
+asymmetry. On a pull request, scope it with `--since origin/main` so only the
+nodes the change added or modified are reported. `--since` scopes every check.
+
 The §5 checks look like this on one node:
 
 ```text
