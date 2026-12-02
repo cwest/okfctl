@@ -151,6 +151,19 @@ All five entries sit under one heading with today's date, newest on top.
 and quit it checks the bundle again, bumps `modified`, and writes the log line
 for you.
 
+A script or an agent can make the same change with no editor at all.
+`--body-file` takes the new body from a file, or from standard input with `-`,
+and `--set` changes one frontmatter field:
+
+```text
+$ printf 'Grape skins and oak both add tannin.\n' | okfctl node edit concepts/tannins --body-file - --set status=draft --bundle mykb
+concepts/tannins.md edited; bundle valid
+```
+
+If the new content would fail the check, nothing is written: the note, the log,
+and the index stay exactly as they were. `okfctl node new` takes
+`--body-file` too.
+
 ## Hold a team to a convention with a type template
 
 Suppose you want a one-line `description` on each `Reference` note. The index
