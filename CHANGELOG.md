@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-02
+
 ### Added
 
 - `lint --check one-way-link` reports each link from one node to another that
@@ -52,6 +54,14 @@ tagged release, goreleaser generates the release notes from the commit log
   body, and use `--set` for fields. A `---` later in the body is still a
   horizontal rule. Both refusals exit 1 and leave the bundle byte for byte as
   it was. (#321)
+
+### Documentation
+
+- The `okf-authoring` skill shows `node edit --body-file` and `--set` for an
+  agent shell with no terminal, in place of hand-editing the file, and lists
+  the editor variables in the order okfctl reads them.
+- The install page shows install runs recorded against the published
+  v0.13.1. (#312)
 
 ## [0.13.1] - 2026-12-01
 
@@ -1007,7 +1017,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/cwest/okfctl/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/cwest/okfctl/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/cwest/okfctl/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/cwest/okfctl/compare/v0.12.0...v0.12.1
