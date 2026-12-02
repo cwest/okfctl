@@ -101,10 +101,16 @@ Oak barrels add [tannin](tannins.md) to red wine.
 `--type` takes any string. OKF leaves `type` values open (§4.1). `validate`
 accepts `Reference`, `Concept`, and any type that you make up.
 
-`okfctl node edit <path> --bundle <dir>` opens the node in `$EDITOR` (then
-`$OKFCTL_EDITOR`, then `$VISUAL`) and validates the bundle when the editor
-exits. In an agent shell that has no terminal, just edit the file in
-place and run `okfctl validate` when you're done.
+`okfctl node edit <path> --bundle <dir>` opens the node in `$OKFCTL_EDITOR` (then
+`$VISUAL`, then `$EDITOR`, then `vi`) and validates the bundle when the editor
+exits. In an agent shell with no terminal, pass `--body-file <file>` (or
+`--body-file -` for standard input) to replace the body, and repeatable
+`--set key=value` to set a top-level frontmatter field. No editor runs. The
+file holds only the body, so content that starts with a `---` fence is
+refused. `--set` refuses `created`, `modified`, dotted keys, and keys whose
+value is a mapping. The new content is checked before it is written: on a
+failure edit exits 1 and the node, `log.md`, and `index.md` stay as they
+were. `node new` takes `--body-file` too.
 
 ## Start nodes from a type template
 
