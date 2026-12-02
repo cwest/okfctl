@@ -24,6 +24,21 @@ tagged release, goreleaser generates the release notes from the commit log
   A ref git can't resolve, or a bundle outside git, exits 1. With it,
   `--min-backlinks N` flags each added node that fewer than `N` other nodes
   link to. (#317)
+- `node new --body-file <file>` writes that file's content as the node body
+  in place of the generated heading, and `--body-file -` reads it from
+  standard input. The frontmatter is unchanged, and a type template's fields
+  still apply; the body replaces the template's body headings. The node is
+  validated before it is written, so a body that would fail leaves no file,
+  and log.md and index.md stay as they were. (#318)
+- `node edit --body-file <file|->` replaces a node's body, and repeatable
+  `node edit --set key=value` sets frontmatter fields (`tags=a,b` sets a list,
+  each `sources=<resource>` adds an entry, any other key takes one string
+  value, and an empty value removes the key). No editor runs. Both use the
+  same checks, `modified` bump, log line, and index rebuild as an editor edit,
+  but the new content is judged before it is written: a failure prints the
+  findings, exits 1, and leaves the node, log.md, and index.md byte for byte
+  as they were. `--set` refuses `created`, `modified`, and keys whose value is
+  a mapping. Other keys keep their place and their text (OKF v0.3 §4). (#318)
 
 ## [0.13.1] - 2026-12-01
 

@@ -15,7 +15,9 @@
 package okf
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -43,35 +45,73 @@ func NewNode(root, relPath, typ, title string) (string, error) {
 // that is the plain NewNode path. Existing-file, containment, and empty-type
 // refusals apply. Returns the absolute path written.
 func NewNodeFromTemplate(root, relPath, typ, title string, t Template) (string, error) {
+	abs, content, err := RenderNewNode(root, relPath, typ, title, t, nil)
+	if err != nil {
+		return "", err
+	}
+	if err := WriteNewNode(abs, content); err != nil {
+		return "", err
+	}
+	return abs, nil
+}
+
+// WriteNewNode writes the bytes RenderNewNode built, creating the node's
+// directory. It never overwrites: O_EXCL makes the existence check and the
+// create one step, so a file that appeared after RenderNewNode looked is kept.
+func WriteNewNode(abs string, content []byte) error {
+	// Bundle directories hold shareable knowledge documents committed to git and
+	// read by others; 0o755 is the intended, conventional mode for content dirs.
+	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil { //nolint:gosec // G301: shareable bundle content dir
+		return err
+	}
+	// A bundle node is a shareable knowledge document (committed to git, read by
+	// others); 0o644 is the intended, conventional mode for content files.
+	f, err := os.OpenFile(abs, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644) //nolint:gosec // G302/G304: shareable bundle content file at a contained path
+	if err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("node already exists: %s", abs)
+		}
+		return err
+	}
+	if _, err := f.Write(content); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
+}
+
+// RenderNewNode builds the bytes NewNodeFromTemplate writes, without touching
+// disk, and returns them with the absolute path they belong at. It applies the
+// same refusals: an empty type, a dot-path, a path escaping the bundle root, an
+// existing file. A nil body gives the default skeleton, a `# <title>` heading
+// plus the template's body_sections. A non-nil body replaces that whole
+// skeleton, heading included, verbatim; the template's frontmatter fields still
+// apply. An empty body gives a node that is frontmatter only.
+func RenderNewNode(root, relPath, typ, title string, t Template, body *string) (string, []byte, error) {
 	if strings.TrimSpace(typ) == "" {
-		return "", fmt.Errorf("type is required and must be non-empty (OKF spec, \"Frontmatter\")")
+		return "", nil, fmt.Errorf("type is required and must be non-empty (OKF spec, \"Frontmatter\")")
 	}
 	if !strings.HasSuffix(relPath, ".md") {
 		relPath += ".md"
 	}
 	if IsDotPath(filepath.ToSlash(filepath.Clean(relPath))) {
-		return "", fmt.Errorf("node path is not part of the bundle: %s (a file or directory name starting with \".\" is not part of a bundle)", relPath)
+		return "", nil, fmt.Errorf("node path is not part of the bundle: %s (a file or directory name starting with \".\" is not part of a bundle)", relPath)
 	}
 	abs := filepath.Join(root, filepath.FromSlash(relPath))
 	rootAbs, err := filepath.Abs(root)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	absAbs, err := filepath.Abs(abs)
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	rel, err := filepath.Rel(rootAbs, absAbs)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("node path escapes the bundle root: %s", relPath)
+		return "", nil, fmt.Errorf("node path escapes the bundle root: %s", relPath)
 	}
 	if _, err := os.Stat(abs); err == nil {
-		return "", fmt.Errorf("node already exists: %s", relPath)
-	}
-	// Bundle directories hold shareable knowledge documents committed to git and
-	// read by others; 0o755 is the intended, conventional mode for content dirs.
-	if err := os.MkdirAll(filepath.Dir(abs), 0o755); err != nil { //nolint:gosec // G301: shareable bundle content dir
-		return "", err
+		return "", nil, fmt.Errorf("node already exists: %s", relPath)
 	}
 
 	fm := &yaml.Node{Kind: yaml.MappingNode}
@@ -118,7 +158,7 @@ func NewNodeFromTemplate(root, relPath, typ, title string, t Template) (string, 
 	}
 	fmBytes, err := yaml.Marshal(fm)
 	if err != nil {
-		return "", fmt.Errorf("marshal frontmatter: %w", err)
+		return "", nil, fmt.Errorf("marshal frontmatter: %w", err)
 	}
 
 	heading := title
@@ -132,15 +172,16 @@ func NewNodeFromTemplate(root, relPath, typ, title string, t Template) (string, 
 	var sb strings.Builder
 	sb.WriteString("---\n")
 	sb.Write(fmBytes)
-	sb.WriteString("---\n\n")
-	sb.WriteString("# " + heading + "\n")
+	sb.WriteString("---\n")
+	if body != nil {
+		if *body != "" {
+			sb.WriteString("\n" + *body)
+		}
+		return abs, []byte(sb.String()), nil
+	}
+	sb.WriteString("\n# " + heading + "\n")
 	for _, section := range sections {
 		sb.WriteString("\n## " + section + "\n")
 	}
-	// A bundle node is a shareable knowledge document (committed to git, read by
-	// others); 0o644 is the intended, conventional mode for content files.
-	if err := os.WriteFile(abs, []byte(sb.String()), 0o644); err != nil { //nolint:gosec // G306: shareable bundle content file
-		return "", err
-	}
-	return abs, nil
+	return abs, []byte(sb.String()), nil
 }

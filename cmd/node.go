@@ -29,7 +29,7 @@ import (
 func newNodeCmd() *cobra.Command {
 	node := &cobra.Command{Use: "node", Short: "Create, move, remove, edit, and read concept nodes"}
 
-	var typ, title, dir, templatesFrom string
+	var typ, title, dir, templatesFrom, newBodyFile string
 	newC := &cobra.Command{
 		Use:   "new <path>",
 		Short: "Create a concept node, then update log.md and index.md",
@@ -46,9 +46,16 @@ func newNodeCmd() *cobra.Command {
 			"fields and body headings. Templates live in the bundle itself or in " +
 			"another bundle named by the .okf templates key or --templates-from. Run " +
 			"`okfctl template list` to see them.\n\n" +
+			"--body-file <file> writes that file's content as the body in place of the heading " +
+			"(and any template body headings); --body-file - reads it from standard input. The " +
+			"frontmatter is the same as without it, template fields included. An empty file " +
+			"gives a node with frontmatter only. new reads the file before it writes anything, so a " +
+			"missing file exits 1 and leaves the bundle as it was. It also validates the node " +
+			"before it writes it: when the node would fail, new prints the findings, exits 1, " +
+			"and writes nothing.\n\n" +
 			"Overwriting a node, writing outside the bundle, and a path that starts with a dot " +
 			"all exit 1.\n\n" +
-			"To edit the node in your editor, use `okfctl node edit`.",
+			"To change a node later, use `okfctl node edit`.",
 		Annotations: map[string]string{
 			transcriptAnnotation: "<!-- transcript: exit 1 okfctl node new tannin --bundle shelf -->",
 		},
@@ -68,39 +75,76 @@ func newNodeCmd() *cobra.Command {
 			"\n" +
 			"  # Tannin\n" +
 			"  $ okfctl index check shelf\n" +
-			"  OK: index.md is current",
+			"  OK: index.md is current\n" +
+			"  $ printf '# Oak\\n\\nOak barrels add tannin.\\n' | okfctl node new oak --type Concept --body-file - --bundle shelf\n" +
+			"  Created shelf/oak.md\n" +
+			"  $ tail -n 3 shelf/oak.md\n" +
+			"  # Oak\n" +
+			"\n" +
+			"  Oak barrels add tannin.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if typ == "" {
 				return fmt.Errorf("--type is required: every node needs a non-empty type (OKF spec, \"Frontmatter\")")
+			}
+			// --body-file is read before anything else is touched, so a missing
+			// file exits 1 with the bundle exactly as it was.
+			var body *string
+			if newBodyFile != "" {
+				b, err := readBodyFile(cmd, newBodyFile)
+				if err != nil {
+					return err
+				}
+				s := string(b)
+				body = &s
 			}
 			// If a template governs this type, scaffold from it (PRD §9.3); otherwise
 			// create a plain conformant node (unchanged path). Templates resolve
 			// through the PRD §9.2 reference overlay: a referenced bundle folded in,
 			// local Type Template nodes overlaid (local wins). A broken reference
 			// is a hard error — the author asked for the overlay via the key/flag.
-			created := ""
+			var tmpl okf.Template
+			fromTemplate := false
 			if b, err := okf.Load(dir); err == nil {
 				rt, rerr := okf.ResolveTemplates(b, templatesFrom)
 				if rerr != nil {
 					return rerr
 				}
 				if t, ok := rt.ByType[typ]; ok {
-					p, err := okf.NewNodeFromTemplate(dir, args[0], typ, title, t)
-					if err != nil {
-						return err
-					}
-					created = p
-					fmt.Fprintf(cmd.OutOrStdout(), "Created %s (from %s template)\n", p, typ)
+					tmpl, fromTemplate = t, true
 				}
 			}
-			if created == "" {
-				p, err := okf.NewNode(dir, args[0], typ, title)
+			abs, content, err := okf.RenderNewNode(dir, args[0], typ, title, tmpl, body)
+			if err != nil {
+				return err
+			}
+			if body != nil {
+				// The body is the caller's own bytes, so judge the node before
+				// it exists: a node that would not validate is never written,
+				// and log.md and index.md stay as they were.
+				rel, err := bundleRel(dir, abs)
 				if err != nil {
 					return err
 				}
-				created = p
-				fmt.Fprintf(cmd.OutOrStdout(), "Created %s\n", p)
+				findings, err := okf.ValidateNewNode(dir, rel, content)
+				if err != nil {
+					return err
+				}
+				if len(findings) != 0 {
+					for _, f := range findings {
+						fmt.Fprintf(cmd.OutOrStdout(), "%s: %s\n", f.Path, f.Message)
+					}
+					return fmt.Errorf("%d validation finding(s); %s was not created", len(findings), rel)
+				}
+			}
+			if err := okf.WriteNewNode(abs, content); err != nil {
+				return err
+			}
+			created := abs
+			if fromTemplate {
+				fmt.Fprintf(cmd.OutOrStdout(), "Created %s (from %s template)\n", created, typ)
+			} else {
+				fmt.Fprintf(cmd.OutOrStdout(), "Created %s\n", created)
 			}
 			// Maintain the derived artifacts: record the creation in log.md and
 			// regenerate index.md so a new node is never an audit gap and the
@@ -116,6 +160,7 @@ func newNodeCmd() *cobra.Command {
 	newC.Flags().StringVar(&title, "title", "", "title for the new node (omitted from frontmatter when empty)")
 	newC.Flags().StringVar(&dir, "bundle", ".", "bundle directory to operate on")
 	newC.Flags().StringVar(&templatesFrom, "templates-from", "", templatesFromFlagUsage)
+	newC.Flags().StringVar(&newBodyFile, "body-file", "", "use this file's content as the body (- reads standard input)")
 	node.AddCommand(newC)
 
 	var showBundle string
@@ -334,10 +379,11 @@ func newNodeCmd() *cobra.Command {
 	rmC.Flags().BoolVar(&rmDry, "dry-run", false, "print the plan without touching disk")
 	node.AddCommand(rmC)
 
-	var editBundle string
+	var editBundle, editBodyFile string
+	var editSets []string
 	editC := &cobra.Command{
 		Use:   "edit <path>",
-		Short: "Open a node in your editor, then validate and log the change",
+		Short: "Edit a node in your editor or from flags, then validate and log the change",
 		Long: "edit opens the node at <path> in your editor and waits for it to close. The editor " +
 			"is $OKFCTL_EDITOR, then $VISUAL, then $EDITOR (vi if none is set). The .md suffix " +
 			"is optional. The example sets OKFCTL_EDITOR=true, a program that exits at once, " +
@@ -352,6 +398,20 @@ func newNodeCmd() *cobra.Command {
 			"else is touched. Fix it and run edit again.\n\n" +
 			"The variable's whole value is taken as one program name. OKFCTL_EDITOR=\"code " +
 			"--wait\" fails. Put the arguments in a short script and name the script there.\n\n" +
+			"To edit without an editor, pass --body-file, --set, or both. No editor runs. " +
+			"--body-file <file> replaces the body with that file's content and keeps the " +
+			"frontmatter; --body-file - reads standard input, and an empty body is allowed. " +
+			"--set key=value sets one frontmatter field and can be repeated. Other keys keep " +
+			"their place and their text, and a new key goes at the end. tags=a,b sets the list " +
+			"[a, b], and repeating --set tags adds to it. Each --set sources=<resource> adds one " +
+			"sources entry, and together they replace the list. Any other key takes one value, " +
+			"written as a string. An empty value removes the key. --set refuses created, modified, " +
+			"and keys whose value is a mapping (generated, verified, and others): edit those in " +
+			"your editor.\n\n" +
+			"The checks and the log and index steps are the same as after an editor. One thing " +
+			"differs: edit judges the new content before it writes it. If it fails, edit prints " +
+			"the findings and exits 1, and the node, log.md, and index.md stay byte for byte as " +
+			"they were. A missing --body-file exits 1 before anything is read or written.\n\n" +
 			"edit won't open index.md or log.md.",
 		Example: "  $ okfctl bundle init desk\n" +
 			"  Initialized OKF bundle in desk\n" +
@@ -364,7 +424,20 @@ func newNodeCmd() *cobra.Command {
 			"\n" +
 			"  ## <DATE>\n" +
 			"  * edited tannin.md\n" +
-			"  * created tannin.md",
+			"  * created tannin.md\n" +
+			"  $ printf 'Tannin dries the palate.\\n' | okfctl node edit tannin --body-file - --set status=draft --set tags=wine,taste --bundle desk\n" +
+			"  tannin.md edited; bundle valid\n" +
+			"  $ grep -E '^(status|tags):' desk/tannin.md\n" +
+			"  status: draft\n" +
+			"  tags: [wine, taste]\n" +
+			"  $ okfctl node edit tannin --set type= --bundle desk\n" +
+			"  tannin.md: no longer a concept: it has no non-empty type, so every consumer skips it (OKF spec, \"Concepts, assets, and other files\")\n" +
+			"  okfctl: tannin.md is no longer a concept after edit\n" +
+			"  $ grep '^type:' desk/tannin.md\n" +
+			"  type: Concept",
+		Annotations: map[string]string{
+			transcriptAnnotation: "<!-- transcript: exit 1 okfctl node edit tannin --set type= --bundle desk -->",
+		},
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			p := withMD(args[0])
@@ -375,6 +448,34 @@ func newNodeCmd() *cobra.Command {
 			if _, err := os.Stat(abs); err != nil {
 				return fmt.Errorf("node not found: %s", p)
 			}
+			if editBodyFile != "" || len(editSets) > 0 {
+				// Non-interactive: build the new bytes in memory, then commit
+				// them only if the bundle validates with them. No editor runs.
+				sets, err := parseSets(editSets)
+				if err != nil {
+					return err
+				}
+				var body []byte
+				if editBodyFile != "" {
+					if body, err = readBodyFile(cmd, editBodyFile); err != nil {
+						return err
+					}
+				}
+				// abs is the user's node file being edited.
+				candidate, err := os.ReadFile(abs) //nolint:gosec // G304: reading the user's own bundle node
+				if err != nil {
+					return err
+				}
+				if candidate, err = okf.ApplyFieldSets(candidate, sets); err != nil {
+					return fmt.Errorf("%s: %w", p, err)
+				}
+				if editBodyFile != "" {
+					if candidate, err = okf.ReplaceBody(candidate, body); err != nil {
+						return fmt.Errorf("%s: %w", p, err)
+					}
+				}
+				return commitEdit(cmd, editBundle, p, abs, candidate)
+			}
 			editor := resolveEditor()
 			// Launching the user's configured $EDITOR on the node file is the
 			// entire purpose of `node edit`; the variable command is the feature.
@@ -383,42 +484,12 @@ func newNodeCmd() *cobra.Command {
 			if err := ed.Run(); err != nil {
 				return fmt.Errorf("editor %q exited: %w", editor, err)
 			}
-			// Re-validate the whole bundle after the edit.
-			b, err := okf.Load(editBundle)
-			if err != nil {
-				return err
-			}
-			findings := okf.Validate(b)
-			out := cmd.OutOrStdout()
-			if len(findings) != 0 {
-				for _, f := range findings {
-					fmt.Fprintf(out, "%s: %s\n", f.Path, f.Message)
-				}
-				return fmt.Errorf("%d validation finding(s) after edit", len(findings))
-			}
-			// The bundle can still conform while the edited node has stopped
-			// being a concept: an emptied or removed `type` makes it a §3.2
-			// rule 2 non-concept that every consumer skips. An okfctl-mediated
-			// edit must not silently drop a node out of the bundle, so refuse
-			// to bless it (no timestamp refresh, no log entry, no index).
-			if _, ok := b.NonConcepts[p]; ok {
-				fmt.Fprintf(out, "%s: no longer a concept: it has no non-empty type, so every consumer skips it (OKF spec, \"Concepts, assets, and other files\")\n", p)
-				return fmt.Errorf("%s is no longer a concept after edit", p)
-			}
-			// The edit went through okfctl and left a valid bundle: refresh the
-			// node's modified timestamp (created is left untouched), record the
-			// edit in log.md, and regenerate index.md. This is how modified stays
-			// honest for the okfctl-mediated edit path — the $EDITOR-only path is
-			// what the git drift check exists to catch.
-			if err := okf.TouchModifiedFile(abs, nowUTCcmd()); err != nil {
-				return fmt.Errorf("refresh modified: %w", err)
-			}
-			maintainOnEdit(cmd, editBundle, p)
-			fmt.Fprintf(out, "%s edited; bundle valid\n", p)
-			return nil
+			return commitEdit(cmd, editBundle, p, abs, nil)
 		},
 	}
 	editC.Flags().StringVar(&editBundle, "bundle", ".", "bundle directory to operate on")
+	editC.Flags().StringVar(&editBodyFile, "body-file", "", "replace the body with this file's content (- reads standard input); no editor runs")
+	editC.Flags().StringArrayVar(&editSets, "set", nil, "set a frontmatter field, key=value (repeatable); no editor runs")
 	node.AddCommand(editC)
 
 	node.AddCommand(newNodeRefreshCmd())
