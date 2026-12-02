@@ -26,9 +26,14 @@ import (
 // validate Finding (a spec-floor violation), a lint finding is curation
 // guidance — never a format failure.
 type LintFinding struct {
-	Check   string `json:"check"` // "orphan" | "missing-xref" | "coverage-gap" | "type-hygiene" | "tag-hygiene" | "broken-link" | "status-lifecycle" | "spec-version" | "source-missing-resource" | "timestamp-form" | "verified-event" | "superseded-by" | "footnote-definition" | "footnote-ref-repeat"
+	Check   string `json:"check"` // "orphan" | "missing-xref" | "coverage-gap" | "type-hygiene" | "tag-hygiene" | "broken-link" | "status-lifecycle" | "spec-version" | "source-missing-resource" | "timestamp-form" | "verified-event" | "superseded-by" | "footnote-definition" | "footnote-ref-repeat" | opt-in: "one-way-link" | "min-backlinks"
 	Path    string `json:"path"`  // node path the finding is about ("" for bundle-level findings)
 	Message string `json:"message"`
+	// From and To name the unreciprocated edge of a one-way-link finding, so a
+	// caller can list the missing backlinks (To should link back to From).
+	// Empty, and omitted from JSON, for every other check.
+	From string `json:"from,omitempty"`
+	To   string `json:"to,omitempty"`
 }
 
 // LintOptions configures the deterministic structural checks.
@@ -37,6 +42,10 @@ type LintOptions struct {
 	// term (with no node of its own) before it is reported as a coverage gap.
 	// Zero means the default (3).
 	CoverageThreshold int
+	// Checks names opt-in checks to run on top of the default set (see
+	// OptionalLintChecks). Unknown names are ignored here; the CLI rejects
+	// them before calling Lint.
+	Checks []string
 }
 
 const defaultCoverageThreshold = 3
@@ -64,13 +73,14 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 	findings = append(findings, lintSupersededBy(b)...)
 	findings = append(findings, lintFootnoteDefinitions(b)...)
 	findings = append(findings, lintFootnoteRefRepeats(b)...)
-
-	sort.SliceStable(findings, func(i, j int) bool {
-		if findings[i].Path != findings[j].Path {
-			return findings[i].Path < findings[j].Path
+	for _, c := range opts.Checks {
+		if c == CheckOneWayLink {
+			findings = append(findings, lintOneWayLinks(b)...)
+			break
 		}
-		return findings[i].Check < findings[j].Check
-	})
+	}
+
+	SortLintFindings(findings)
 	return findings
 }
 
