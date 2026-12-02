@@ -50,7 +50,7 @@ func newNodeCmd() *cobra.Command {
 			"(and any template body headings); --body-file - reads it from standard input. The " +
 			"frontmatter is the same as without it, template fields included. An empty file " +
 			"gives a node with frontmatter only. The file holds only the body: content whose first " +
-			"line is a --- frontmatter fence is refused. new reads the file before it writes anything, so a " +
+			"line is a `---` frontmatter fence is refused. new reads the file before it writes anything, so a " +
 			"missing or refused file exits 1 and leaves the bundle as it was. It also validates the node " +
 			"before it writes it: when the node would fail, new prints the findings, exits 1, " +
 			"and writes nothing.\n\n" +
@@ -402,7 +402,7 @@ func newNodeCmd() *cobra.Command {
 			"To edit without an editor, pass --body-file, --set, or both. No editor runs. " +
 			"--body-file <file> replaces the body with that file's content and keeps the " +
 			"frontmatter; --body-file - reads standard input, and an empty body is allowed. " +
-			"Content whose first line is a --- frontmatter fence is refused: pass only the body. " +
+			"Content whose first line is a `---` frontmatter fence is refused: pass only the body. " +
 			"--set key=value sets one frontmatter field and can be repeated. Other keys keep " +
 			"their place and their text, and a new key goes at the end. tags=a,b sets the list " +
 			"[a, b], and repeating --set tags adds to it. Each --set sources=<resource> adds one " +
