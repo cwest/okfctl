@@ -11,6 +11,12 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Build
+
+- The Go toolchain was bumped from 1.26.11 to 1.26.12 to pick up the patched
+  `net/http` standard-library fix for GO-2026-7052 (excessive CPU in
+  `ReverseProxy` when forwarding many trailers), clearing `govulncheck` in CI.
+
 ## [0.14.0] - 2026-12-02
 
 ### Added

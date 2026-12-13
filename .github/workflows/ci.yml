@@ -52,7 +52,7 @@ jobs:
         # the Install page still shows runs from the release that is published.
         with: { fetch-depth: 0 }
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: '1.26.11' }
+        with: { go-version: '1.26.12' }
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - name: vet
@@ -85,7 +85,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: '1.26.11' }
+        with: { go-version: '1.26.12' }
       - name: golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
@@ -301,7 +301,7 @@ jobs:
           echo "negative control rejected as required — the schema gate catches malformed manifests"
       - name: set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with: { go-version: '1.26.11' }
+        with: { go-version: '1.26.12' }
       - name: leak gate + offline validator on the packaged artifact
         # The Go suite validates the manifest offline AND runs the leak gate over
         # the packaged skill payload (declared skills resolve to shareable, no
