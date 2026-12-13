@@ -30,6 +30,7 @@ func newNodeCmd() *cobra.Command {
 	node := &cobra.Command{Use: "node", Short: "Create, move, remove, edit, and read concept nodes"}
 
 	var typ, title, dir, templatesFrom, newBodyFile string
+	var newSets, newSources []string
 	newC := &cobra.Command{
 		Use:   "new <path>",
 		Short: "Create a concept node, then update log.md and index.md",
@@ -54,6 +55,12 @@ func newNodeCmd() *cobra.Command {
 			"missing or refused file exits 1 and leaves the bundle as it was. It also validates the node " +
 			"before it writes it: when the node would fail, new prints the findings, exits 1, " +
 			"and writes nothing.\n\n" +
+			"--set key=value and --source set frontmatter fields as the node is made, so one call " +
+			"writes the whole node. They work as they do on `okfctl node edit`, which describes " +
+			"them in full. tags=a,b and aliases=a,b each write a list, and repeating the key adds " +
+			"to it. Each --source resource=<r>,id=<id>,title=<t> writes one sources entry with " +
+			"those keys in that order. --set type is refused: use --type. The node is validated " +
+			"before it is written, the same as with --body-file.\n\n" +
 			"Overwriting a node, writing outside the bundle, and a path that starts with a dot " +
 			"all exit 1.\n\n" +
 			"To change a node later, use `okfctl node edit`.",
@@ -82,11 +89,34 @@ func newNodeCmd() *cobra.Command {
 			"  $ tail -n 3 shelf/oak.md\n" +
 			"  # Oak\n" +
 			"\n" +
-			"  Oak barrels add tannin.",
+			"  Oak barrels add tannin.\n" +
+			"  $ okfctl node new cork --type Concept --set aliases=bark,stopper --source resource=https://example.com/cork,id=1,title=Cork --bundle shelf\n" +
+			"  Created shelf/cork.md\n" +
+			"  $ grep -A4 '^aliases:' shelf/cork.md\n" +
+			"  aliases: [bark, stopper]\n" +
+			"  sources:\n" +
+			"    - resource: \"https://example.com/cork\"\n" +
+			"      id: \"1\"\n" +
+			"      title: \"Cork\"",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if typ == "" {
 				return fmt.Errorf("--type is required: every node needs a non-empty type (OKF spec, \"Frontmatter\")")
+			}
+			// --set and --source are parsed before anything is touched, so a
+			// refused flag exits 1 with the bundle exactly as it was.
+			sets, err := parseSets(newSets)
+			if err != nil {
+				return err
+			}
+			for _, s := range sets {
+				if s.Key == "type" {
+					return fmt.Errorf("--set type: use --type to name the new node's type")
+				}
+			}
+			sources, err := parseSources(newSources, sets)
+			if err != nil {
+				return err
 			}
 			// --body-file is read before anything else is touched, so a missing
 			// file exits 1 with the bundle exactly as it was.
@@ -119,10 +149,13 @@ func newNodeCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if body != nil {
-				// The body is the caller's own bytes, so judge the node before
-				// it exists: a node that would not validate is never written,
-				// and log.md and index.md stay as they were.
+			if content, err = applyFrontmatterFlags(content, sets, sources); err != nil {
+				return err
+			}
+			if body != nil || len(sets) > 0 || len(sources) > 0 {
+				// The body and fields are the caller's own bytes, so judge the
+				// node before it exists: a node that would not validate is never
+				// written, and log.md and index.md stay as they were.
 				rel, err := bundleRel(dir, abs)
 				if err != nil {
 					return err
@@ -162,6 +195,8 @@ func newNodeCmd() *cobra.Command {
 	newC.Flags().StringVar(&dir, "bundle", ".", "bundle directory to operate on")
 	newC.Flags().StringVar(&templatesFrom, "templates-from", "", templatesFromFlagUsage)
 	newC.Flags().StringVar(&newBodyFile, "body-file", "", "use this file's content as the body (- reads standard input)")
+	newC.Flags().StringArrayVar(&newSets, "set", nil, "set a frontmatter field, key=value (repeatable); tags and aliases take a list")
+	newC.Flags().StringArrayVar(&newSources, "source", nil, "add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable)")
 	node.AddCommand(newC)
 
 	var showBundle string
@@ -381,7 +416,7 @@ func newNodeCmd() *cobra.Command {
 	node.AddCommand(rmC)
 
 	var editBundle, editBodyFile string
-	var editSets []string
+	var editSets, editSources []string
 	editC := &cobra.Command{
 		Use:   "edit <path>",
 		Short: "Edit a node in your editor or from flags, then validate and log the change",
@@ -405,12 +440,21 @@ func newNodeCmd() *cobra.Command {
 			"Content whose first line is a `---` frontmatter fence is refused: pass only the body. " +
 			"--set key=value sets one frontmatter field and can be repeated. Other keys keep " +
 			"their place and their text, and a new key goes at the end. tags=a,b sets the list " +
-			"[a, b], and repeating --set tags adds to it. Each --set sources=<resource> adds one " +
-			"sources entry, and together they replace the list. Any other key takes one value, " +
-			"written as a string. An empty value removes the key. --set refuses created, modified, " +
+			"[a, b], and repeating --set tags adds to it; aliases works the same way. Each --set " +
+			"sources=<resource> adds one sources entry, and together they replace the list. Any " +
+			"other key takes one value, written as a string. An empty value removes the key. --set refuses created, modified, " +
 			"and keys whose value is a mapping (generated, verified, and others): edit those in " +
 			"your editor. Keys are top-level only, so --set refuses a key with a dot in it " +
 			"(provenance.author=x) instead of writing it as a literal key.\n\n" +
+			"--source writes one sources entry with more than a resource, and can be repeated; " +
+			"together they replace the list. It takes key=value pairs separated by commas, " +
+			"written in the order given: resource=https://example.com/a,id=1,title=Example. " +
+			"resource is required in each entry. id is the key a footnote cites, and a " +
+			"number-like id is quoted so it stays a string. usage_count must be a whole number. " +
+			"Other keys, such as author or an x- key, are written as strings. A comma ends a " +
+			"value only when another key= follows it, so title=Oak, a guide keeps its comma. To " +
+			"put \",key=\" inside a value, wrap the value in double quotes and write \"\" for a " +
+			"quote: title=\"Pick a, b=c\". --source can't be used with --set sources.\n\n" +
 			"The checks and the log and index steps are the same as after an editor. One thing " +
 			"differs: edit judges the new content before it writes it. If it fails, edit prints " +
 			"the findings and exits 1, and the node, log.md, and index.md stay byte for byte as " +
@@ -452,10 +496,14 @@ func newNodeCmd() *cobra.Command {
 			if _, err := os.Stat(abs); err != nil {
 				return fmt.Errorf("node not found: %s", p)
 			}
-			if editBodyFile != "" || len(editSets) > 0 {
+			if editBodyFile != "" || len(editSets) > 0 || len(editSources) > 0 {
 				// Non-interactive: build the new bytes in memory, then commit
 				// them only if the bundle validates with them. No editor runs.
 				sets, err := parseSets(editSets)
+				if err != nil {
+					return err
+				}
+				sources, err := parseSources(editSources, sets)
 				if err != nil {
 					return err
 				}
@@ -470,7 +518,7 @@ func newNodeCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				if candidate, err = okf.ApplyFieldSets(candidate, sets); err != nil {
+				if candidate, err = applyFrontmatterFlags(candidate, sets, sources); err != nil {
 					return fmt.Errorf("%s: %w", p, err)
 				}
 				if editBodyFile != "" {
@@ -494,6 +542,7 @@ func newNodeCmd() *cobra.Command {
 	editC.Flags().StringVar(&editBundle, "bundle", ".", "bundle directory to operate on")
 	editC.Flags().StringVar(&editBodyFile, "body-file", "", "replace the body with this file's content (- reads standard input); no editor runs")
 	editC.Flags().StringArrayVar(&editSets, "set", nil, "set a frontmatter field, key=value (repeatable); no editor runs")
+	editC.Flags().StringArrayVar(&editSources, "source", nil, "add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable); no editor runs")
 	node.AddCommand(editC)
 
 	node.AddCommand(newNodeRefreshCmd())

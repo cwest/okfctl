@@ -55,6 +55,31 @@ Notice you never ran an index command. `node new` rebuilt both `index.md` files
 and logged each node in `log.md` as it went, which is why
 `okfctl index check mykb` prints `OK: index.md is current`.
 
+### Write the whole node in one call
+
+`node new` takes the body and the frontmatter together, so a script or an
+agent never has to edit a node right after it makes one. `--body-file -` reads
+the body from standard input. `--set` sets a field. `tags` and `aliases` take a
+list: `aliases=a,b` writes `[a, b]`, and repeating `--set aliases` adds to it.
+Each `--source` writes one `sources` entry with an `id` for footnotes to cite
+(OKF §5.1):
+
+```text
+$ printf 'Cork seals the bottle.[^1]\n\n[^1]: Cork, a field guide\n' | okfctl node new concepts/cork.md --type Reference --title Cork --set aliases=stopper,bark --source "resource=https://example.com/cork,id=1,title=Cork, a field guide" --body-file - --bundle mykb
+Created mykb/concepts/cork.md
+$ sed -n '/^aliases:/,/^---$/p' mykb/concepts/cork.md
+aliases: [stopper, bark]
+sources:
+  - resource: "https://example.com/cork"
+    id: "1"
+    title: "Cork, a field guide"
+---
+$ okfctl validate mykb
+OK: bundle conforms to the OKF spec floor
+```
+
+`node edit` takes the same `--set` and `--source` flags to change a node later.
+
 ![okfctl quickstart: bundle init through validate and bundle info](docs/assets/quickstart.gif)
 
 okfctl is written in pure Go and runs offline. Only `connect` reaches the
