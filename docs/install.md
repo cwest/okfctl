@@ -96,7 +96,7 @@ the package against the release checksums (see the next section).
 
 ## Go toolchain
 
-With Go 1.26.11 or later, install each program by its module path:
+With Go 1.26.12 or later, install each program by its module path:
 
 <!-- transcript: skip installs from the network and prints a release build's version string -->
 ```text
