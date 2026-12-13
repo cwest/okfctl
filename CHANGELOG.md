@@ -11,6 +11,28 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `node new` takes `--set key=value` and `--source`, so one call writes a
+  node's body and its frontmatter. The node is validated before it is
+  written: a refused flag or a node that would fail leaves no file, and
+  log.md and index.md stay as they were. `--set type` is refused; use
+  `--type`.
+- `--source resource=<r>,id=<id>,title=<t>` on `node new` and `node edit`
+  writes one `sources` entry with those keys in the order given, and can be
+  repeated; together they replace the list (OKF v0.3 §5.1). `resource` is
+  required in each entry. A number-like `id` is quoted so it stays a string,
+  `usage_count` must be a whole number, and any other key, `x-` keys
+  included, is written as a string. A comma ends a value only when another
+  `key=` follows it; a double-quoted value can hold `,key=`. `--source` can't
+  be combined with `--set sources`.
+
+### Changed
+
+- `--set aliases=a,b` writes the list `[a, b]`, the same as `tags`, and
+  repeating `--set aliases` adds to it. It used to write the string `"a,b"`,
+  which `lint`'s missing-xref check, reading `aliases` as a list, ignored.
+
 ### Build
 
 - The Go toolchain was bumped from 1.26.11 to 1.26.12 to pick up the patched

@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -83,6 +84,12 @@ type FieldSet struct {
 	Values []string
 }
 
+// listKeys are the keys a FieldSet writes as a list of strings. tags is the
+// §4.1 list; aliases is not an OKF key, but lint's missing-xref check reads it
+// as a list of the node's other names, so writing it as one string would leave
+// those names unread.
+var listKeys = map[string]bool{"tags": true, "aliases": true}
+
 // fieldSetRefused names the top-level keys a FieldSet may not write, and why.
 // created is the immutable birth marker and modified is stamped by okfctl on
 // every write. The rest are OKF-defined families whose values are mappings or
@@ -103,9 +110,11 @@ var fieldSetRefused = map[string]string{
 // Keys keep their place; a new key is appended after the existing ones, and
 // every key not named keeps its bytes (§4, §4.1). The value forms:
 //
-//   - tags: a list of strings. Each value is split at commas and trimmed, so
-//     `tags=a,b` and `tags=a --set tags=b` both give [a, b]. An existing
-//     block-style list stays block style; otherwise it is written [a, b].
+//   - tags and aliases: a list of strings. Each value is split at commas and
+//     trimmed, so `tags=a,b` and `tags=a --set tags=b` both give [a, b]. An
+//     existing block-style list stays block style; otherwise it is written
+//     [a, b]. tags is §4.1; aliases is the extension key lint reads as a node's
+//     other names (§4.1 Extensions: producers MAY add keys).
 //   - sources: a list of entries, one per value, each `{resource: value}`
 //     (§5.1). A value is never split at commas: a resource may be a scope
 //     descriptor with commas in it. The list is replaced, not extended.
@@ -127,8 +136,8 @@ func ApplyFieldSets(raw []byte, sets []FieldSet) ([]byte, error) {
 		if why, ok := fieldSetRefused[s.Key]; ok {
 			return nil, fmt.Errorf("--set %s: refused: %s", s.Key, why)
 		}
-		if len(s.Values) > 1 && s.Key != "tags" && s.Key != "sources" {
-			return nil, fmt.Errorf("--set %s given %d times; only tags and sources take more than one value", s.Key, len(s.Values))
+		if len(s.Values) > 1 && !listKeys[s.Key] && s.Key != "sources" {
+			return nil, fmt.Errorf("--set %s given %d times; only tags, aliases, and sources take more than one value", s.Key, len(s.Values))
 		}
 	}
 	var refuse error
@@ -152,8 +161,8 @@ func ApplyFieldSets(raw []byte, sets []FieldSet) ([]byte, error) {
 // applyFieldSet writes one FieldSet into a frontmatter mapping node.
 func applyFieldSet(root *yaml.Node, s FieldSet) error {
 	cur := mappingValue(root, s.Key)
-	switch s.Key {
-	case "tags":
+	switch {
+	case listKeys[s.Key]:
 		var tags []string
 		for _, v := range s.Values {
 			for _, t := range strings.Split(v, ",") {
@@ -167,18 +176,18 @@ func applyFieldSet(root *yaml.Node, s FieldSet) error {
 			return nil
 		}
 		if cur != nil && cur.Kind == yaml.MappingNode {
-			return fmt.Errorf("--set tags: the current value is a mapping, not a list; edit it in your editor")
+			return fmt.Errorf("--set %s: the current value is a mapping, not a list; edit it in your editor", s.Key)
 		}
 		seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
 		if cur != nil && cur.Kind == yaml.SequenceNode && cur.Style&yaml.FlowStyle == 0 {
 			seq.Style = 0
 		}
 		for _, t := range tags {
-			seq.Content = append(seq.Content, stringScalar(t))
+			seq.Content = append(seq.Content, listItemScalar(t))
 		}
 		setValue(root, s.Key, seq)
 		return nil
-	case "sources":
+	case s.Key == "sources":
 		var resources []string
 		for _, v := range s.Values {
 			if v = strings.TrimSpace(v); v != "" {
@@ -234,6 +243,140 @@ func setValue(mapping *yaml.Node, key string, v *yaml.Node) {
 		}
 	}
 	mapping.Content = append(mapping.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, v)
+}
+
+// SourceField is one key=value pair of a sources entry, as given.
+type SourceField struct {
+	Key   string
+	Value string
+}
+
+// SourceEntry is one `sources` entry (§5.1): its fields in the order given.
+type SourceEntry []SourceField
+
+// sourceFieldRefused names the entry keys ApplySources will not write from a
+// key=value pair. usage_window is a { from, to } mapping (§5.1); a pair cannot
+// express it without inventing a syntax.
+var sourceFieldRefused = map[string]string{
+	"usage_window": "usage_window is a mapping (OKF spec, \"Provenance: sources\"); edit it in your editor",
+}
+
+// ApplySources returns raw with its frontmatter `sources` list replaced by
+// entries, one mapping per entry, each entry's keys in the order given (§5.1).
+// Every other key keeps its bytes (§4). The value forms:
+//
+//   - resource is REQUIRED in each entry (§5.1). A bundle path (§6.2, a
+//     leading "/") is written plain when it can be; a URL or a scope
+//     descriptor is double-quoted, since it so often holds ":" or ",".
+//   - title is a label for humans, always double-quoted.
+//   - id is quoted only when it would not read back as a string, so a
+//     number-like id ("1") stays a string and a plain one (E2) stays plain.
+//   - usage_count is a count (§5.1) and must be a non-negative integer.
+//   - any other key, author, last_modified, and extension keys included (§4.1:
+//     producers MAY add keys inside a sources entry), is one string.
+//
+// An empty value leaves that key out of its entry. An entry with no resource,
+// a key given twice in one entry, and usage_window are refused. No entries
+// leaves raw as it is.
+func ApplySources(raw []byte, entries []SourceEntry) ([]byte, error) {
+	if len(entries) == 0 {
+		return raw, nil
+	}
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	for i, e := range entries {
+		item, err := sourceEntryNode(e)
+		if err != nil {
+			return nil, fmt.Errorf("--source #%d: %w", i+1, err)
+		}
+		seq.Content = append(seq.Content, item)
+	}
+	var refuse error
+	out, err := editFrontmatter(raw, func(root *yaml.Node) {
+		if cur := mappingValue(root, "sources"); cur != nil && cur.Kind == yaml.MappingNode {
+			refuse = fmt.Errorf("--source: the current sources value is a mapping, not a list; edit it in your editor")
+			return
+		}
+		setValue(root, "sources", seq)
+	})
+	if refuse != nil {
+		return nil, refuse
+	}
+	if errors.Is(err, errFrontmatterNotMapping) {
+		return nil, errFrontmatterNotMapping
+	}
+	return out, err
+}
+
+// resourceScalar writes a sources resource: plain for a bundle path that
+// needs no quoting, double-quoted otherwise.
+func resourceScalar(v string) *yaml.Node {
+	if strings.HasPrefix(v, "/") {
+		if n := stringScalar(v); n.Style == 0 && !needsQuote(v) {
+			return n
+		}
+	}
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v, Style: yaml.DoubleQuotedStyle}
+}
+
+// listItemScalar is stringScalar for an item of a flow list: a value that the
+// encoder would have to quote is double-quoted, not single-quoted, so
+// `9:16 video` reads "9:16 video".
+func listItemScalar(v string) *yaml.Node {
+	n := stringScalar(v)
+	if n.Style != 0 {
+		return n
+	}
+	probe := &yaml.Node{Kind: yaml.SequenceNode, Style: yaml.FlowStyle, Content: []*yaml.Node{n}}
+	if b, err := yaml.Marshal(probe); err != nil || string(b) != "["+v+"]\n" {
+		n.Style = yaml.DoubleQuotedStyle
+	}
+	return n
+}
+
+// sourceEntryNode builds the mapping node for one sources entry.
+func sourceEntryNode(e SourceEntry) (*yaml.Node, error) {
+	item := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+	seen := map[string]bool{}
+	hasResource := false
+	for _, f := range e {
+		k := strings.TrimSpace(f.Key)
+		if k == "" || strings.ContainsAny(k, " \t\r\n:") {
+			return nil, fmt.Errorf("%q: the key must be a plain key name", f.Key)
+		}
+		if seen[k] {
+			return nil, fmt.Errorf("%s given twice in one entry", k)
+		}
+		seen[k] = true
+		if why, ok := sourceFieldRefused[k]; ok {
+			return nil, fmt.Errorf("%s: refused: %s", k, why)
+		}
+		v := strings.TrimSpace(f.Value)
+		if v == "" {
+			continue
+		}
+		var n *yaml.Node
+		switch k {
+		case "resource":
+			n = resourceScalar(v)
+			hasResource = true
+		case "title":
+			n = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: v, Style: yaml.DoubleQuotedStyle}
+		case "id":
+			n = idScalar(v)
+		case "usage_count":
+			if _, err := strconv.ParseUint(v, 10, 63); err != nil {
+				return nil, fmt.Errorf("usage_count=%s: a usage count is a non-negative whole number (OKF spec, \"Provenance: sources\")", v)
+			}
+			n = &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!int", Value: v}
+		default:
+			n = stringScalar(v)
+		}
+		item.Content = append(item.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: k}, n)
+	}
+	if !hasResource {
+		return nil, fmt.Errorf("every sources entry needs a resource (OKF spec, \"Provenance: sources\")")
+	}
+	return item, nil
 }
 
 // ValidateNewNode reports the Validate findings src would have at rel if it

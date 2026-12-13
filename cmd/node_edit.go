@@ -19,6 +19,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/cwest/okfctl/internal/okf"
@@ -89,6 +90,111 @@ func parseSets(raw []string) ([]okf.FieldSet, error) {
 		sets = append(sets, okf.FieldSet{Key: key, Values: []string{val}})
 	}
 	return sets, nil
+}
+
+// parseSource turns one --source flag into a sources entry (§5.1). The flag
+// is comma-separated key=value pairs, keys in the order given:
+//
+//	resource=https://example.com/a,id=1,title=Example
+//
+// A comma ends a value only when a key= follows it, so `title=Oak, a guide`
+// keeps its comma. A value that must hold ",key=" itself is written in double
+// quotes, with "" for a literal quote: title="Pick a, b=c".
+func parseSource(raw string) (okf.SourceEntry, error) {
+	var e okf.SourceEntry
+	rest := raw
+	for {
+		key, after, ok := strings.Cut(rest, "=")
+		key = strings.TrimSpace(key)
+		if !ok || key == "" || !sourceKeyRe.MatchString(key) {
+			return nil, fmt.Errorf("--source %q: want key=value pairs separated by commas, such as resource=<url>,id=<id>,title=<title>", raw)
+		}
+		var val string
+		if strings.HasPrefix(after, "\"") {
+			v, tail, err := cutQuoted(after[1:])
+			if err != nil {
+				return nil, fmt.Errorf("--source %q: %w", raw, err)
+			}
+			val = v
+			if tail != "" && !strings.HasPrefix(tail, ",") {
+				return nil, fmt.Errorf("--source %q: text after the closing quote of %s", raw, key)
+			}
+			after = tail
+			if after == "" {
+				e = append(e, okf.SourceField{Key: key, Value: val})
+				return e, nil
+			}
+			rest = after[1:]
+			e = append(e, okf.SourceField{Key: key, Value: val})
+			continue
+		}
+		loc := nextPairRe.FindStringIndex(after)
+		if loc == nil {
+			e = append(e, okf.SourceField{Key: key, Value: after})
+			return e, nil
+		}
+		e = append(e, okf.SourceField{Key: key, Value: after[:loc[0]]})
+		rest = after[loc[0]+1:]
+	}
+}
+
+// sourceKeyRe is a sources entry key: the §5.1 names and x- extension keys
+// alike.
+var sourceKeyRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
+
+// nextPairRe finds the comma that starts the next key=value pair.
+var nextPairRe = regexp.MustCompile(`,\s*[A-Za-z_][A-Za-z0-9_-]*=`)
+
+// cutQuoted reads a double-quoted value whose opening quote is already
+// consumed; "" stands for one literal quote. It returns the value and the text
+// after the closing quote.
+func cutQuoted(s string) (string, string, error) {
+	var b strings.Builder
+	for i := 0; i < len(s); i++ {
+		if s[i] != '"' {
+			b.WriteByte(s[i])
+			continue
+		}
+		if i+1 < len(s) && s[i+1] == '"' {
+			b.WriteByte('"')
+			i++
+			continue
+		}
+		return b.String(), s[i+1:], nil
+	}
+	return "", "", fmt.Errorf("a quoted value has no closing quote")
+}
+
+// parseSources parses every --source flag and refuses a command that also
+// gives --set sources: the two would each replace the same list.
+func parseSources(raw []string, sets []okf.FieldSet) ([]okf.SourceEntry, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	for _, s := range sets {
+		if s.Key == "sources" {
+			return nil, fmt.Errorf("--source and --set sources both replace the sources list; use one")
+		}
+	}
+	var out []okf.SourceEntry
+	for _, r := range raw {
+		e, err := parseSource(r)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, e)
+	}
+	return out, nil
+}
+
+// applyFrontmatterFlags writes the --set and --source values into a node's
+// bytes.
+func applyFrontmatterFlags(src []byte, sets []okf.FieldSet, sources []okf.SourceEntry) ([]byte, error) {
+	out, err := okf.ApplyFieldSets(src, sets)
+	if err != nil {
+		return nil, err
+	}
+	return okf.ApplySources(out, sources)
 }
 
 // commitEdit is the post-edit pipeline both `node edit` paths share. It

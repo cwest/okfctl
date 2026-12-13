@@ -681,7 +681,9 @@ A failed check prints the findings and exits 1. So does an emptied type (the fil
 
 The variable's whole value is taken as one program name. `OKFCTL_EDITOR="code --wait"` fails. Put the arguments in a short script and name the script there.
 
-To edit without an editor, pass `--body-file`, `--set`, or both. No editor runs. `--body-file` `<file>` replaces the body with that file's content and keeps the frontmatter; `--body-file` - reads standard input, and an empty body is allowed. Content whose first line is a `---` frontmatter fence is refused: pass only the body. `--set` key=value sets one frontmatter field and can be repeated. Other keys keep their place and their text, and a new key goes at the end. tags=a,b sets the list [a, b], and repeating `--set` tags adds to it. Each `--set` `sources=<resource>` adds one sources entry, and together they replace the list. Any other key takes one value, written as a string. An empty value removes the key. `--set` refuses created, modified, and keys whose value is a mapping (generated, verified, and others): edit those in your editor. Keys are top-level only, so `--set` refuses a key with a dot in it (provenance.author=x) instead of writing it as a literal key.
+To edit without an editor, pass `--body-file`, `--set`, or both. No editor runs. `--body-file` `<file>` replaces the body with that file's content and keeps the frontmatter; `--body-file` - reads standard input, and an empty body is allowed. Content whose first line is a `---` frontmatter fence is refused: pass only the body. `--set` key=value sets one frontmatter field and can be repeated. Other keys keep their place and their text, and a new key goes at the end. tags=a,b sets the list [a, b], and repeating `--set` tags adds to it; aliases works the same way. Each `--set` `sources=<resource>` adds one sources entry, and together they replace the list. Any other key takes one value, written as a string. An empty value removes the key. `--set` refuses created, modified, and keys whose value is a mapping (generated, verified, and others): edit those in your editor. Keys are top-level only, so `--set` refuses a key with a dot in it (provenance.author=x) instead of writing it as a literal key.
+
+`--source` writes one sources entry with more than a resource, and can be repeated; together they replace the list. It takes key=value pairs separated by commas, written in the order given: resource=https://example.com/a,id=1,title=Example. resource is required in each entry. id is the key a footnote cites, and a number-like id is quoted so it stays a string. usage_count must be a whole number. Other keys, such as author or an x- key, are written as strings. A comma ends a value only when another key= follows it, so title=Oak, a guide keeps its comma. To put ",key=" inside a value, wrap the value in double quotes and write "" for a quote: title="Pick a, b=c". `--source` can't be used with `--set` sources.
 
 The checks and the log and index steps are the same as after an editor. One thing differs: edit judges the new content before it writes it. If it fails, edit prints the findings and exits 1, and the node, log.md, and index.md stay byte for byte as they were. A missing or refused `--body-file`, or a refused `--set`, exits 1 before anything is written.
 
@@ -722,9 +724,10 @@ type: Concept
 Flags:
 
 ```
-      --body-file string   replace the body with this file's content (- reads standard input); no editor runs
-      --bundle string      bundle directory to operate on (default ".")
-      --set stringArray    set a frontmatter field, key=value (repeatable); no editor runs
+      --body-file string     replace the body with this file's content (- reads standard input); no editor runs
+      --bundle string        bundle directory to operate on (default ".")
+      --set stringArray      set a frontmatter field, key=value (repeatable); no editor runs
+      --source stringArray   add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable); no editor runs
 ```
 
 
@@ -819,6 +822,8 @@ With a type template for `--type` in the bundle, the node starts from that templ
 
 `--body-file` `<file>` writes that file's content as the body in place of the heading (and any template body headings); `--body-file` - reads it from standard input. The frontmatter is the same as without it, template fields included. An empty file gives a node with frontmatter only. The file holds only the body: content whose first line is a `---` frontmatter fence is refused. new reads the file before it writes anything, so a missing or refused file exits 1 and leaves the bundle as it was. It also validates the node before it writes it: when the node would fail, new prints the findings, exits 1, and writes nothing.
 
+`--set` key=value and `--source` set frontmatter fields as the node is made, so one call writes the whole node. They work as they do on `okfctl node edit`, which describes them in full. tags=a,b and aliases=a,b each write a list, and repeating the key adds to it. Each `--source` `resource=<r>,id=<id>,title=<t>` writes one sources entry with those keys in that order. `--set` type is refused: use `--type`. The node is validated before it is written, the same as with `--body-file`.
+
 Overwriting a node, writing outside the bundle, and a path that starts with a dot all exit 1.
 
 To change a node later, use `okfctl node edit`.
@@ -854,6 +859,14 @@ $ tail -n 3 shelf/oak.md
 # Oak
 
 Oak barrels add tannin.
+$ okfctl node new cork --type Concept --set aliases=bark,stopper --source resource=https://example.com/cork,id=1,title=Cork --bundle shelf
+Created shelf/cork.md
+$ grep -A4 '^aliases:' shelf/cork.md
+aliases: [bark, stopper]
+sources:
+  - resource: "https://example.com/cork"
+    id: "1"
+    title: "Cork"
 ```
 
 Flags:
@@ -861,6 +874,8 @@ Flags:
 ```
       --body-file string        use this file's content as the body (- reads standard input)
       --bundle string           bundle directory to operate on (default ".")
+      --set stringArray         set a frontmatter field, key=value (repeatable); tags and aliases take a list
+      --source stringArray      add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable)
       --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key
       --title string            title for the new node (omitted from frontmatter when empty)
       --type string             type to assign the new node (required; any non-empty value)
