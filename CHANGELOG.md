@@ -11,13 +11,15 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-13
+
 ### Added
 
 - `node new` takes `--set key=value` and `--source`, so one call writes a
   node's body and its frontmatter. The node is validated before it is
   written: a refused flag or a node that would fail leaves no file, and
   log.md and index.md stay as they were. `--set type` is refused; use
-  `--type`.
+  `--type`. (#327)
 - `--source resource=<r>,id=<id>,title=<t>` on `node new` and `node edit`
   writes one `sources` entry with those keys in the order given, and can be
   repeated; together they replace the list (OKF v0.3 §5.1). `resource` is
@@ -25,19 +27,28 @@ tagged release, goreleaser generates the release notes from the commit log
   `usage_count` must be a whole number, and any other key, `x-` keys
   included, is written as a string. A comma ends a value only when another
   `key=` follows it; a double-quoted value can hold `,key=`. `--source` can't
-  be combined with `--set sources`.
+  be combined with `--set sources`. (#327)
 
 ### Changed
 
 - `--set aliases=a,b` writes the list `[a, b]`, the same as `tags`, and
   repeating `--set aliases` adds to it. It used to write the string `"a,b"`,
   which `lint`'s missing-xref check, reading `aliases` as a list, ignored.
+  (#327)
 
 ### Build
 
 - The Go toolchain was bumped from 1.26.11 to 1.26.12 to pick up the patched
   `net/http` standard-library fix for GO-2026-7052 (excessive CPU in
   `ReverseProxy` when forwarding many trailers), clearing `govulncheck` in CI.
+  (#328)
+
+### Documentation
+
+- The `okf-authoring` skill shows `node new` with `--set` and repeatable
+  `--source`, so one call writes a node's aliases and sources. (#327)
+- The install page shows install runs recorded against the published
+  v0.14.0. (#324)
 
 ## [0.14.0] - 2026-12-02
 
@@ -1045,7 +1056,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/cwest/okfctl/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/cwest/okfctl/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/cwest/okfctl/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/cwest/okfctl/compare/v0.12.1...v0.13.0
