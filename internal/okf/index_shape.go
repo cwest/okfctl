@@ -16,7 +16,9 @@ package okf
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -59,6 +61,35 @@ func subtreeConceptCount(b *Bundle, dir string) int {
 			n++
 		}
 	}
+	// A skipped directory the walk did not read still has the concepts its
+	// kept index entry reports (see keptSkippedEntries), so an ancestor's
+	// subtree total matches the one a full walk renders.
+	for s, line := range keptSkippedEntries(b) {
+		if dir == "" || strings.HasPrefix(s, prefix) {
+			n += keptEntryConceptCount(line)
+		}
+	}
+	return n
+}
+
+// keptShapeCountRE reads the concept counts out of a kept entry's tool-owned
+// shape suffix: group 1 is the directory's own count, group 2 its subtree total
+// when present (see dirShape).
+var keptShapeCountRE = regexp.MustCompile(` \((\d+) concepts?(?: · [^)]*)?\)(?: · (\d+) in subtree)?$`)
+
+// keptEntryConceptCount returns how many concepts a kept index entry says its
+// directory holds, subtree included, or 0 when the entry carries no shape
+// suffix.
+func keptEntryConceptCount(line string) int {
+	m := keptShapeCountRE.FindStringSubmatch(line)
+	if m == nil {
+		return 0
+	}
+	if m[2] != "" {
+		n, _ := strconv.Atoi(m[2])
+		return n
+	}
+	n, _ := strconv.Atoi(m[1])
 	return n
 }
 

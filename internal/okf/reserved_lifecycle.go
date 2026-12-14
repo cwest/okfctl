@@ -124,6 +124,17 @@ func IndexDirs(b *Bundle) []string {
 	// The bundle root always carries an index (progressive disclosure starts at
 	// the front door), even for an empty bundle.
 	set := map[string]bool{"": true}
+	// A skipped directory whose entry the existing index keeps (see
+	// keptSkippedEntries) still counts as content under its parent, so the
+	// parent and its ancestors keep their indexes under the default walk.
+	for s := range keptSkippedEntries(b) {
+		for d := indexDir(s); ; d = indexDir(d) {
+			set[d] = true
+			if d == "" {
+				break
+			}
+		}
+	}
 	for p := range b.Nodes {
 		// Add the node's own directory and every ancestor up to the root.
 		d := indexDir(p)
@@ -295,8 +306,48 @@ func childDirsOf(b *Bundle, dir string) []string {
 			kids = append(kids, d)
 		}
 	}
+	for s := range keptSkippedEntries(b) {
+		if indexDir(s) == dir {
+			kids = append(kids, s)
+		}
+	}
 	sort.Strings(kids)
 	return kids
+}
+
+// keptSkippedEntries returns, keyed by the bundle-relative path of a directory
+// the walk skipped (Bundle.SkippedDirs), the index bullet the existing on-disk
+// index of its parent already carries for it, verbatim (line ending removed).
+//
+// The default walk does not read a skipped directory, so it cannot render that
+// directory's entry. It also must not remove one: the entry and its
+// curator-owned description (OKF v0.3 §8) were written by a walk that did read
+// it (`--no-ignore`), and a rebuild that drops them silently excludes
+// authored content. So a render under the default walk leaves such an entry as
+// it is. Only an entry the index already lists is kept; a skipped directory
+// with no entry gains none, so vendored content never enters the index. A
+// directory that no longer exists on disk is not skipped, so its entry goes.
+// Under --no-ignore SkippedDirs is empty and this is a no-op.
+func keptSkippedEntries(b *Bundle) map[string]string {
+	if len(b.SkippedDirs) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for _, s := range b.SkippedDirs {
+		parent := indexDir(s)
+		idx, ok := b.Reserved[indexRelFor(parent)]
+		if !ok || idx == nil {
+			continue
+		}
+		target := path.Base(s) + "/"
+		for _, line := range strings.Split(normalizeEOL(idx.Body), "\n") {
+			if m := subdirBulletRE.FindStringSubmatch(line); m != nil && m[2] == target {
+				out[s] = line
+				break
+			}
+		}
+	}
+	return out
 }
 
 // conceptsIn returns the sorted bundle-relative paths of concept nodes that live
@@ -486,7 +537,15 @@ func RenderDirIndexWithOptions(b *Bundle, dir string, opts IndexShapeOptions) st
 		// order, titles, entries, and the shape suffix are tool-owned). Keyed by
 		// dir-relative link target so a regenerated title still resolves.
 		preserved := preservedSubdirDescriptions(b, dir, opts)
+		kept := keptSkippedEntries(b)
 		for _, child := range kids {
+			// A directory the walk skipped keeps the entry the index
+			// already carries for it, byte for byte (see
+			// keptSkippedEntries).
+			if line, ok := kept[child]; ok {
+				sb.WriteString(line + "\n")
+				continue
+			}
 			title, desc := childDirIndexTitleDesc(b, child)
 			// Precedence (§8): a preserved on-disk description wins; the child
 			// index's frontmatter description is only the FALLBACK, so a first

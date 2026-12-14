@@ -269,7 +269,8 @@ OK: bundle conforms to the OKF spec floor
 
 The two lines ahead of `OK` name what got left out. Each command that walks a
 bundle (`validate`, `lint`, `analyze`, `eval`, `search`, [`graph export`](graph.md),
-`index build`, and `index check`) skips the two kinds of file.
+`index build`, `index check`, and the node commands that change a bundle) skips
+the two kinds of file.
 
 The spec leaves out two kinds of file
 ([what the spec counts as part of a bundle](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#32-concepts-assets-and-other-files)).
@@ -285,6 +286,13 @@ hold Markdown that tools generated or downloaded: `node_modules`, `venv`, `env`,
 really did write notes in a directory called `build`, pass `--no-ignore`. okfctl
 then walks everything except dot directories. It doesn't read `.gitignore`, and
 there's no config file for this list.
+
+`node new`, `mv`, `rm`, `edit`, `refresh`, and `promote` take `--no-ignore` too,
+and use it for every walk they make, the index rebuild included. Without it,
+a node command still leaves alone an index entry for a skipped directory, such
+as `* [Build](build/) - Build tools.`, along with its description. It can't
+read `build/`, so it doesn't rewrite links inside it either. `node mv
+--no-ignore` rewrites those.
 
 ## Semantic lint (`lint --semantic`)
 

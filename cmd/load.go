@@ -42,11 +42,7 @@ func addNoIgnoreFlag(c *cobra.Command) *bool {
 // (okfctl's over-conformance rule), so the operator always sees which subtrees
 // were left out and how to get them back.
 func loadBundleForCmd(cmd *cobra.Command, dir string, noIgnore bool) (*okf.Bundle, error) {
-	var opts []okf.LoadOption
-	if noIgnore {
-		opts = append(opts, okf.WithNoIgnore())
-	}
-	b, err := okf.Load(dir, opts...)
+	b, err := okf.Load(dir, loadOptions(noIgnore)...)
 	if err != nil {
 		return nil, fmt.Errorf("load bundle: %w", err)
 	}
@@ -65,6 +61,16 @@ func loadBundleForCmd(cmd *cobra.Command, dir string, noIgnore bool) (*okf.Bundl
 			strings.Join(b.EscapedSymlinks, ", "))
 	}
 	return b, nil
+}
+
+// loadOptions returns the okf.Load options for a --no-ignore value. A command
+// that walks the bundle more than once passes the same options to every walk,
+// so one invocation has one scope.
+func loadOptions(noIgnore bool) []okf.LoadOption {
+	if noIgnore {
+		return []okf.LoadOption{okf.WithNoIgnore()}
+	}
+	return nil
 }
 
 // plural picks the singular or plural suffix for n.

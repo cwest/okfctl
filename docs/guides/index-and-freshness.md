@@ -78,6 +78,13 @@ Two hand edits survive a rebuild. One is a new main heading in the top
 `* [Wine](wine/) - tasting vocabulary`. Any other change makes the file yours,
 as the next section explains.
 
+A folder okfctl skips by name, like `build/`, only gets an entry from a build
+with `--no-ignore`. Later rebuilds without the flag, by `index build` or by a
+node command, keep that entry as it is, description and all, and never add one
+for a skipped folder that isn't listed. The
+[curation health guide](curation-health.md#what-every-command-skips) lists the
+skipped names.
+
 ## When an `index.md` has your own writing in it
 
 okfctl rewrites an `index.md` only when it recognizes each line as its own,

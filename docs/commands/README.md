@@ -726,6 +726,7 @@ Flags:
 ```
       --body-file string     replace the body with this file's content (- reads standard input); no editor runs
       --bundle string        bundle directory to operate on (default ".")
+      --no-ignore            walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --set stringArray      set a frontmatter field, key=value (repeatable); no editor runs
       --source stringArray   add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable); no editor runs
 ```
@@ -773,6 +774,8 @@ Move or rename a node and rewrite every link that points at it
 
 mv takes the node at `<old>` to `<new>` in the bundle `--bundle` names (the current directory by default, with the .md suffix optional on either path). Links find their target by path. So mv rewrites each link in the bundle that pointed at the old path, README files included: one that started with / still starts with / while a relative one gets worked out again from its own file. Then mv adds "moved `<old>` -> `<new>`" to log.md and rebuilds each index.md.
 
+Directories skipped by default, like build/ and dist/, aren't read, so links in them stay as written. `--no-ignore` reads and rewrites them too.
+
 Try `--dry-run` first: it prints the move and each rewrite with nothing written.
 
 The links in the moved node stay as written. Relative ones that worked from the old directory can point at nothing from the new one. `okfctl lint` reports them as broken-link.
@@ -807,6 +810,7 @@ Flags:
 ```
       --bundle string   bundle directory to operate on (default ".")
       --dry-run         print the plan without touching disk
+      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -874,6 +878,7 @@ Flags:
 ```
       --body-file string        use this file's content as the body (- reads standard input)
       --bundle string           bundle directory to operate on (default ".")
+      --no-ignore               walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --set stringArray         set a frontmatter field, key=value (repeatable); tags and aliases take a list
       --source stringArray      add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable)
       --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key
@@ -928,6 +933,7 @@ Flags:
 ```
       --dry-run       list what would change and exit 0 without writing
       --name string   basename for every promoted concept file (default: the directory name)
+      --no-ignore     walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -972,8 +978,9 @@ OK: bundle conforms to the OKF spec floor
 Flags:
 
 ```
-      --dry-run   list what would change and exit 0 without writing
-      --yes       refresh even when a single commit dominates the plan (overrides the bulk-commit guard)
+      --dry-run     list what would change and exit 0 without writing
+      --no-ignore   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --yes         refresh even when a single commit dominates the plan (overrides the bulk-commit guard)
 ```
 
 
@@ -1016,6 +1023,7 @@ Flags:
 ```
       --bundle string   bundle directory to operate on (default ".")
       --dry-run         print the plan without touching disk
+      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 

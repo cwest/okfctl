@@ -208,8 +208,8 @@ func applyFrontmatterFlags(src []byte, sets []okf.FieldSet, sources []okf.Source
 // judged as if candidate were the node's content (okf.Bundle.OverlayNode), and
 // nothing is written unless it passes, so a failure leaves the node, log.md,
 // and index.md byte-identical.
-func commitEdit(cmd *cobra.Command, dir, p, abs string, candidate []byte) error {
-	b, err := okf.Load(dir)
+func commitEdit(cmd *cobra.Command, dir, p, abs string, candidate []byte, noIgnore bool) error {
+	b, err := loadBundleForCmd(cmd, dir, noIgnore)
 	if err != nil {
 		return err
 	}
@@ -251,7 +251,7 @@ func commitEdit(cmd *cobra.Command, dir, p, abs string, candidate []byte) error 
 			return err
 		}
 	}
-	maintainOnEdit(cmd, dir, p)
+	maintainOnEdit(cmd, dir, p, noIgnore)
 	fmt.Fprintf(out, "%s edited; bundle valid\n", p)
 	return nil
 }

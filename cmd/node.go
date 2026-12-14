@@ -30,6 +30,7 @@ func newNodeCmd() *cobra.Command {
 	node := &cobra.Command{Use: "node", Short: "Create, move, remove, edit, and read concept nodes"}
 
 	var typ, title, dir, templatesFrom, newBodyFile string
+	var newNoIgnore bool
 	var newSets, newSources []string
 	newC := &cobra.Command{
 		Use:   "new <path>",
@@ -136,7 +137,7 @@ func newNodeCmd() *cobra.Command {
 			// is a hard error — the author asked for the overlay via the key/flag.
 			var tmpl okf.Template
 			fromTemplate := false
-			if b, err := okf.Load(dir); err == nil {
+			if b, err := loadBundleForCmd(cmd, dir, newNoIgnore); err == nil {
 				rt, rerr := okf.ResolveTemplates(b, templatesFrom)
 				if rerr != nil {
 					return rerr
@@ -160,7 +161,7 @@ func newNodeCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				findings, err := okf.ValidateNewNode(dir, rel, content)
+				findings, err := okf.ValidateNewNode(dir, rel, content, loadOptions(newNoIgnore)...)
 				if err != nil {
 					return err
 				}
@@ -185,7 +186,7 @@ func newNodeCmd() *cobra.Command {
 			// index never silently drifts. Best-effort: a failure here must not
 			// undo an already-written node, so it is reported, not fatal.
 			if rel, rerr := bundleRel(dir, created); rerr == nil {
-				maintainOnCreate(cmd, dir, rel)
+				maintainOnCreate(cmd, dir, rel, newNoIgnore)
 			}
 			return nil
 		},
@@ -197,6 +198,7 @@ func newNodeCmd() *cobra.Command {
 	newC.Flags().StringVar(&newBodyFile, "body-file", "", "use this file's content as the body (- reads standard input)")
 	newC.Flags().StringArrayVar(&newSets, "set", nil, "set a frontmatter field, key=value (repeatable); tags and aliases take a list")
 	newC.Flags().StringArrayVar(&newSources, "source", nil, "add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable)")
+	newC.Flags().BoolVar(&newNoIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	node.AddCommand(newC)
 
 	var showBundle string
@@ -293,7 +295,7 @@ func newNodeCmd() *cobra.Command {
 	node.AddCommand(listC)
 
 	var mvBundle string
-	var mvDry bool
+	var mvDry, mvNoIgnore bool
 	mvC := &cobra.Command{
 		Use:   "mv <old> <new>",
 		Short: "Move or rename a node and rewrite every link that points at it",
@@ -303,6 +305,8 @@ func newNodeCmd() *cobra.Command {
 			"at the old path, README files included: one that started with / still starts with " +
 			"/ while a relative one gets worked out again from its own file. Then mv adds \"moved " +
 			"<old> -> <new>\" to log.md and rebuilds each index.md.\n\n" +
+			"Directories skipped by default, like build/ and dist/, aren't read, so links " +
+			"in them stay as written. --no-ignore reads and rewrites them too.\n\n" +
 			"Try --dry-run first: it prints the move and each rewrite with nothing written.\n\n" +
 			"The links in the moved " +
 			"node stay as written. Relative ones that worked from the old directory can " +
@@ -325,7 +329,7 @@ func newNodeCmd() *cobra.Command {
 			"  Oak barrels add [tannin](tannins.md).",
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			b, err := okf.Load(mvBundle)
+			b, err := loadBundleForCmd(cmd, mvBundle, mvNoIgnore)
 			if err != nil {
 				return err
 			}
@@ -345,17 +349,18 @@ func newNodeCmd() *cobra.Command {
 			if err := okf.ApplyMove(mvBundle, b, old, newP, rewrites); err != nil {
 				return err
 			}
-			maintainOnMove(cmd, mvBundle, old, newP)
+			maintainOnMove(cmd, mvBundle, old, newP, mvNoIgnore)
 			fmt.Fprintf(out, "Moved %s -> %s (%d inbound link(s) rewritten)\n", old, newP, len(rewrites))
 			return nil
 		},
 	}
 	mvC.Flags().StringVar(&mvBundle, "bundle", ".", "bundle directory to operate on")
 	mvC.Flags().BoolVar(&mvDry, "dry-run", false, "print the plan without touching disk")
+	mvC.Flags().BoolVar(&mvNoIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	node.AddCommand(mvC)
 
 	var rmBundle string
-	var rmDry bool
+	var rmDry, rmNoIgnore bool
 	rmC := &cobra.Command{
 		Use:   "rm <path>",
 		Short: "Delete a node and list the nodes it leaves with no inbound links",
@@ -385,7 +390,7 @@ func newNodeCmd() *cobra.Command {
 			"    orphaned: tannin.md",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			b, err := okf.Load(rmBundle)
+			b, err := loadBundleForCmd(cmd, rmBundle, rmNoIgnore)
 			if err != nil {
 				return err
 			}
@@ -402,7 +407,7 @@ func newNodeCmd() *cobra.Command {
 				if err := os.Remove(abs); err != nil {
 					return fmt.Errorf("remove %s: %w", p, err)
 				}
-				maintainOnDelete(cmd, rmBundle, p)
+				maintainOnDelete(cmd, rmBundle, p, rmNoIgnore)
 				fmt.Fprintf(out, "Removed %s\n", p)
 			}
 			for _, o := range orphans {
@@ -413,10 +418,12 @@ func newNodeCmd() *cobra.Command {
 	}
 	rmC.Flags().StringVar(&rmBundle, "bundle", ".", "bundle directory to operate on")
 	rmC.Flags().BoolVar(&rmDry, "dry-run", false, "print the plan without touching disk")
+	rmC.Flags().BoolVar(&rmNoIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	node.AddCommand(rmC)
 
 	var editBundle, editBodyFile string
 	var editSets, editSources []string
+	var editNoIgnore bool
 	editC := &cobra.Command{
 		Use:   "edit <path>",
 		Short: "Edit a node in your editor or from flags, then validate and log the change",
@@ -526,7 +533,7 @@ func newNodeCmd() *cobra.Command {
 						return fmt.Errorf("%s: %w", p, err)
 					}
 				}
-				return commitEdit(cmd, editBundle, p, abs, candidate)
+				return commitEdit(cmd, editBundle, p, abs, candidate, editNoIgnore)
 			}
 			editor := resolveEditor()
 			// Launching the user's configured $EDITOR on the node file is the
@@ -536,13 +543,14 @@ func newNodeCmd() *cobra.Command {
 			if err := ed.Run(); err != nil {
 				return fmt.Errorf("editor %q exited: %w", editor, err)
 			}
-			return commitEdit(cmd, editBundle, p, abs, nil)
+			return commitEdit(cmd, editBundle, p, abs, nil, editNoIgnore)
 		},
 	}
 	editC.Flags().StringVar(&editBundle, "bundle", ".", "bundle directory to operate on")
 	editC.Flags().StringVar(&editBodyFile, "body-file", "", "replace the body with this file's content (- reads standard input); no editor runs")
 	editC.Flags().StringArrayVar(&editSets, "set", nil, "set a frontmatter field, key=value (repeatable); no editor runs")
 	editC.Flags().StringArrayVar(&editSources, "source", nil, "add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable); no editor runs")
+	editC.Flags().BoolVar(&editNoIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	node.AddCommand(editC)
 
 	node.AddCommand(newNodeRefreshCmd())
@@ -563,8 +571,7 @@ func newNodeCmd() *cobra.Command {
 // It degrades cleanly outside a git repo (no git = no drift = no-op, exit 0) and
 // exits non-zero ONLY on a real failure, never on "found drift and fixed it".
 func newNodeRefreshCmd() *cobra.Command {
-	var dry bool
-	var yes bool
+	var dry, yes, noIgnore bool
 	c := &cobra.Command{
 		Use:   "refresh <bundle> [path]",
 		Short: "Set modified to each node's last git commit date",
@@ -605,9 +612,9 @@ func newNodeRefreshCmd() *cobra.Command {
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := args[0]
-			b, err := okf.Load(dir)
+			b, err := loadBundleForCmd(cmd, dir, noIgnore)
 			if err != nil {
-				return fmt.Errorf("load bundle: %w", err)
+				return err
 			}
 
 			var plan []okf.RefreshChange
@@ -658,12 +665,13 @@ func newNodeRefreshCmd() *cobra.Command {
 				logOnRefresh(cmd, dir, ch.Path)
 			}
 			// Regenerate index.md once after all refreshes (not per node).
-			maintainIndex(cmd, dir)
+			maintainIndex(cmd, dir, noIgnore)
 			fmt.Fprintf(out, "%d node(s) refreshed\n", len(plan))
 			return nil
 		},
 	}
 	c.Flags().BoolVar(&dry, "dry-run", false, "list what would change and exit 0 without writing")
+	c.Flags().BoolVar(&noIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	c.Flags().BoolVar(&yes, "yes", false, "refresh even when a single commit dominates the plan (overrides the bulk-commit guard)")
 	return c
 }
@@ -685,7 +693,7 @@ func newNodeRefreshCmd() *cobra.Command {
 // --dry-run lists every move and inbound-link rewrite and writes ZERO bytes; it
 // exits non-zero only on a real failure, never on "found promotable indexes".
 func newNodePromoteCmd() *cobra.Command {
-	var dry bool
+	var dry, noIgnore bool
 	var name string
 	c := &cobra.Command{
 		Use:   "promote <bundle>",
@@ -729,9 +737,9 @@ func newNodePromoteCmd() *cobra.Command {
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := args[0]
-			b, err := okf.Load(dir)
+			b, err := loadBundleForCmd(cmd, dir, noIgnore)
 			if err != nil {
-				return fmt.Errorf("load bundle: %w", err)
+				return err
 			}
 
 			plan, err := okf.PromotePlan(b, name)
@@ -767,12 +775,13 @@ func newNodePromoteCmd() *cobra.Command {
 			// Regenerate index.md once after all promotions (not per node), so the
 			// old directory indexes are rebuilt as clean, frontmatter-free
 			// navigation surfaces.
-			maintainIndex(cmd, dir)
+			maintainIndex(cmd, dir, noIgnore)
 			fmt.Fprintf(out, "%d index(es) promoted\n", len(plan))
 			return nil
 		},
 	}
 	c.Flags().BoolVar(&dry, "dry-run", false, "list what would change and exit 0 without writing")
+	c.Flags().BoolVar(&noIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	c.Flags().StringVar(&name, "name", "", "basename for every promoted concept file (default: the directory name)")
 	return c
 }

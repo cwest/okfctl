@@ -11,6 +11,17 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Fixed
+
+- `node new`, `mv`, `rm`, `edit`, `refresh`, and `promote` take `--no-ignore`
+  and use it for every walk they make: the template lookup, validation, `mv`'s
+  inbound-link rewrite, and the index rebuild. Before, the rebuild always
+  skipped directories like `build/` and `dist/`, so changing any node removed
+  a `build/` entry and its description from the parent index. Without
+  `--no-ignore`, a rebuild (a node command's or `index build`'s) now keeps an
+  entry the index already lists for a skipped directory as it is, and still
+  adds none for one it doesn't list (OKF v0.3 §8). (#330)
+
 ## [0.15.0] - 2026-12-13
 
 ### Added
