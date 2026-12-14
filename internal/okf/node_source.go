@@ -385,8 +385,8 @@ func sourceEntryNode(e SourceEntry) (*yaml.Node, error) {
 // already has unrelated findings does not block it (plain `node new` never
 // validated at all). A root that does not exist yet is an empty bundle, since
 // `node new` creates it.
-func ValidateNewNode(root, rel string, src []byte) ([]Finding, error) {
-	b, err := Load(root)
+func ValidateNewNode(root, rel string, src []byte, opts ...LoadOption) ([]Finding, error) {
+	b, err := Load(root, opts...)
 	if err != nil {
 		if _, serr := os.Stat(root); !errors.Is(serr, fs.ErrNotExist) {
 			return nil, err

@@ -46,36 +46,36 @@ func bundleRel(dir, abs string) (string, error) {
 // maintainOnCreate records a node creation in the derived artifacts. Failures
 // are reported to stderr but never fatal: the node is already written, and a
 // derived-artifact hiccup must not make the create look like it failed.
-func maintainOnCreate(cmd *cobra.Command, dir, rel string) {
+func maintainOnCreate(cmd *cobra.Command, dir, rel string, noIgnore bool) {
 	if err := okf.AppendLog(dir, "created "+rel); err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not update log.md: %v\n", err)
 	}
-	maintainIndex(cmd, dir)
+	maintainIndex(cmd, dir, noIgnore)
 }
 
 // maintainOnEdit records a node edit in the derived artifacts (see
 // maintainOnCreate for the best-effort contract).
-func maintainOnEdit(cmd *cobra.Command, dir, rel string) {
+func maintainOnEdit(cmd *cobra.Command, dir, rel string, noIgnore bool) {
 	if err := okf.AppendLog(dir, "edited "+rel); err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not update log.md: %v\n", err)
 	}
-	maintainIndex(cmd, dir)
+	maintainIndex(cmd, dir, noIgnore)
 }
 
 // maintainOnDelete records a node removal in the derived artifacts.
-func maintainOnDelete(cmd *cobra.Command, dir, rel string) {
+func maintainOnDelete(cmd *cobra.Command, dir, rel string, noIgnore bool) {
 	if err := okf.AppendLog(dir, "removed "+rel); err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not update log.md: %v\n", err)
 	}
-	maintainIndex(cmd, dir)
+	maintainIndex(cmd, dir, noIgnore)
 }
 
 // maintainOnMove records a node move in the derived artifacts.
-func maintainOnMove(cmd *cobra.Command, dir, oldRel, newRel string) {
+func maintainOnMove(cmd *cobra.Command, dir, oldRel, newRel string, noIgnore bool) {
 	if err := okf.AppendLog(dir, "moved "+oldRel+" -> "+newRel); err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not update log.md: %v\n", err)
 	}
-	maintainIndex(cmd, dir)
+	maintainIndex(cmd, dir, noIgnore)
 }
 
 // logOnRefresh records a single node's timestamp refresh in log.md. Unlike the
@@ -102,8 +102,15 @@ func logOnPromote(cmd *cobra.Command, dir, oldRel, newRel string) {
 // silently drifts after a node create/edit/delete/rename. A build step a human
 // must remember is a build step that drifts; okfctl maintains it automatically.
 // Best-effort: reported, never fatal.
-func maintainIndex(cmd *cobra.Command, dir string) {
-	b, err := okf.Load(dir)
+//
+// noIgnore is the verb's own --no-ignore, so the rebuild walks the same scope
+// the verb loaded: with it, a directory skipped by default (build/, dist/, ...)
+// is rendered like any other; without it, an entry the index already carries
+// for such a directory is kept as it is rather than dropped (issue #330; see
+// okf.keptSkippedEntries). The verb's own load already announced any skip, so
+// this reload stays quiet.
+func maintainIndex(cmd *cobra.Command, dir string, noIgnore bool) {
+	b, err := okf.Load(dir, loadOptions(noIgnore)...)
 	if err != nil {
 		fmt.Fprintf(cmd.ErrOrStderr(), "warning: could not reload bundle to refresh index.md: %v\n", err)
 		return
