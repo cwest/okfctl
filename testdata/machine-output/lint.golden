@@ -1,0 +1,7 @@
+[
+  {
+    "check": "orphan",
+    "path": "broken.md",
+    "message": "orphan: broken.md has no inbound links (unreachable by traversal)"
+  }
+]

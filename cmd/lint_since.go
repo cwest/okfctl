@@ -21,6 +21,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/okf"
 )
 
@@ -42,7 +43,8 @@ func lintSinceScope(dir, ref string, b *okf.Bundle) (*sinceScope, error) {
 	// ref sits in argv before "--", so a value starting with "-" would be
 	// read as a git option. Reject it, as eval sample --changed-since does.
 	if strings.HasPrefix(ref, "-") {
-		return nil, fmt.Errorf("invalid git ref %q: must not begin with %q", ref, "-")
+		return nil, envelope.WithCode(envelope.CodeInvalidGitRef, "",
+			fmt.Errorf("invalid git ref %q: must not begin with %q", ref, "-"))
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -53,28 +55,30 @@ func lintSinceScope(dir, ref string, b *okf.Bundle) (*sinceScope, error) {
 	}
 	top, err := gitOutput(abs, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return nil, fmt.Errorf("lint --since needs a git repository, and %s is not in one", dir)
+		return nil, envelope.WithCode(envelope.CodeNotAGitRepo, dir,
+			fmt.Errorf("lint --since needs a git repository, and %s is not in one", dir))
 	}
 	repoRoot := strings.TrimSpace(top)
 	if real, evalErr := filepath.EvalSymlinks(repoRoot); evalErr == nil {
 		repoRoot = real
 	}
 	if _, err := gitOutput(abs, "rev-parse", "--verify", "--quiet", ref+"^{commit}"); err != nil {
-		return nil, fmt.Errorf("lint --since: git can't resolve %q to a commit", ref)
+		return nil, envelope.WithCode(envelope.CodeInvalidGitRef, "",
+			fmt.Errorf("lint --since: git can't resolve %q to a commit", ref))
 	}
 	modified, err := gitOutput(abs, "diff", "--name-only", "--no-renames", "--diff-filter=AM", ref, "--", ".")
 	if err != nil {
-		return nil, fmt.Errorf("git diff --name-only %s: %w", ref, err)
+		return nil, envelope.WithCode(envelope.CodeGitFailed, "", fmt.Errorf("git diff --name-only %s: %w", ref, err))
 	}
 	newFiles, err := gitOutput(abs, "diff", "--name-only", "--no-renames", "--diff-filter=A", ref, "--", ".")
 	if err != nil {
-		return nil, fmt.Errorf("git diff --name-only %s: %w", ref, err)
+		return nil, envelope.WithCode(envelope.CodeGitFailed, "", fmt.Errorf("git diff --name-only %s: %w", ref, err))
 	}
 	// ls-files reports paths relative to the directory it runs in, not the
 	// repo root, so it gets its own base.
 	untracked, err := gitOutput(abs, "ls-files", "--others", "--exclude-standard", "--", ".")
 	if err != nil {
-		return nil, fmt.Errorf("git ls-files: %w", err)
+		return nil, envelope.WithCode(envelope.CodeGitFailed, "", fmt.Errorf("git ls-files: %w", err))
 	}
 
 	s := &sinceScope{changed: map[string]bool{}}
@@ -133,8 +137,8 @@ func resolveLintChecks(flagChecks []string, root string) ([]string, error) {
 	var out []string
 	add := func(name, from string) error {
 		if !okf.IsOptionalLintCheck(name) {
-			return fmt.Errorf("unknown lint check %q in %s (optional checks: %s)",
-				name, from, strings.Join(okf.OptionalLintChecks(), ", "))
+			return envelope.WithCode(envelope.CodeUnknownCheck, "", fmt.Errorf("unknown lint check %q in %s (optional checks: %s)",
+				name, from, strings.Join(okf.OptionalLintChecks(), ", ")))
 		}
 		if !seen[name] {
 			seen[name] = true

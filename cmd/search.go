@@ -15,10 +15,10 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
@@ -37,7 +37,7 @@ func newSearchCmd() *cobra.Command {
 		field     string
 		neighbors string
 		depth     int
-		asJSON    bool
+		outFlags  *outputFlags
 		noIgnore  bool
 	)
 
@@ -57,55 +57,64 @@ func newSearchCmd() *cobra.Command {
 			"  # Match titles only, in a bundle elsewhere\n" +
 			"  okfctl search --field title revenue ./mykb\n\n" +
 			"  # Nodes within 2 links of one node\n" +
-			"  okfctl search --neighbors concepts/income-statement.md --depth 2 ./mykb",
-		Args: cobra.MaximumNArgs(2),
+			"  okfctl search --neighbors concepts/income-statement.md --depth 2 ./mykb\n\n" +
+			"  # Results as JSON, in the versioned envelope\n" +
+			"  okfctl search --format json revenue ./mykb",
+		Args: usageArgs(cobra.MaximumNArgs(2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			mode, err := outFlags.mode(cmd)
+			if err != nil {
+				return err
+			}
 			// Neighborhood mode: --neighbors names the start node; positionals
 			// are the bundle dir only. A lexical query cannot ride along, so a
 			// second positional (query + dir) is a usage conflict.
 			if neighbors != "" {
 				if len(args) == 2 {
-					return fmt.Errorf("--neighbors cannot be combined with a lexical query")
+					return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--neighbors cannot be combined with a lexical query"))
 				}
 				dir := "."
 				if len(args) == 1 {
 					dir = args[0]
 				}
-				return runNeighbors(cmd, dir, neighbors, depth, asJSON, noIgnore)
+				return runNeighbors(cmd, dir, neighbors, depth, mode, noIgnore)
 			}
 
 			// Lexical mode: first positional is the query, optional second is dir.
 			if len(args) == 0 {
-				return fmt.Errorf("provide a query (okfctl search \"term\") or use --neighbors <node-path>")
+				return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("provide a query (okfctl search \"term\") or use --neighbors <node-path>"))
 			}
 			query := args[0]
 			dir := "."
 			if len(args) == 2 {
 				dir = args[1]
 			}
-			return runLexical(cmd, dir, query, field, asJSON, noIgnore)
+			return runLexical(cmd, dir, query, field, mode, noIgnore)
 		},
 	}
 	c.Flags().StringVar(&field, "field", "any", "lexical match fields: any|title|tag|type|body")
 	c.Flags().StringVar(&neighbors, "neighbors", "", "graph mode: node path to traverse from")
 	c.Flags().IntVar(&depth, "depth", 1, "neighborhood traversal depth (hops)")
-	c.Flags().BoolVar(&asJSON, "json", false, "emit results as JSON")
+	outFlags = addOutputFlags(c, "legacy: print the results as a bare JSON array; use --format json for the versioned envelope")
 	c.Flags().BoolVar(&noIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	return c
 }
 
-func runLexical(cmd *cobra.Command, dir, query, field string, asJSON, noIgnore bool) error {
+func runLexical(cmd *cobra.Command, dir, query, field string, mode outputMode, noIgnore bool) error {
 	sf, ok := validFields[strings.ToLower(field)]
 	if !ok {
-		return fmt.Errorf("unknown --field %q (want any, title, tag, type, or body)", field)
+		return envelope.WithCode(envelope.CodeUnknownField, "", fmt.Errorf("unknown --field %q (want any, title, tag, type, or body)", field))
 	}
 	b, err := loadBundleForCmd(cmd, dir, noIgnore)
 	if err != nil {
 		return err
 	}
 	results := okf.Search(b, query, sf)
-	if asJSON {
-		return writeJSON(cmd, results)
+	if mode != modeText {
+		if results == nil {
+			results = []okf.SearchResult{}
+		}
+		return emit(cmd, mode, "results", results)
 	}
 	out := cmd.OutOrStdout()
 	for _, r := range results {
@@ -114,42 +123,26 @@ func runLexical(cmd *cobra.Command, dir, query, field string, asJSON, noIgnore b
 	return nil
 }
 
-func runNeighbors(cmd *cobra.Command, dir, node string, depth int, asJSON, noIgnore bool) error {
+func runNeighbors(cmd *cobra.Command, dir, node string, depth int, mode outputMode, noIgnore bool) error {
 	b, err := loadBundleForCmd(cmd, dir, noIgnore)
 	if err != nil {
 		return err
 	}
 	results, ok := okf.Neighborhood(b, node, depth)
 	if !ok {
-		return fmt.Errorf("node not found: %s", node)
+		return envelope.WithCode(envelope.CodeNodeNotFound, node, fmt.Errorf("node not found: %s", node))
 	}
-	if asJSON {
-		return writeJSON(cmd, results)
+	if mode != modeText {
+		// A nil slice renders as [] rather than null so consumers get a
+		// stable shape.
+		if results == nil {
+			results = []okf.NeighborResult{}
+		}
+		return emit(cmd, mode, "results", results)
 	}
 	out := cmd.OutOrStdout()
 	for _, r := range results {
 		fmt.Fprintf(out, "%-40s %-12s depth=%d\n", r.Path, r.Type, r.Depth)
 	}
-	return nil
-}
-
-// writeJSON marshals v as indented, deterministic JSON. A nil slice is rendered
-// as an empty JSON array rather than null so consumers get a stable shape.
-func writeJSON(cmd *cobra.Command, v any) error {
-	switch t := v.(type) {
-	case []okf.SearchResult:
-		if t == nil {
-			v = []okf.SearchResult{}
-		}
-	case []okf.NeighborResult:
-		if t == nil {
-			v = []okf.NeighborResult{}
-		}
-	}
-	b, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
-		return fmt.Errorf("marshal results: %w", err)
-	}
-	fmt.Fprintln(cmd.OutOrStdout(), string(b))
 	return nil
 }

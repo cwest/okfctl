@@ -1,0 +1,17 @@
+[
+  {
+    "check": "grade-missing",
+    "path": "wine/acidity.md",
+    "message": "grade-missing: wine/acidity.md carries no epistemic or authority grade (provenance is invisible)"
+  },
+  {
+    "check": "uncited",
+    "path": "wine/acidity.md",
+    "message": "uncited: wine/acidity.md carries no citations (no sources, no # Citations, no internal reference)"
+  },
+  {
+    "check": "grade-missing",
+    "path": "wine/tannin.md",
+    "message": "grade-missing: wine/tannin.md carries no epistemic or authority grade (provenance is invisible)"
+  }
+]

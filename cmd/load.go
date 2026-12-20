@@ -15,9 +15,12 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
@@ -44,7 +47,7 @@ func addNoIgnoreFlag(c *cobra.Command) *bool {
 func loadBundleForCmd(cmd *cobra.Command, dir string, noIgnore bool) (*okf.Bundle, error) {
 	b, err := okf.Load(dir, loadOptions(noIgnore)...)
 	if err != nil {
-		return nil, fmt.Errorf("load bundle: %w", err)
+		return nil, loadError(dir, fmt.Errorf("load bundle: %w", err))
 	}
 	if len(b.SkippedDirs) > 0 {
 		fmt.Fprintf(cmd.ErrOrStderr(),
@@ -61,6 +64,16 @@ func loadBundleForCmd(cmd *cobra.Command, dir string, noIgnore bool) (*okf.Bundl
 			strings.Join(b.EscapedSymlinks, ", "))
 	}
 	return b, nil
+}
+
+// loadError classifies a bundle load failure for the JSON envelope: a root
+// that does not exist is bundle_not_found; anything else (permissions, I/O) is
+// bundle_unreadable. The message is unchanged.
+func loadError(dir string, err error) error {
+	if errors.Is(err, fs.ErrNotExist) {
+		return envelope.WithCode(envelope.CodeBundleNotFound, dir, err)
+	}
+	return envelope.WithCode(envelope.CodeBundleUnreadable, dir, err)
 }
 
 // loadOptions returns the okf.Load options for a --no-ignore value. A command

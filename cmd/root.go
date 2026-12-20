@@ -20,6 +20,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/plugin"
 	"github.com/spf13/cobra"
 )
@@ -37,6 +38,11 @@ func NewRootCmd() *cobra.Command {
 	}
 	// Print just the version string for --version, matching `version`.
 	root.SetVersionTemplate("{{.Version}}\n")
+	// A flag cobra cannot parse is a usage error; the message is cobra's own,
+	// so human mode reads exactly as before. Subcommands inherit this.
+	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
+		return envelope.WithCode(envelope.CodeUsage, "", err)
+	})
 	root.AddCommand(newValidateCmd())
 	root.AddCommand(newBundleCmd())
 	root.AddCommand(newNodeCmd())
@@ -86,7 +92,7 @@ func Execute() error {
 			os.Exit(1)
 		}
 	}
-	return root.Execute()
+	return runRoot(root, os.Args[1:])
 }
 
 // unknownSubcommand reports the first non-flag arg when it matches no built-in

@@ -236,6 +236,14 @@ export const pages = [
     description: "Draw a bundle's link graph in your browser with okfctl serve, or export it as JSON or Graphviz DOT with okfctl graph export, and spot orphan notes in both.",
   },
   {
+    src: "guides/machine-output.md",
+    section: "Guides",
+    out: "guides/machine-output.md",
+    title: "Machine-readable output: --format json",
+    sidebarLabel: "Machine-readable output",
+    description: "Read okfctl's lint, analyze, search, and eval transparency results from a script as one versioned JSON envelope, with error codes to branch on when a command fails.",
+  },
+  {
     src: "guides/migrating.md",
     section: "Guides",
     out: "guides/migrating.md",

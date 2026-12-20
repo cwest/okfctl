@@ -11,6 +11,32 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `analyze`, `lint`, `search`, and `eval transparency` take
+  `--format text|json`. `--format json` prints one versioned JSON envelope:
+  an `okfctl` block (`schema: okfctl.dev/v1`, the command, the build
+  version), `status`, and `data`, the same value `--json` prints. A failure
+  under `--format json` is a JSON document on stdout too, with an `error`
+  object carrying a registered code (`bundle_not_found`, `unknown_format`,
+  `usage`, and the rest), and exits 1. ADR 0007 records the contract and the
+  schema's stability promise. (#139)
+
+### Changed
+
+- `--json` on those four commands is hidden from `--help` and the command
+  reference in favor of `--format json`. It still prints the same bare JSON,
+  byte for byte, so scripts and the shipped agent skills that read it keep
+  working. `--json` and `--format` together is a usage error. `graph export`
+  and `eval sample` keep their own `--format` as a file format and never wrap
+  their output. (#139)
+
+### Documentation
+
+- A new guide, Machine-readable output, shows the envelope, the error codes,
+  and when to use `--json`. The curation health, search, trust evaluation, and
+  link graph guides point at it. (#139)
+
 ## [0.15.1] - 2026-12-14
 
 ### Fixed

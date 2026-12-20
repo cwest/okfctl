@@ -33,7 +33,11 @@ var (
 func main() {
 	cmd.SetVersionInfo(version, commit, date)
 	if err := cmd.Execute(); err != nil {
-		fmt.Fprintln(os.Stderr, "okfctl:", err)
+		// Under --format json the failure is already on stdout as an error
+		// envelope; printing it again would put prose beside the JSON.
+		if !cmd.ErrorReported(err) {
+			fmt.Fprintln(os.Stderr, "okfctl:", err)
+		}
 		os.Exit(1)
 	}
 }

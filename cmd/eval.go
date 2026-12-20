@@ -52,7 +52,7 @@ func newEvalCmd() *cobra.Command {
 
 func newEvalTransparencyCmd() *cobra.Command {
 	var strict bool
-	var jsonOut bool
+	var outFlags *outputFlags
 	var vocabFloor int
 	var noIgnore *bool
 	c := &cobra.Command{
@@ -76,27 +76,29 @@ func newEvalTransparencyCmd() *cobra.Command {
 			"  okfctl eval transparency ./mykb\n\n" +
 			"  # Fail CI on any finding\n" +
 			"  okfctl eval transparency --strict ./mykb\n\n" +
-			"  # Print findings as JSON\n" +
-			"  okfctl eval transparency --json ./mykb",
-		Args: cobra.MaximumNArgs(1),
+			"  # Print findings as JSON, in the versioned envelope\n" +
+			"  okfctl eval transparency --format json ./mykb",
+		Args: usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			mode, err := outFlags.mode(cmd)
+			if err != nil {
+				return err
+			}
 			dir := bundleDirArg(args)
 			b, err := loadBundleForCmd(cmd, dir, *noIgnore)
 			if err != nil {
 				return err
 			}
 			findings := okf.EvalTransparency(b, okf.EvalOptions{GradeVocabularyFloor: vocabFloor})
-			if jsonOut {
+			if mode != modeText {
 				if findings == nil {
 					findings = []okf.EvalFinding{}
 				}
-				enc, err := json.MarshalIndent(findings, "", "  ")
-				if err != nil {
-					return fmt.Errorf("marshal findings: %w", err)
+				if err := emit(cmd, mode, "findings", findings); err != nil {
+					return err
 				}
-				fmt.Fprintln(cmd.OutOrStdout(), string(enc))
 				if strict && len(findings) > 0 {
-					return fmt.Errorf("%d transparency finding(s)", len(findings))
+					return strictGate(fmt.Errorf("%d transparency finding(s)", len(findings)))
 				}
 				return nil
 			}
@@ -115,7 +117,7 @@ func newEvalTransparencyCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&strict, "strict", false, "exit non-zero if there are any findings (default: advisory, exit 0)")
-	c.Flags().BoolVar(&jsonOut, "json", false, "emit findings as a machine-readable JSON array (sorted path, then check)")
+	outFlags = addOutputFlags(c, "legacy: print the findings as a bare JSON array (sorted path, then check); use --format json for the versioned envelope")
 	c.Flags().IntVar(&vocabFloor, "grade-vocabulary-floor", 0, "min nodes carrying a grade value for it to count as corpus vocabulary (default 2)")
 	noIgnore = addNoIgnoreFlag(c)
 	return c

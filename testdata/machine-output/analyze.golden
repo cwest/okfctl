@@ -1,0 +1,88 @@
+{
+  "summary": {
+    "nodes": 2,
+    "total_internal_links": 1,
+    "aging_threshold_days": 180,
+    "stale_threshold_days": 180
+  },
+  "coverage_gaps": {
+    "dangling_links": [],
+    "thin_nodes": [
+      {
+        "path": "wine/acidity.md",
+        "body_lines": 1
+      },
+      {
+        "path": "wine/tannin.md",
+        "body_lines": 2
+      }
+    ],
+    "uncited": [
+      {
+        "path": "wine/acidity.md"
+      },
+      {
+        "path": "wine/tannin.md"
+      }
+    ],
+    "single_citation": [],
+    "known_gaps": []
+  },
+  "epistemic": {
+    "distribution": [],
+    "untagged": 2
+  },
+  "lifecycle": {
+    "distribution": [
+      {
+        "value": "stable",
+        "count": 2,
+        "known": true
+      }
+    ],
+    "not_current": []
+  },
+  "freshness": {
+    "stale_after": [],
+    "aging": [
+      {
+        "path": "wine/acidity.md",
+        "age_days": null,
+        "basis": "(none)"
+      },
+      {
+        "path": "wine/tannin.md",
+        "age_days": null,
+        "basis": "(none)"
+      }
+    ],
+    "stale": [
+      {
+        "path": "wine/acidity.md",
+        "age_days": null,
+        "basis": "(none)"
+      },
+      {
+        "path": "wine/tannin.md",
+        "age_days": null,
+        "basis": "(none)"
+      }
+    ],
+    "time_sensitive": []
+  },
+  "connectivity": {
+    "orphans": [],
+    "weakly_linked": [
+      {
+        "path": "wine/acidity.md",
+        "in": 1,
+        "out": 0
+      }
+    ]
+  },
+  "clusters": [],
+  "structure": {
+    "duplicate_titles": [],
+    "near_duplicate_slugs": []
+  }
+}

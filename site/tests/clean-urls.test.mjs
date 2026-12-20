@@ -45,6 +45,7 @@ const CLEAN_ROUTES = [
   "guides/trust-evaluation",
   "guides/search",
   "guides/graph",
+  "guides/machine-output",
   "guides/migrating",
   "guides/remote-sources",
   "guides/plugins",

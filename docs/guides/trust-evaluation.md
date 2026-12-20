@@ -140,18 +140,22 @@ okfctl: 5 transparency finding(s)
 exit status: 1
 ```
 
-`--json` prints an array, sorted the same way, for a script to read. It still
-honors `--strict`:
+`--format json` prints the findings, sorted the same way, for a script to read.
+They're in `data`, inside the envelope the
+[machine-readable output guide](machine-output.md) describes. It still honors
+`--strict`:
 
 ```text
-$ okfctl eval transparency --json brew | head -6
-[
-  {
-    "check": "grade-missing",
-    "path": "bloom.md",
-    "message": "grade-missing: bloom.md carries no epistemic or authority grade (provenance is invisible)"
-  },
+$ okfctl eval transparency --format json brew | jq '.data[0]'
+{
+  "check": "grade-missing",
+  "path": "bloom.md",
+  "message": "grade-missing: bloom.md carries no epistemic or authority grade (provenance is invisible)"
+}
 ```
+
+The older `--json` flag prints the bare array with no envelope, as it always
+has.
 
 ## The trust tier comes from the spec
 
@@ -287,6 +291,11 @@ okfctl never reads a worksheet back. Where the answers end up is your call.
 `eval sample` exits 1 only when it can't run, like with a `--format` other
 than `json` or `md` or a ref git doesn't know. What's in the worksheet never
 fails a build.
+
+Here `--format` picks the worksheet's file format. The worksheet is data you
+export, so its JSON never comes wrapped in the envelope `eval transparency
+--format json` prints (see the
+[machine-readable output guide](machine-output.md)).
 
 ## How `eval` fits with `lint` and `analyze`
 
