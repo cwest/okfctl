@@ -33,6 +33,14 @@ tagged release, goreleaser generates the release notes from the commit log
 - The unknown-format error from `graph export` now lists all four formats.
   `serve`, `--format json`, and `--format dot` are byte-identical to v0.17.0.
 
+### Documentation
+
+- ADR 0009 decides that okfctl ships a read-only MCP server over stdio,
+  `okfctl mcp serve`, on the official Go SDK, with five tools that call the
+  functions the CLI and `/api/v1` already call and return the v1 envelope.
+  It targets MCP revision 2026-07-28 and records the alternatives it
+  rejected. The server itself lands separately. (#135)
+
 ## [0.17.0] - 2026-12-21
 
 ### Added
