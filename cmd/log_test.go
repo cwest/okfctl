@@ -19,6 +19,21 @@ import (
 	"testing"
 )
 
+// The log append help lists the node commands that write their own log.md
+// line. node verify appends one per node it writes, so the list must name it,
+// and its count must match the list.
+func TestLogAppendHelp_NamesEveryNodeCommandThatLogs(t *testing.T) {
+	out, err := runOKF(t, "log", "append", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.Join(strings.Fields(out), " ")
+	want := "Seven node commands (new, mv, rm, edit, refresh, promote, verify) write their own line."
+	if !strings.Contains(flat, want) {
+		t.Errorf("log append --help does not name every logging node command; want %q in:\n%s", want, out)
+	}
+}
+
 func TestLogAppendThenShow(t *testing.T) {
 	dir := t.TempDir()
 	if _, err := runOKF(t, "bundle", "init", dir); err != nil {

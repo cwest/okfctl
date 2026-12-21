@@ -33,8 +33,8 @@ func newLogCmd() *cobra.Command {
 			"the log doesn't have one, because dates run newest first. No log.md? append " +
 			"creates it. In the example, <DATE> stands for today's date. Today is your local " +
 			"date, or the UTC date of SOURCE_DATE_EPOCH when it is set.\n\n" +
-			"You need it only for changes made outside okfctl. Six node commands (new, mv, rm, " +
-			"edit, refresh, promote) write their own line.\n\n" +
+			"You need it only for changes made outside okfctl. Seven node commands (new, mv, rm, " +
+			"edit, refresh, promote, verify) write their own line.\n\n" +
 			"Whatever sits above the first date heading, your title included, is left alone. " +
 			"The placeholder line `okfctl bundle init` wrote " +
 			"goes away, and older okfctl bullets with their date inline move under a date " +
