@@ -203,9 +203,17 @@ decision nobody reviewed.
 This repo is packaged as an [Agent Plugins 1.0.0](https://agent-plugins.org)
 plugin so agent clients can install okfctl's skills as one unit. The rules:
 
-- **`plugin.json` is spec-only + AGENTS.md** (strategy 1). No MCP server and no
-  client shim directories (`.claude-plugin/`, `.cursor-plugin/`, …)—a
-  compatible client reads the root `plugin.json` directly.
+- **`plugin.json` is spec-only + AGENTS.md** (strategy 1). No client shim
+  directories (`.claude-plugin/`, `.cursor-plugin/`, …)—a compatible client
+  reads the root `plugin.json` directly—and no MCP server entry in the
+  manifest.
+- **One MCP server, read-only, built in.** `okfctl mcp serve` is a read-only
+  stdio MCP server inside the core binary, per
+  [ADR 0009](docs/adr/0009-mcp-server-surface.md). Each tool calls the function
+  the CLI or `/api/v1` already calls and returns the v1 envelope with the
+  committed schema as its `outputSchema`, so MCP never disagrees with the CLI.
+  A write tool, a network transport, or a new output shape needs its own ADR
+  first.
 - **`$schema` is pinned** to
   `https://agent-plugins.org/schemas/1.0.0/plugin.schema.json` (a `const` in the
   schema—any other value fails). The schema's root is

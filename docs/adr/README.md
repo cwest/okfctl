@@ -25,6 +25,7 @@ than duplicating the argument.
 | [0006](0006-vanilla-js-embedded-visualizer.md) | Vanilla-JS `go:embed`-ed visualizer front-end | Accepted | 2026-07-23 |
 | [0007](0007-machine-output-contract.md) | Machine-output contract: a versioned JSON envelope behind `--format json` | Accepted | 2026-12-20 |
 | [0008](0008-stable-rule-ids.md) | Stable rule IDs for lint and eval transparency findings | Accepted | 2026-12-20 |
+| [0009](0009-mcp-server-surface.md) | A read-only MCP server over stdio: `okfctl mcp serve` | Accepted | 2026-12-21 |
 
 ## When to write a new one
 
