@@ -115,6 +115,7 @@ const LIVE_SIDEBAR = {
     "guides/remote-sources",
     "guides/plugins",
     "guides/agent-skills",
+    "guides/mcp",
   ],
   Reference: ["reference/commands", "reference/okfctl-search", "reference/rules"],
 };

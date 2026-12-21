@@ -32,6 +32,28 @@ tagged release, goreleaser generates the release notes from the commit log
   anything else alone. The link graph guide shows publishing it.
 - The unknown-format error from `graph export` now lists all four formats.
   `serve`, `--format json`, and `--format dot` are byte-identical to v0.17.0.
+- `okfctl mcp serve [bundle-dir]` runs a read-only Model Context Protocol
+  server over stdio for one bundle, per ADR 0009. It offers `okf_graph`,
+  `okf_lint`, `okf_search`, and `okf_stats`, plus `okf_semantic_search` when
+  started with `--embedder`. Each tool answers exactly what `graph export
+  --format json`, `lint --format json`, `search --format json`,
+  `GET /api/v1/stats`, or `GET /api/v1/search` prints for the bundle at the
+  time of the call; the first three declare their command's committed JSON
+  Schema as the output schema, and a failure the command prints as an error
+  envelope comes back as a tool error carrying it. It speaks MCP revision
+  2026-07-28 and the earlier revisions a client negotiates with `initialize`.
+  A line that isn't JSON gets a `-32700` error and the server keeps reading;
+  closing stdin exits 0 after the last reply is written. The guide
+  [Connecting an MCP client](docs/guides/mcp.md) shows a real session. Built
+  on the official Go SDK, `github.com/modelcontextprotocol/go-sdk` v1.9.1.
+
+### Changed
+
+- `okfctl-search`, `okfctl-api`, and `okfctl mcp serve` resolve `--embedder`
+  through one shared function; behavior and messages are unchanged.
+  `/api/v1/search` checks its parameters through code it now shares with
+  `okf_semantic_search`; every response, status, and error message is
+  byte-identical to v0.17.0.
 
 ### Documentation
 
