@@ -1,0 +1,146 @@
+# Machine-readable output: `--format json`
+
+Scripts, CI jobs, and agents should read okfctl's results as JSON, not scrape
+the report printed for people. Four commands return a result you can ask for
+as JSON: `analyze`, `lint`, `search`, and `eval transparency`. Give any of them
+`--format json` and it prints one JSON document on stdout, in the same shape
+every time, whether the command worked or failed.
+
+## The envelope
+
+The examples use the `mykb` bundle from the
+[curation health guide](curation-health.md). `lint --format json` prints:
+
+```json
+{
+  "okfctl": {
+    "schema": "okfctl.dev/v1",
+    "command": "lint",
+    "version": "v0.15.1"
+  },
+  "status": "ok",
+  "data": [
+    {
+      "check": "type-hygiene",
+      "path": "",
+      "message": "type-hygiene: near-duplicate type values likely refer to one type: Reference, reference"
+    },
+    ...
+  ]
+}
+```
+
+- `okfctl.schema` names the shape of this document. It stays `okfctl.dev/v1`
+  until the envelope changes in a way that would break a reader (see below).
+- `okfctl.command` is the command that wrote it, such as `lint` or
+  `eval transparency`.
+- `okfctl.version` is the okfctl version, the same one `okfctl version` prints.
+- `status` is `ok` or `error`.
+- `data` is the command's result. For `lint` and `eval transparency` it's the
+  list of findings, sorted by path and then check. For `search` it's the
+  matching nodes. For `analyze` it's the whole report as one object.
+
+Read `status` first, then `data`. A script that only wants the findings can
+pull them out with `jq`:
+
+<!-- transcript: setup
+$ cp -R "$TRANSCRIPT_FIXTURES/curation-health/mykb" mykb
+-->
+```text
+$ okfctl lint --format json mykb | jq -r '.status, (.data | length)'
+ok
+6
+```
+
+An empty result is an empty list, never `null`, so `jq '.data | length'`
+always works.
+
+## When a command fails
+
+A failure is a JSON document too. It goes to stdout, the command exits 1, and
+nothing is written to stderr. `data` is gone, and `error` says what went wrong:
+
+```text
+$ okfctl lint --format json nothere > out.json; echo "exit status: $?"
+exit status: 1
+$ jq -r '.status, .error.code, .error.path' out.json
+error
+bundle_not_found
+nothere
+$ jq -r .error.message out.json | cut -d: -f1
+load bundle
+```
+
+`message` is the sentence okfctl prints without `--format json`. `path` names
+the file or directory the failure is about, when there is one. Branch on
+`code`, never on `message`: the words can change, the codes don't. These are
+the codes:
+
+| Code | Meaning |
+|---|---|
+| `bundle_not_found` | the bundle directory does not exist |
+| `bundle_unreadable` | the bundle exists but okfctl could not read it (permissions or I/O) |
+| `git_failed` | a git command okfctl ran to scope the result failed |
+| `internal` | an error okfctl has not classified; the message carries the detail |
+| `invalid_git_ref` | git cannot resolve the ref given, or the ref begins with a dash |
+| `node_not_found` | the node path given is not a node in the bundle |
+| `not_a_git_repo` | the option needs git history and the bundle is not in a git repository |
+| `semantic_index_mismatch` | the semantic index was built with a different model and cannot be scored |
+| `semantic_index_missing` | a semantic option needs an index and none is on disk |
+| `semantic_index_unreadable` | the semantic index exists but could not be read |
+| `unknown_check` | a check named on the command line or in the bundle's `.okf` file does not exist |
+| `unknown_field` | the search field given is not one okfctl searches |
+| `unknown_format` | the `--format` value is not one the command emits |
+| `usage` | the arguments or flag values are invalid or conflict |
+
+New codes can appear in a later release. Treat a code you don't know as a
+failure.
+
+`--strict` is not a failure of the command. `lint --strict --format json` with
+findings prints the `ok` document with the findings, then exits 1, so CI fails
+and the script still gets the list:
+
+```text
+$ okfctl lint --strict --format json mykb > out.json; echo "exit status: $?"
+okfctl: 6 lint finding(s)
+exit status: 1
+$ jq -r '.status, (.data | length)' out.json
+ok
+6
+```
+
+The `okfctl: 6 lint finding(s)` line goes to stderr, as it does without
+`--format json`. Stdout holds only the JSON.
+
+## What the schema promises
+
+Within `okfctl.dev/v1`, okfctl won't remove or rename `okfctl`, `status`,
+`data`, or `error`, won't change what `status` or an error code means, and
+won't drop a code. A release can add a code, or a new field inside a command's
+`data`, so ignore fields you don't use. A change that would break a reader
+ships as `okfctl.dev/v2`, and the release notes say so.
+
+## `--json`, the older form
+
+Before `--format json`, these commands took `--json`. It still works and still
+prints exactly what it always did: the bare `data` value with no envelope, and
+on failure, a sentence on stderr and nothing on stdout. It's hidden from
+`--help` now. Scripts that already read it don't need to change, and the
+agent skills okfctl ships still use it. New scripts should use
+`--format json`. You can't give both flags at once.
+
+```text
+$ okfctl lint --json mykb | jq length
+6
+```
+
+## Exports aren't results
+
+Two other commands take `--format`, and there it means a file format:
+`graph export --format json|dot` writes the link graph for Graphviz or another
+tool ([link graph guide](graph.md)), and `eval sample --format json|md` writes
+a worksheet ([trust evaluation guide](trust-evaluation.md)). That output is
+data you asked to export, so it never comes wrapped in the envelope.
+
+Why okfctl works this way is written down in
+[ADR 0007](../adr/0007-machine-output-contract.md).

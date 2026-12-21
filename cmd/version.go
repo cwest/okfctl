@@ -53,7 +53,13 @@ func SetVersionInfo(v, c, d string) [3]string {
 // versionString is the single source of truth for both the `version` subcommand
 // and the root `--version` flag.
 func versionString() string {
-	return fmt.Sprintf("okfctl %s (commit %s, built %s)", resolveVersion(version, debug.ReadBuildInfo), commit, date)
+	return fmt.Sprintf("okfctl %s (commit %s, built %s)", buildVersion(), commit, date)
+}
+
+// buildVersion is the bare version `okfctl version` reports (a release tag, a
+// module version, or "dev"). The JSON envelope names it in okfctl.version.
+func buildVersion() string {
+	return resolveVersion(version, debug.ReadBuildInfo)
 }
 
 // resolveVersion returns the version string to report. A release build injects a

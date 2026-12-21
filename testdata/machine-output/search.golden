@@ -1,0 +1,12 @@
+[
+  {
+    "path": "wine/tannin.md",
+    "title": "Tannin",
+    "type": "Reference",
+    "neighborhood": "wine",
+    "matched_on": [
+      "body",
+      "title"
+    ]
+  }
+]

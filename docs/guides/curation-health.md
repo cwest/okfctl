@@ -140,8 +140,9 @@ here say `verified`, and the lone `verifed` stands out as a likely typo. One
 more check, `citation-unresolved`, fires if a node cites a node in the bundle
 that doesn't exist.
 
-`eval transparency` never opens a web link. It works offline. Add `--json` to
-feed the findings to a script.
+`eval transparency` never opens a web link. It works offline. Add
+`--format json` to feed the findings to a script
+([machine-readable output](machine-output.md)).
 
 ### Checking whether the content is right
 
@@ -248,7 +249,10 @@ okfctl eval transparency --strict ./mykb     # every node graded and cited
 ```
 
 Each line exits 1 when it finds something. The
-[index and freshness guide](index-and-freshness.md) explains the first two.
+[index and freshness guide](index-and-freshness.md) explains the first two. For
+a CI step that reads the findings too, add `--format json` to `lint` or
+`eval transparency`: the [machine-readable output guide](machine-output.md)
+shows the JSON and the error codes.
 
 ## What every command skips
 
@@ -381,8 +385,8 @@ up. A one-way-link finding is kept when the changed node is the one that
 links without a link back. A ref git can't resolve, or a bundle outside a git
 repository, exits 1 before any check runs.
 
-With `--json`, each one-way-link object carries `from` and `to`, so a script
-can list the backlinks to add (`to` should link to `from`).
+With `--format json`, each one-way-link object in `data` carries `from` and
+`to`, so a script can list the backlinks to add (`to` should link to `from`).
 
 `--min-backlinks N` goes with `--since`. It flags each node added since the
 ref that fewer than `N` other nodes link to, as a `min-backlinks` finding. Links

@@ -164,6 +164,11 @@ $ okfctl graph export --format png cellar
 okfctl: unknown format "png" (want json or dot)
 ```
 
+The JSON `graph export` prints is the graph file itself, for another tool to
+read. It never comes wrapped in the envelope that `lint` and the other result
+commands print under `--format json` (see the
+[machine-readable output guide](machine-output.md)).
+
 ## What makes a note an orphan
 
 Orphans are notes no other file links to. Each line on an index or in a

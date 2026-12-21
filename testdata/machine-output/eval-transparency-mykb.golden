@@ -1,0 +1,22 @@
+[
+  {
+    "check": "grade-vocabulary",
+    "path": "notes/body.md",
+    "message": "grade-vocabulary: notes/body.md has epistemic: \"verifed\", an off-vocabulary value carried by only 1 node(s) (likely a typo/drift)"
+  },
+  {
+    "check": "uncited",
+    "path": "notes/body.md",
+    "message": "uncited: notes/body.md carries no citations (no sources, no # Citations, no internal reference)"
+  },
+  {
+    "check": "grade-missing",
+    "path": "wine/legs.md",
+    "message": "grade-missing: wine/legs.md carries no epistemic or authority grade (provenance is invisible)"
+  },
+  {
+    "check": "uncited",
+    "path": "wine/legs.md",
+    "message": "uncited: wine/legs.md carries no citations (no sources, no # Citations, no internal reference)"
+  }
+]

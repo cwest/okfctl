@@ -15,7 +15,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
@@ -25,7 +24,7 @@ import (
 )
 
 func newAnalyzeCmd() *cobra.Command {
-	var jsonOut bool
+	var outFlags *outputFlags
 	var agingDays int
 	var timeSensitiveFraction float64
 	var thinLines int
@@ -47,15 +46,19 @@ func newAnalyzeCmd() *cobra.Command {
 			"the epistemic grades and status values it finds, for you to read.\n\n" +
 			"It never edits a file. It exits 0 whenever the report completes, however many " +
 			"signals it finds. It has no --strict flag; lint --strict is the gate for CI.\n\n" +
-			"--json prints the same report for a script.",
+			"For a script, --format json prints the same report in the versioned JSON envelope.",
 		Example: "  # Report on the bundle in the current directory\n" +
 			"  okfctl analyze\n\n" +
 			"  # Report on a bundle elsewhere\n" +
 			"  okfctl analyze ./mykb\n\n" +
 			"  # The same report as JSON, for a script\n" +
-			"  okfctl analyze --json ./mykb",
-		Args: cobra.MaximumNArgs(1),
+			"  okfctl analyze --format json ./mykb",
+		Args: usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			mode, err := outFlags.mode(cmd)
+			if err != nil {
+				return err
+			}
 			dir := "."
 			if len(args) == 1 {
 				dir = args[0]
@@ -71,19 +74,14 @@ func newAnalyzeCmd() *cobra.Command {
 				ClusterMin:            clusterMin,
 				CoverageThreshold:     coverageThreshold,
 			})
-			if jsonOut {
-				enc, err := json.MarshalIndent(rep, "", "  ")
-				if err != nil {
-					return fmt.Errorf("marshal report: %w", err)
-				}
-				fmt.Fprintln(cmd.OutOrStdout(), string(enc))
-				return nil
+			if mode != modeText {
+				return emit(cmd, mode, "report", rep)
 			}
 			writeAnalyzeHuman(cmd.OutOrStdout(), rep)
 			return nil
 		},
 	}
-	c.Flags().BoolVar(&jsonOut, "json", false, "emit machine-readable JSON instead of the human report")
+	outFlags = addOutputFlags(c, "legacy: print the report as bare JSON; use --format json for the versioned envelope")
 	c.Flags().IntVar(&agingDays, "aging-days", 0, "age (days) past which a node's review basis (verified/generated/modified/created) is listed as aging (default 180); advisory only, staleness comes from stale_after")
 	c.Flags().IntVar(&agingDays, "stale-days", 0, "deprecated alias for --aging-days")
 	_ = c.Flags().MarkDeprecated("stale-days", "use --aging-days; staleness now comes only from stale_after")

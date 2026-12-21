@@ -15,12 +15,12 @@
 package cmd
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
+	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/cwest/okfctl/internal/search"
 	"github.com/spf13/cobra"
@@ -40,12 +40,13 @@ func semanticIndexPath(bundleDir string) string {
 func loadSemanticIndex(bundleDir string, b *okf.Bundle) (okf.SemanticIndex, error) {
 	p := semanticIndexPath(bundleDir)
 	if _, err := os.Stat(p); err != nil {
-		return nil, fmt.Errorf("no semantic index at %s: run 'okfctl-search index build %s' first",
-			p, bundleDir)
+		return nil, envelope.WithCode(envelope.CodeSemanticIndexMissing, p,
+			fmt.Errorf("no semantic index at %s: run 'okfctl-search index build %s' first", p, bundleDir))
 	}
 	s, err := search.Load(p)
 	if err != nil {
-		return nil, fmt.Errorf("read semantic index %s: %w", p, err)
+		return nil, envelope.WithCode(envelope.CodeSemanticIndexUnreadable, p,
+			fmt.Errorf("read semantic index %s: %w", p, err))
 	}
 	idx := make(okf.SemanticIndex, len(b.Nodes))
 	k := len(b.Nodes) // every other node, so a check never misses a pair
@@ -54,7 +55,8 @@ func loadSemanticIndex(bundleDir string, b *okf.Bundle) (okf.SemanticIndex, erro
 		if errors.Is(err, search.ErrModelMismatch) {
 			// Vectors of the wrong size cannot be scored at all (#299); calling
 			// every node "absent from the index" would hide the real fault.
-			return nil, fmt.Errorf("semantic index %s: %w", p, err)
+			return nil, envelope.WithCode(envelope.CodeSemanticIndexMismatch, p,
+				fmt.Errorf("semantic index %s: %w", p, err))
 		}
 		if err != nil {
 			continue // not in the index; reported as drift by the checks
@@ -70,7 +72,7 @@ func loadSemanticIndex(bundleDir string, b *okf.Bundle) (okf.SemanticIndex, erro
 
 func newLintCmd() *cobra.Command {
 	var strict bool
-	var jsonOut bool
+	var outFlags *outputFlags
 	var coverageThreshold int
 	var semantic bool
 	var similarityThreshold float64
@@ -139,16 +141,20 @@ func newLintCmd() *cobra.Command {
 			"  okfctl lint\n\n" +
 			"  # Fail CI on any finding\n" +
 			"  okfctl lint --strict ./mykb\n\n" +
-			"  # Print findings as JSON for another tool\n" +
-			"  okfctl lint --json ./mykb\n\n" +
+			"  # Print findings as JSON for another tool, in the versioned envelope\n" +
+			"  okfctl lint --format json ./mykb\n\n" +
 			"  # Add the similarity checks (needs okfctl-search index build ./mykb first)\n" +
 			"  okfctl lint --semantic ./mykb\n\n" +
 			"  # On a pull request, list missing backlinks from the nodes it changed\n" +
 			"  okfctl lint --check one-way-link --since origin/main ./mykb\n\n" +
 			"  # Also flag new nodes that fewer than two others link to\n" +
 			"  okfctl lint --since origin/main --min-backlinks 2 ./mykb",
-		Args: cobra.MaximumNArgs(1),
+		Args: usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			mode, err := outFlags.mode(cmd)
+			if err != nil {
+				return err
+			}
 			dir := "."
 			if len(args) == 1 {
 				dir = args[0]
@@ -162,10 +168,10 @@ func newLintCmd() *cobra.Command {
 				return err
 			}
 			if minBacklinks < 0 {
-				return fmt.Errorf("--min-backlinks must be 0 or more, got %d", minBacklinks)
+				return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--min-backlinks must be 0 or more, got %d", minBacklinks))
 			}
 			if minBacklinks > 0 && since == "" {
-				return fmt.Errorf("--min-backlinks checks nodes added since a ref, so it needs --since")
+				return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--min-backlinks checks nodes added since a ref, so it needs --since"))
 			}
 			// Resolve the scope before running any check: a bad ref or a
 			// bundle outside git is an error, never a silent full run.
@@ -198,25 +204,24 @@ func newLintCmd() *cobra.Command {
 					findings = nil
 				}
 			}
-			if jsonOut {
-				// Machine path: marshal the findings as a bare JSON array,
-				// preserving Lint()'s (path, then check, then from/to) sort. A
-				// one-way-link object also carries from and to. A clean bundle
-				// emits "[]" (never null, never the human "OK" line) so a CI
-				// consumer can always `jq length`. Under --strict the JSON is
-				// still the only thing on stdout — the non-zero exit is
-				// signalled by the returned error, never by a prose trailer
-				// mixed into the stream. Mirrors analyze --json.
+			if mode != modeText {
+				// Machine path: the findings as a JSON array, preserving
+				// Lint()'s (path, then check, then from/to) sort. A one-way-link
+				// object also carries from and to. A clean bundle emits "[]"
+				// (never null, never the human "OK" line) so a CI consumer can
+				// always `jq length`. Under --strict the JSON is still the only
+				// thing on stdout — the non-zero exit is signalled by the
+				// returned error, never by a prose trailer mixed into the
+				// stream. --json prints the bare array; --format json wraps the
+				// same array in the envelope. Mirrors analyze.
 				if findings == nil {
 					findings = []okf.LintFinding{}
 				}
-				enc, err := json.MarshalIndent(findings, "", "  ")
-				if err != nil {
-					return fmt.Errorf("marshal findings: %w", err)
+				if err := emit(cmd, mode, "findings", findings); err != nil {
+					return err
 				}
-				fmt.Fprintln(cmd.OutOrStdout(), string(enc))
 				if strict && len(findings) > 0 {
-					return fmt.Errorf("%d lint finding(s)", len(findings))
+					return strictGate(fmt.Errorf("%d lint finding(s)", len(findings)))
 				}
 				return nil
 			}
@@ -235,7 +240,7 @@ func newLintCmd() *cobra.Command {
 		},
 	}
 	c.Flags().BoolVar(&strict, "strict", false, "exit non-zero if there are any findings (default: advisory, exit 0)")
-	c.Flags().BoolVar(&jsonOut, "json", false, "emit findings as a machine-readable JSON array (sorted path, then check) instead of the human report")
+	outFlags = addOutputFlags(c, "legacy: print the findings as a bare JSON array (sorted path, then check); use --format json for the versioned envelope")
 	c.Flags().IntVar(&coverageThreshold, "coverage-threshold", 0, "min distinct nodes that must mention a term to report a coverage gap (default 3)")
 	c.Flags().BoolVar(&semantic, "semantic", false, "also run similarity checks against the index built by 'okfctl-search index build'")
 	c.Flags().Float64Var(&similarityThreshold, "similarity-threshold", 0, "cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)")

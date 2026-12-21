@@ -13,7 +13,7 @@ Coverage lists links to nodes no one has written, plus nodes shorter than `--thi
 
 It never edits a file. It exits 0 whenever the report completes, however many signals it finds. It has no `--strict` flag; lint `--strict` is the gate for CI.
 
-`--json` prints the same report for a script.
+For a script, `--format` json prints the same report in the versioned JSON envelope.
 
 ```
 okfctl analyze [bundle-dir] [flags]
@@ -29,7 +29,7 @@ okfctl analyze
 okfctl analyze ./mykb
 
 # The same report as JSON, for a script
-okfctl analyze --json ./mykb
+okfctl analyze --format json ./mykb
 ```
 
 Flags:
@@ -38,7 +38,7 @@ Flags:
       --aging-days int                  age (days) past which a node's review basis (verified/generated/modified/created) is listed as aging (default 180); advisory only, staleness comes from stale_after
       --cluster-min int                 min nodes sharing a tag to flag a synthesis cluster (default 3)
       --coverage-threshold int          min distinct nodes mentioning a term to report a coverage gap (default 3)
-      --json                            emit machine-readable JSON instead of the human report
+      --format string                   output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
       --no-ignore                       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --thin-lines int                  body line count below which a node is thin (default 15)
       --time-sensitive-fraction float   flag a time-sensitive node once its age >= fraction*aging-days (default 0.5); undated marked nodes are always flagged
@@ -307,15 +307,15 @@ okfctl eval transparency ./mykb
 # Fail CI on any finding
 okfctl eval transparency --strict ./mykb
 
-# Print findings as JSON
-okfctl eval transparency --json ./mykb
+# Print findings as JSON, in the versioned envelope
+okfctl eval transparency --format json ./mykb
 ```
 
 Flags:
 
 ```
+      --format string                output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
       --grade-vocabulary-floor int   min nodes carrying a grade value for it to count as corpus vocabulary (default 2)
-      --json                         emit findings as a machine-readable JSON array (sorted path, then check)
       --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --strict                       exit non-zero if there are any findings (default: advisory, exit 0)
 ```
@@ -518,8 +518,8 @@ okfctl lint
 # Fail CI on any finding
 okfctl lint --strict ./mykb
 
-# Print findings as JSON for another tool
-okfctl lint --json ./mykb
+# Print findings as JSON for another tool, in the versioned envelope
+okfctl lint --format json ./mykb
 
 # Add the similarity checks (needs okfctl-search index build ./mykb first)
 okfctl lint --semantic ./mykb
@@ -536,8 +536,8 @@ Flags:
 ```
       --check stringArray            also run an optional check: one-way-link (repeatable; adds to the .okf lint_checks key)
       --coverage-threshold int       min distinct nodes that must mention a term to report a coverage gap (default 3)
+      --format string                output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
       --isolation-floor float        score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)
-      --json                         emit findings as a machine-readable JSON array (sorted path, then check) instead of the human report
       --min-backlinks int            with --since, flag each node added since the ref that fewer than N other nodes link to
       --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --semantic                     also run similarity checks against the index built by 'okfctl-search index build'
@@ -1241,6 +1241,9 @@ okfctl search --field title revenue ./mykb
 
 # Nodes within 2 links of one node
 okfctl search --neighbors concepts/income-statement.md --depth 2 ./mykb
+
+# Results as JSON, in the versioned envelope
+okfctl search --format json revenue ./mykb
 ```
 
 Flags:
@@ -1248,7 +1251,7 @@ Flags:
 ```
       --depth int          neighborhood traversal depth (hops) (default 1)
       --field string       lexical match fields: any|title|tag|type|body (default "any")
-      --json               emit results as JSON
+      --format string      output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
       --neighbors string   graph mode: node path to traverse from
       --no-ignore          walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```

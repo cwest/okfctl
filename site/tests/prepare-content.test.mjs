@@ -108,6 +108,7 @@ const LIVE_SIDEBAR = {
     "guides/trust-evaluation",
     "guides/search",
     "guides/graph",
+    "guides/machine-output",
     "guides/migrating",
     "guides/versions",
     "guides/remote-sources",

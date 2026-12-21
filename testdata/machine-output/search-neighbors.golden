@@ -1,0 +1,9 @@
+[
+  {
+    "path": "wine/acidity.md",
+    "title": "Acidity",
+    "type": "Reference",
+    "neighborhood": "wine",
+    "depth": 1
+  }
+]

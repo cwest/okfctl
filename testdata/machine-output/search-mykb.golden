@@ -1,0 +1,21 @@
+[
+  {
+    "path": "wine/acidity.md",
+    "title": "Acidity",
+    "type": "reference",
+    "neighborhood": "wine",
+    "matched_on": [
+      "body",
+      "title"
+    ]
+  },
+  {
+    "path": "wine/oak.md",
+    "title": "Oak",
+    "type": "Reference",
+    "neighborhood": "wine",
+    "matched_on": [
+      "body"
+    ]
+  }
+]

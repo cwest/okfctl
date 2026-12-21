@@ -62,9 +62,10 @@ wine/tannin.md                           Reference    depth=1
 get you to acidity. The last search shows that a link counts in both directions:
 acidity links to nothing, but tannin links to it, so tannin is its neighbor.
 
-`index.md` and `log.md` never show up as results. Add `--json` to get the results
-as a JSON array in a stable order (handy for diffs in CI), and see
-`okfctl search --help` for the rest of the flags.
+`index.md` and `log.md` never show up as results. Add `--format json` to get
+the results as JSON in a stable order (handy for diffs in CI), wrapped in the
+envelope the [machine-readable output guide](machine-output.md) describes, and
+see `okfctl search --help` for the rest of the flags.
 
 ## Find nodes by meaning with `okfctl-search`
 
