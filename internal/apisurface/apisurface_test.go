@@ -230,3 +230,19 @@ func TestRender_UnexportedReachedTypeIsNotALeak(t *testing.T) {
 		t.Fatalf("surface does not show the option's underlying type:\n%s", got)
 	}
 }
+
+// A line that repeats in the surface (a field like Path string, which many
+// types share) still shows in the diff when one copy is added or removed.
+func TestDiff_ShowsAddedAndRemovedRepeatedLines(t *testing.T) {
+	base := "type A\n\tfield Path string\ntype B\n\tfield Path string\n"
+	added := base + "type C\n\tfield Path string\n"
+	if got, want := Diff(base, added), "+ type C\n+ \tfield Path string\n"; got != want {
+		t.Fatalf("added: Diff = %q, want %q", got, want)
+	}
+	if got, want := Diff(added, base), "- type C\n- \tfield Path string\n"; got != want {
+		t.Fatalf("removed: Diff = %q, want %q", got, want)
+	}
+	if got := Diff(base, base); got != "" {
+		t.Fatalf("equal: Diff = %q, want empty", got)
+	}
+}

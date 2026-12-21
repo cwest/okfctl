@@ -267,26 +267,28 @@ func objPath(o types.Object) string {
 }
 
 // Diff lists the lines only in want (prefixed "-") and only in got ("+"), in
-// order, so a drift failure shows what changed without a diff tool.
+// order, so a drift failure shows what changed without a diff tool. Lines are
+// counted as a multiset: a line that appears twice in want and three times in
+// got shows once as added, so a change to a repeated line is never hidden.
 func Diff(want, got string) string {
 	w, g := strings.Split(want, "\n"), strings.Split(got, "\n")
-	inW, inG := map[string]int{}, map[string]int{}
-	for _, l := range w {
-		inW[l]++
+	return unmatched("- ", w, g) + unmatched("+ ", g, w)
+}
+
+// unmatched prints, with prefix, each line of a that has no copy left in b,
+// using up one copy of b per matched line.
+func unmatched(prefix string, a, b []string) string {
+	left := map[string]int{}
+	for _, l := range b {
+		left[l]++
 	}
-	for _, l := range g {
-		inG[l]++
-	}
-	var b strings.Builder
-	for _, l := range w {
-		if inG[l] == 0 {
-			b.WriteString("- " + l + "\n")
+	var sb strings.Builder
+	for _, l := range a {
+		if left[l] > 0 {
+			left[l]--
+			continue
 		}
+		sb.WriteString(prefix + l + "\n")
 	}
-	for _, l := range g {
-		if inW[l] == 0 {
-			b.WriteString("+ " + l + "\n")
-		}
-	}
-	return b.String()
+	return sb.String()
 }
