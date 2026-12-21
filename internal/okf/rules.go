@@ -43,6 +43,12 @@ const (
 	CheckGradeVocabulary       = "grade-vocabulary"
 	CheckUncited               = "uncited"
 	CheckCitationUnresolved    = "citation-unresolved"
+
+	CheckComputationRuntime      = "computation-runtime"
+	CheckComputationMissing      = "computation-missing"
+	CheckComputationFileAndFence = "computation-file-and-fence"
+	CheckComputationPath         = "computation-path"
+	CheckComputationParameter    = "computation-parameter"
 )
 
 // Level is a rule's default severity. Every okfctl rule is advisory curation
@@ -108,10 +114,14 @@ const (
 	specGraph       = "6.4 The bundle graph"
 	specBundleMeta  = "8.1 Bundle metadata"
 	specVersioning  = "12 Versioning"
+	specContract    = "10.2 Contract fields"
+	specComputation = "10.3 The computation"
+	specConsumer    = "11.2 Consumer rules"
 )
 
 // rules is the registry, in reference-page order. Spec citations are to OKF
-// v0.3 (§4.1, §5, §5.1, §5.2, §5.4, §6.1, §6.2, §6.4, §8.1, §12) and match the
+// v0.3 (§4.1, §5, §5.1, §5.2, §5.4, §6.1, §6.2, §6.4, §8.1, §10.2, §10.3,
+// §11.2, §12) and match the
 // comments on each detector. A rule with no citation is okfctl's own curation
 // judgment; the spec defines none of them as a failure, which is why every
 // rule is a note.
@@ -160,6 +170,24 @@ var rules = []Rule{
 	rule("okf/frontmatter/superseded-by", CheckSupersededBy, "SupersededBy", cmdLint,
 		"a superseded_by that finds no concept, or sits on a node that is not deprecated",
 		specLifecycle, specPathFields),
+
+	// Attested Computation contracts. Only a node whose type is exactly
+	// Attested Computation is checked.
+	rule("okf/computation/runtime", CheckComputationRuntime, "ComputationRuntime", cmdLint,
+		"an Attested Computation with no runtime, which the type requires",
+		specContract, specConsumer),
+	rule("okf/computation/missing", CheckComputationMissing, "ComputationMissing", cmdLint,
+		"an Attested Computation that gives a consumer nothing to run: it sets no computation file, and its Computation section holds no fenced code block, so it is not attestable",
+		specComputation),
+	rule("okf/computation/file-and-fence", CheckComputationFileAndFence, "ComputationFileAndFence", cmdLint,
+		"an Attested Computation that gives its computation both as a file and as a fenced code block",
+		specComputation),
+	rule("okf/computation/path", CheckComputationPath, "ComputationPath", cmdLint,
+		"a computation value that is not a path, or a path that finds no file in the bundle, so the concept is not attestable",
+		specComputation, specPathFields),
+	rule("okf/computation/parameter", CheckComputationParameter, "ComputationParameter", cmdLint,
+		"a parameters entry on an Attested Computation missing its name or type",
+		specContract, specConsumer),
 
 	// Footnotes.
 	rule("okf/footnote/definition", CheckFootnoteDefinition, "FootnoteDefinition", cmdLint,

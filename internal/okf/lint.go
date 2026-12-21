@@ -78,6 +78,7 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 	findings = append(findings, lintTimestampForms(b)...)
 	findings = append(findings, lintVerifiedEvents(b)...)
 	findings = append(findings, lintSupersededBy(b)...)
+	findings = append(findings, lintComputations(b)...)
 	findings = append(findings, lintFootnoteDefinitions(b)...)
 	findings = append(findings, lintFootnoteRefRepeats(b)...)
 	for _, c := range opts.Checks {

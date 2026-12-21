@@ -504,6 +504,16 @@ It never edits a file. No finding makes a bundle fail the spec, so validate can 
     verified-event           a verified event missing by or at
     superseded-by            a superseded_by that finds no concept, or sits on a
                              node that isn't deprecated
+    computation-runtime      an Attested Computation with no runtime
+    computation-missing      an Attested Computation with no computation file and
+                             no fenced block under a Computation heading, so it
+                             isn't attestable
+    computation-file-and-fence
+                             an Attested Computation that gives its computation
+                             both as a file and as a fenced block
+    computation-path         a computation that isn't a path, or a path that
+                             finds no file in the bundle
+    computation-parameter    a parameters entry missing its name or type
     footnote-definition      a footnote label defined twice, or a definition with
                              no text
     footnote-ref-repeat      one footnote label twice in a run of adjacent

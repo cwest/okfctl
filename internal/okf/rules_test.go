@@ -219,6 +219,12 @@ func TestRules_IDsArePinned(t *testing.T) {
 		CheckGradeVocabulary:       "okf/trust/grade-vocabulary",
 		CheckUncited:               "okf/trust/uncited",
 		CheckCitationUnresolved:    "okf/trust/citation-unresolved",
+
+		CheckComputationRuntime:      "okf/computation/runtime",
+		CheckComputationMissing:      "okf/computation/missing",
+		CheckComputationFileAndFence: "okf/computation/file-and-fence",
+		CheckComputationPath:         "okf/computation/path",
+		CheckComputationParameter:    "okf/computation/parameter",
 	}
 	got := map[string]string{}
 	for _, r := range Rules() {
