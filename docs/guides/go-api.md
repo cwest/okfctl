@@ -91,14 +91,24 @@ the `okfctl lint --semantic` command.
 measures from that instant, as the command does, and a test gets
 the same report each time.
 
-## The results are the JSON okfctl prints
+## How the results compare to okfctl's JSON
 
-Each result type has the JSON tags the command prints it with. Marshal what
-`BuildGraph` returns and you get the bytes `okfctl graph export --format json`
-writes. Marshal an `AnalyzeReport` and you get the `data` member of
-`okfctl analyze --format json`. Port a script from the CLI to Go and its
-field names stay put. The [machine-readable output guide](machine-output.md) describes
-each one.
+Most result types carry JSON tags, and each matches one CLI output:
+
+- Marshal what `BuildGraph` returns and you get the bytes
+  `okfctl graph export --format json` writes.
+- Marshal an `AnalyzeReport` and you get the `data` member of
+  `okfctl analyze --format json`.
+- A `SearchResult` marshals to one element of `okfctl search --json`. The
+  `--format json` envelope adds a `bundle` member to each element.
+- A `LintFinding` marshals to one element of `okfctl lint --json`. The
+  `--format json` envelope adds `rule_id`, which the Go type holds in `RuleID`
+  but tags `json:"-"`, so a plain marshal leaves it out.
+- `Finding`, what `Validate` returns, has no JSON tags.
+
+Where the names match, a script ported from the CLI to Go keeps its field
+names. The [machine-readable output guide](machine-output.md) describes each
+output.
 
 ## What can change
 

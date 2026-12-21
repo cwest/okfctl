@@ -61,8 +61,12 @@ memory), the link resolver (`ResolveLink`, `Ref`, `RefForm`, `PathField`,
 most. The result and option types are the opposite case. `Finding`,
 `LintFinding`, `LintOptions`, the `Analyze*` report types, `Graph`,
 `SearchResult`, and `NeighborResult` are plain structs with no exported
-methods. Their fields are the JSON okfctl prints. ADR 0007 and the
-committed schemas under `site/public/schemas/v1/` promise that shape today. A wrapper
+methods. Most of their fields carry the JSON names okfctl prints: a `Graph`
+marshals to `graph export --format json`, an `AnalyzeReport` to the `data`
+member of `analyze --format json`, and a `LintFinding` or `SearchResult` to
+one element of the `--json` array (the `--format json` envelope adds
+`rule_id` and `bundle`). `Finding` has no JSON tags. ADR 0007 and the
+committed schemas under `site/public/schemas/v1/` promise those shapes today. A wrapper
 would copy that contract field for field.
 
 So **every result and option type is an alias**. **`Bundle` is a struct

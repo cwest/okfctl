@@ -40,7 +40,14 @@
 // the API shows up as a diff to it. ADR 0010 in the repository has this
 // promise and what v1 will change.
 //
-// Fields have the json tags okfctl prints them under. Marshal a value with
-// encoding/json and you get the data member of the matching okfctl --format json
-// output.
+// # JSON
+//
+// Most result types carry json tags, but each one matches a particular CLI
+// output, not every output. Marshal an AnalyzeReport and you get the data
+// member of okfctl analyze --format json. Marshal a Graph and you get the whole
+// of okfctl graph export --format json, which has no envelope. A LintFinding
+// or SearchResult marshals to one element of the --json array; the
+// --format json envelope adds a member to each element (rule_id to a lint
+// finding, bundle to a search result), and LintFinding.RuleID is tagged
+// json:"-" so it never appears in the plain marshal. Finding has no json tags.
 package okf
