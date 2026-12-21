@@ -64,6 +64,9 @@ type outputSchema struct {
 	summary  string
 	payloads []payload
 	legacy   []reflect.Type
+	// warnings is true for a command whose ok envelope may carry the
+	// warnings member: inputs it skipped while still producing a result.
+	warnings bool
 }
 
 // outputSchemas lists every command that prints JSON, sorted by command.
@@ -106,11 +109,14 @@ func outputSchemas() []outputSchema {
 		{
 			command: "search",
 			kind:    kindEnvelope,
-			summary: "Lexical matches sorted by path, or with --neighbors, the nodes near a start node sorted by depth, then path.",
+			summary: "Lexical matches, each naming its bundle, sorted by bundle, then path; or with --neighbors, the nodes near a start node sorted by depth, then path. Warnings name the bundle directories a multi-bundle search skipped.",
 			payloads: []payload{
-				{typ: reflect.TypeFor[[]okf.SearchResult]()},
+				{typ: reflect.TypeFor[[]searchResultData]()},
 				{typ: reflect.TypeFor[[]okf.NeighborResult](), when: "--neighbors"},
 			},
+			// --json prints the lexical results without bundle, as v0.16.0 did.
+			legacy:   []reflect.Type{reflect.TypeFor[[]okf.SearchResult](), reflect.TypeFor[[]okf.NeighborResult]()},
+			warnings: true,
 		},
 	}
 }
@@ -170,6 +176,7 @@ type schemaSet struct {
 	r       *jsonschema.Reflector
 	meta    *jsonschema.Node
 	errDef  *jsonschema.Node
+	warnDef *jsonschema.Node
 	envProp *jsonschema.Properties
 	envReq  []string
 }
@@ -177,8 +184,9 @@ type schemaSet struct {
 // publishedNames gives the envelope's finding types their reader-facing
 // names in $defs; the Go types are unexported wrappers in this package.
 var publishedNames = map[reflect.Type]string{
-	reflect.TypeFor[lintFindingData](): "LintFinding",
-	reflect.TypeFor[evalFindingData](): "EvalFinding",
+	reflect.TypeFor[lintFindingData]():  "LintFinding",
+	reflect.TypeFor[evalFindingData]():  "EvalFinding",
+	reflect.TypeFor[searchResultData](): "SearchResult",
 }
 
 func newSchemaSet() (*schemaSet, error) {
@@ -197,7 +205,7 @@ func newSchemaSet() (*schemaSet, error) {
 	}
 	// The envelope's members, from the Go type. A member added to or removed
 	// from envelope.Envelope must be placed in the branches below on purpose.
-	want := []string{"okfctl", "status", "data", "error"}
+	want := []string{"okfctl", "status", "data", "error", "warnings"}
 	if got := env.Properties.Keys(); strings.Join(got, ",") != strings.Join(want, ",") {
 		return nil, fmt.Errorf("envelope.Envelope members are %v; cmd/schema.go places exactly %v", got, want)
 	}
@@ -205,7 +213,16 @@ func newSchemaSet() (*schemaSet, error) {
 	code, _ := errDef.Properties.Get("code")
 	code.Pattern = "^[a-z][a-z0-9_]*$"
 	code.Description = registeredCodesDescription()
-	return &schemaSet{r: r, meta: meta, errDef: errDef, envProp: env.Properties, envReq: env.Required}, nil
+	warnDef, ok := r.Def("Warning")
+	if !ok {
+		return nil, fmt.Errorf("reflecting the envelope produced no Warning definition")
+	}
+	warnDef = warnDef.Clone()
+	warnDef.Description = "An input the command skipped while still producing a result."
+	wcode, _ := warnDef.Properties.Get("code")
+	wcode.Pattern = code.Pattern
+	wcode.Description = code.Description
+	return &schemaSet{r: r, meta: meta, errDef: errDef, warnDef: warnDef, envProp: env.Properties, envReq: env.Required}, nil
 }
 
 func registeredCodesDescription() string {
@@ -270,6 +287,12 @@ func (ss *schemaSet) body(s outputSchema) (*jsonschema.Node, error) {
 				props.Set(k, &jsonschema.Node{Type: jsonschema.Types{"string"}, Const: status})
 			case member:
 				props.Set(k, schema)
+			case "warnings":
+				// Optional, ok envelopes only, and only for a command that
+				// can skip an input and still answer.
+				if s.warnings && status == envelope.StatusOK {
+					props.Set(k, &jsonschema.Node{Type: jsonschema.Types{"array"}, Items: &jsonschema.Node{Ref: "#/$defs/Warning"}})
+				}
 			}
 		}
 		return &jsonschema.Node{
@@ -294,6 +317,7 @@ func (ss *schemaSet) body(s outputSchema) (*jsonschema.Node, error) {
 func (ss *schemaSet) defs(roots ...*jsonschema.Node) map[string]*jsonschema.Node {
 	all := ss.r.Defs()
 	all["Error"] = ss.errDef
+	all["Warning"] = ss.warnDef
 	out := map[string]*jsonschema.Node{}
 	var walk func(n *jsonschema.Node)
 	walk = func(n *jsonschema.Node) {

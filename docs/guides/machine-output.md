@@ -224,6 +224,7 @@ the codes:
 | `internal` | an error okfctl has not classified; the message carries the detail |
 | `invalid_git_ref` | git cannot resolve the ref given, or the ref begins with a dash |
 | `node_not_found` | the node path given is not a node in the bundle |
+| `not_a_bundle` | the path given is a file, or a directory with no Markdown files, so it is not a bundle |
 | `not_a_git_repo` | the option needs git history and the bundle is not in a git repository |
 | `semantic_index_mismatch` | the semantic index was built with a different model and cannot be scored |
 | `semantic_index_missing` | a semantic option needs an index and none is on disk |
@@ -235,6 +236,13 @@ the codes:
 
 New codes can appear in a later release. Treat a code you don't know as a
 failure.
+
+A command that reads several inputs can skip one and still answer. `search`
+with more than one bundle directory does this: a directory it can't search
+goes in a `warnings` list beside `data`, and `status` stays `ok`. Each warning
+has the same `code`, `message`, and `path` an `error` has. `warnings` is left
+out when nothing was skipped, and only appears on a command whose schema lists
+it. The [search guide](search.md#search-several-bundles-at-once) shows one.
 
 `--strict` is not a failure of the command. `lint --strict --format json` with
 findings prints the `ok` document with the findings, then exits 1, so CI fails
@@ -255,9 +263,10 @@ The `okfctl: 6 lint finding(s)` line goes to stderr, as it does without
 ## What the schema promises
 
 Within `okfctl.dev/v1`, okfctl won't remove or rename `okfctl`, `status`,
-`data`, or `error`, won't change what `status` or an error code means, and
-won't drop a code. A release can add a code, or a new field inside a command's
-`data`, so ignore fields you don't use. A change that would break a reader
+`data`, `error`, or `warnings`, won't change what `status` or an error code
+means, and won't drop a code. A release can add a code, a new field inside a
+command's `data`, or an optional member beside it (as `warnings` was added), so
+ignore fields you don't use. A change that would break a reader
 ships as `okfctl.dev/v2`, and the release notes say so.
 
 ## Reading the shape: `okfctl schema`

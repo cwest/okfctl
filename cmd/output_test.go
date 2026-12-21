@@ -23,6 +23,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -143,6 +144,9 @@ func TestOutput_FormatJSONDataEqualsLegacyJSON(t *testing.T) {
 			if tc.command == "lint" || tc.command == "eval transparency" {
 				got = stripRuleIDs(t, tc.command, env.Data)
 			}
+			if tc.command == "search" && !slices.Contains(tc.args, "--neighbors") {
+				got = stripBundles(t, env.Data)
+			}
 			if got != legacy {
 				t.Errorf("data differs from --json:\n got %s\nwant %s", got, legacy)
 			}
@@ -189,6 +193,33 @@ func stripRuleIDs(t *testing.T, command string, raw []byte) string {
 		v = legacy
 	}
 	out, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out) + "\n"
+}
+
+// stripBundles checks that every lexical search result in an envelope's data
+// names its bundle, then drops bundle and marshals the rest the way --json
+// does. What remains must equal --json byte for byte: the envelope adds
+// bundle and changes nothing else.
+func stripBundles(t *testing.T, raw []byte) string {
+	t.Helper()
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var rs []searchResultData
+	if err := dec.Decode(&rs); err != nil {
+		t.Fatal(err)
+	}
+	legacy := []okf.SearchResult{}
+	for _, r := range rs {
+		if r.Bundle == "" {
+			t.Errorf("%s: result has no bundle", r.Path)
+		}
+		legacy = append(legacy, okf.SearchResult{Path: r.Path, Title: r.Title, Type: r.Type,
+			Neighborhood: r.Neighborhood, MatchedOn: r.MatchedOn})
+	}
+	out, err := json.MarshalIndent(legacy, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +338,8 @@ func TestOutput_ErrorEnvelope_ClassifiedCodes(t *testing.T) {
 		{[]string{"lint", "--semantic", goodBundle}, envelope.CodeSemanticIndexMissing},
 		{[]string{"lint", "--since", "-x", goodBundle}, envelope.CodeInvalidGitRef},
 		{[]string{"lint", "--since", "HEAD", notGit}, envelope.CodeNotAGitRepo},
-		{[]string{"search", goodBundle, "a", "b"}, envelope.CodeUsage},
+		{[]string{"search", "--neighbors", "wine/tannin.md", goodBundle, "b"}, envelope.CodeUsage},
+		{[]string{"search", "x", goodBundle, "b", "--json"}, envelope.CodeUsage}, // --json with --format
 		{[]string{"search", "--field", "nope", "x", goodBundle}, envelope.CodeUnknownField},
 		{[]string{"search", "--neighbors", "nope.md", goodBundle}, envelope.CodeNodeNotFound},
 	}
@@ -547,8 +579,12 @@ func TestOutput_FormatJSONKeepsEscapingOfLegacyJSON(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// stripBundles re-marshals, so check the envelope's own bytes too.
+	if !strings.Contains(out, `Salt \u0026 \u003cpepper\u003e`) {
+		t.Errorf("the envelope lost --json's escaping:\n%s", out)
+	}
 	env := decodeEnvelope(t, out)
-	if got := string(reindent(t, env.Data)) + "\n"; got != legacy {
+	if got := stripBundles(t, env.Data); got != legacy {
 		t.Errorf("data differs from --json:\n got %s\nwant %s", got, legacy)
 	}
 }

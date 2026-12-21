@@ -59,13 +59,26 @@ type Error struct {
 	Path    string `json:"path,omitempty"`
 }
 
+// Warning is one input a command skipped while still producing a result,
+// such as one unreadable bundle among several searched. It has the shape of
+// Error, and its code comes from the same registry.
+type Warning struct {
+	Code    Code   `json:"code"`
+	Message string `json:"message"`
+	Path    string `json:"path,omitempty"`
+}
+
 // Envelope is the top-level machine-output document. Field order is the
-// order a reader sees: who emitted it, whether it worked, then the payload.
+// order a reader sees: who emitted it, whether it worked, then the payload,
+// then any inputs skipped on the way. Warnings appears only in an ok envelope
+// and only when there is one, so every envelope printed before it existed
+// keeps its bytes.
 type Envelope struct {
-	Okfctl Meta   `json:"okfctl"`
-	Status string `json:"status"`
-	Data   any    `json:"data,omitempty"`
-	Error  *Error `json:"error,omitempty"`
+	Okfctl   Meta      `json:"okfctl"`
+	Status   string    `json:"status"`
+	Data     any       `json:"data,omitempty"`
+	Error    *Error    `json:"error,omitempty"`
+	Warnings []Warning `json:"warnings,omitempty"`
 }
 
 // OK wraps a command's payload. data must be the exact value the command's
@@ -74,6 +87,13 @@ type Envelope struct {
 func OK(m Meta, data any) ([]byte, error) {
 	m.Schema = Schema
 	return json.MarshalIndent(Envelope{Okfctl: m, Status: StatusOK, Data: data}, "", "  ")
+}
+
+// OKWithWarnings is OK plus the inputs the command skipped. With no warnings
+// it prints exactly what OK prints.
+func OKWithWarnings(m Meta, data any, warnings []Warning) ([]byte, error) {
+	m.Schema = Schema
+	return json.MarshalIndent(Envelope{Okfctl: m, Status: StatusOK, Data: data, Warnings: warnings}, "", "  ")
 }
 
 // Fail renders err as a failed envelope. The code and path come from the
@@ -133,6 +153,7 @@ const (
 	CodeInternal                Code = "internal"
 	CodeInvalidGitRef           Code = "invalid_git_ref"
 	CodeNodeNotFound            Code = "node_not_found"
+	CodeNotABundle              Code = "not_a_bundle"
 	CodeNotAGitRepo             Code = "not_a_git_repo"
 	CodeSemanticIndexMismatch   Code = "semantic_index_mismatch"
 	CodeSemanticIndexMissing    Code = "semantic_index_missing"
@@ -156,6 +177,7 @@ var registry = map[Code]string{
 	CodeInternal:                "an error okfctl has not classified; the message carries the detail",
 	CodeInvalidGitRef:           "git cannot resolve the ref given, or the ref begins with a dash",
 	CodeNodeNotFound:            "the node path given is not a node in the bundle",
+	CodeNotABundle:              "the path given is a file, or a directory with no Markdown files, so it is not a bundle",
 	CodeNotAGitRepo:             "the option needs git history and the bundle is not in a git repository",
 	CodeSemanticIndexMismatch:   "the semantic index was built with a different model and cannot be scored",
 	CodeSemanticIndexMissing:    "a semantic option needs an index and none is on disk",

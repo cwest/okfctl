@@ -42,12 +42,25 @@ func newSearchCmd() *cobra.Command {
 	)
 
 	c := &cobra.Command{
-		Use:   "search [query] [bundle-dir]",
+		Use:   "search [query] [bundle-dir...]",
 		Short: "Find nodes by text or by link distance, with no model or index",
 		Long: "search finds the nodes that contain your query in one of four fields (title, " +
 			"tags, type, body) and prints each with its path, type, and matching fields. Case " +
 			"doesn't matter. It needs no model or index. --field narrows it to one of those " +
 			"fields. No match prints nothing and exits 0.\n\n" +
+			"Give more than one bundle directory to search them all at once. Each result names " +
+			"the bundle it came from: the title the bundle-root index.md declares, or else the " +
+			"directory name. Two bundles with the same name are told apart by the end of their " +
+			"paths, as in \"kb (team-a/kb)\". Results are sorted by bundle name, then by path " +
+			"inside each bundle, whatever order the directories were given in; word search has " +
+			"no score to rank one bundle's hits against another's. In text output each line " +
+			"starts with the bundle name when there is more than one bundle. With --format json " +
+			"every result carries a bundle member, even for one bundle.\n\n" +
+			"A directory that is missing, unreadable, or not a bundle (a file, or a directory " +
+			"with no Markdown files) is skipped with a warning, on stderr in text and in the " +
+			"envelope's warnings with --format json, and the other bundles are still searched. " +
+			"search exits 0 when at least one bundle was searched, and 1 when none could be, or " +
+			"on a usage error. The legacy --json output and --neighbors read one bundle only.\n\n" +
 			"--neighbors <node-path> asks a different question: which nodes sit within --depth " +
 			"links of that node, following links either way.\n\n" +
 			"It never edits a file. To search by meaning, install the okfctl-search plugin and " +
@@ -56,11 +69,13 @@ func newSearchCmd() *cobra.Command {
 			"  okfctl search \"income statement\"\n\n" +
 			"  # Match titles only, in a bundle elsewhere\n" +
 			"  okfctl search --field title revenue ./mykb\n\n" +
+			"  # Search two bundles at once; each hit names its bundle\n" +
+			"  okfctl search revenue ./mykb ./team-kb\n\n" +
 			"  # Nodes within 2 links of one node\n" +
 			"  okfctl search --neighbors concepts/income-statement.md --depth 2 ./mykb\n\n" +
 			"  # Results as JSON, in the versioned envelope\n" +
 			"  okfctl search --format json revenue ./mykb",
-		Args: usageArgs(cobra.MaximumNArgs(2)),
+		Args: usageArgs(cobra.ArbitraryArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			mode, err := outFlags.mode(cmd)
 			if err != nil {
@@ -68,10 +83,11 @@ func newSearchCmd() *cobra.Command {
 			}
 			// Neighborhood mode: --neighbors names the start node; positionals
 			// are the bundle dir only. A lexical query cannot ride along, so a
-			// second positional (query + dir) is a usage conflict.
+			// second positional (query + dir) is a usage conflict, and the
+			// link graph belongs to one bundle, so two dirs are too.
 			if neighbors != "" {
-				if len(args) == 2 {
-					return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--neighbors cannot be combined with a lexical query"))
+				if len(args) >= 2 {
+					return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--neighbors cannot be combined with a lexical query, and follows links inside one bundle; give it one bundle directory"))
 				}
 				dir := "."
 				if len(args) == 1 {
@@ -80,16 +96,26 @@ func newSearchCmd() *cobra.Command {
 				return runNeighbors(cmd, dir, neighbors, depth, mode, noIgnore)
 			}
 
-			// Lexical mode: first positional is the query, optional second is dir.
+			// Lexical mode: first positional is the query, the rest are dirs.
 			if len(args) == 0 {
 				return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("provide a query (okfctl search \"term\") or use --neighbors <node-path>"))
 			}
 			query := args[0]
+			sf, ok := validFields[strings.ToLower(field)]
+			if !ok {
+				return envelope.WithCode(envelope.CodeUnknownField, "", fmt.Errorf("unknown --field %q (want any, title, tag, type, or body)", field))
+			}
+			if len(args) > 2 {
+				if mode == modeLegacyJSON {
+					return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--json prints one bundle's results with no bundle names; use --format json to search several bundles"))
+				}
+				return runLexicalMulti(cmd, args[1:], query, sf, mode, noIgnore)
+			}
 			dir := "."
 			if len(args) == 2 {
 				dir = args[1]
 			}
-			return runLexical(cmd, dir, query, field, mode, noIgnore)
+			return runLexical(cmd, dir, query, sf, mode, noIgnore)
 		},
 	}
 	c.Flags().StringVar(&field, "field", "any", "lexical match fields: any|title|tag|type|body")
@@ -100,17 +126,20 @@ func newSearchCmd() *cobra.Command {
 	return c
 }
 
-func runLexical(cmd *cobra.Command, dir, query, field string, mode outputMode, noIgnore bool) error {
-	sf, ok := validFields[strings.ToLower(field)]
-	if !ok {
-		return envelope.WithCode(envelope.CodeUnknownField, "", fmt.Errorf("unknown --field %q (want any, title, tag, type, or body)", field))
-	}
+// runLexical searches one bundle. Text and --json print exactly what v0.16.0
+// printed; the envelope attributes each result to the bundle (OKF v0.3 §8.1
+// title, or the directory name) so a caller reads one shape for one bundle or
+// many.
+func runLexical(cmd *cobra.Command, dir, query string, sf okf.SearchField, mode outputMode, noIgnore bool) error {
 	b, err := loadBundleForCmd(cmd, dir, noIgnore)
 	if err != nil {
 		return err
 	}
 	results := okf.Search(b, query, sf)
-	if mode != modeText {
+	switch mode {
+	case modeEnvelope:
+		return emit(cmd, mode, "results", attribute(okf.BundleName(b), results))
+	case modeLegacyJSON:
 		if results == nil {
 			results = []okf.SearchResult{}
 		}

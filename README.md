@@ -176,7 +176,7 @@ To explore what you've made:
 | Command | What it does |
 | :-- | :-- |
 | [`analyze`](docs/commands/README.md#okfctl-analyze) | Report where the bundle is weak: freshness, clusters, gaps, connectivity, structure. |
-| [`search`](docs/commands/README.md#okfctl-search) | Find nodes by text, or by how close they sit in the link graph. |
+| [`search`](docs/commands/README.md#okfctl-search) | Find nodes by text, in one bundle or several at once, or by how close they sit in the link graph. |
 | [`graph`](docs/commands/README.md#okfctl-graph) | Export the link graph as JSON or as Graphviz `dot`; pick one with `--format`. |
 | [`serve`](docs/commands/README.md#okfctl-serve) | Browse the bundle as an interactive graph in your browser. |
 

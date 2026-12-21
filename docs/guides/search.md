@@ -67,6 +67,69 @@ the results as JSON in a stable order (handy for diffs in CI), wrapped in the
 envelope the [machine-readable output guide](machine-output.md) describes, and
 see `okfctl search --help` for the rest of the flags.
 
+## Search several bundles at once
+
+Give `okfctl search` more than one bundle directory and it searches them all.
+Make a second bundle with one note in it:
+
+```text
+$ okfctl bundle init cellar
+Initialized OKF bundle in cellar
+$ okfctl node new tea/black.md --type Reference --title "Black tea" --bundle cellar
+Created cellar/tea/black.md
+$ echo 'Black tea is high in tannin.' >> cellar/tea/black.md
+$ okfctl search tannin mykb cellar
+cellar  tea/black.md                             Reference    [body]
+mykb    wine/oak.md                              Reference    [body]
+mykb    wine/tannin.md                           Reference    [body,title]
+$ okfctl search tannin cellar mykb
+cellar  tea/black.md                             Reference    [body]
+mykb    wine/oak.md                              Reference    [body]
+mykb    wine/tannin.md                           Reference    [body,title]
+```
+
+With more than one bundle, each line starts with the bundle the node came
+from. The name is the `title` the bundle's top-level `index.md` declares, or
+the directory name when it declares none. Two bundles with the same name get
+the end of their paths added, so two `kb` directories show up as
+`kb (team-a/kb)` and `kb (team-b/kb)`.
+
+The results are sorted by bundle name, then by path inside each bundle, so the
+order you give the directories in doesn't matter, as the two runs above show.
+Word search has no score that could rank one bundle's matches against
+another's, so okfctl doesn't make one up.
+
+A directory that's missing, can't be read, or isn't a bundle (a file, or a
+directory with no Markdown files in it) doesn't stop the search. okfctl prints
+a warning about it on stderr and searches the rest:
+
+<!-- transcript: exit 1 okfctl search tannin nothere gone -->
+```text
+$ okfctl search tannin cellar nothere
+warning: skipped nothere: load bundle: stat nothere: no such file or directory
+cellar  tea/black.md                             Reference    [body]
+$ okfctl search tannin nothere gone
+okfctl: no bundle could be searched: gone: load bundle: stat gone: no such file or directory; nothere: load bundle: stat nothere: no such file or directory
+```
+
+The first search exits 0 because it searched one bundle. The second exits 1
+because it couldn't search any.
+
+With `--format json`, every result carries a `bundle` member, even when you
+search one bundle, so a script reads the same shape either way. A skipped
+directory goes in the document's `warnings` list, with the same `code`,
+`message`, and `path` an error carries:
+
+```text
+$ okfctl search --format json tannin cellar nothere | jq -c '.data[] | [.bundle, .path]'
+["cellar","tea/black.md"]
+$ okfctl search --format json tannin cellar nothere | jq -c '.warnings[] | [.code, .path]'
+["bundle_not_found","nothere"]
+```
+
+`--neighbors` follows links inside one bundle, and the older `--json` output has
+no place for a bundle name, so both take one bundle directory only.
+
 ## Find nodes by meaning with `okfctl-search`
 
 Word search can't tell that "astringent" and "drying grip" describe the same
