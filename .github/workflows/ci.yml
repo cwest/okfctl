@@ -309,6 +309,51 @@ jobs:
         # job puts the packaging gates in one required check.
         run: go test ./internal/agentplugin/ -race -v
 
+  # lint --format sarif against the published SARIF 2.1.0 schema, vendored at
+  # testdata/sarif/ so nothing is fetched. The Go suite checks the same logs
+  # with okfctl's own validator; this job runs a full JSON Schema validator so
+  # a gap in that subset can't pass a bad log. Both controls: logs from every
+  # fixture (and one with a finding for every lint rule) must validate, and a
+  # malformed log must be rejected.
+  sarif:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.12' }
+      - name: install check-jsonschema
+        run: pip install "check-jsonschema==0.35.0"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.26.12' }
+      - name: write SARIF logs from the fixtures
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/okfctl" .
+          out="$RUNNER_TEMP/sarif"
+          mkdir -p "$out"
+          for b in testdata/good-bundle testdata/bad-frontmatter testdata/empty-type \
+                   testdata/no-type testdata/unknown-type testdata/transcripts/curation-health/mykb; do
+            "$RUNNER_TEMP/okfctl" lint --format sarif --check one-way-link "$b" > "$out/$(echo "$b" | tr / _).sarif"
+          done
+          # One finding per lint rule: the same bundle the Go suite builds.
+          OKFCTL_SARIF_ALL_RULES_DIR="$out" go test ./cmd/ -run TestLintSARIF_WriteAllRulesLogs -count=1
+          "$RUNNER_TEMP/okfctl" lint --format sarif --strict-rules 'okf/link/*' --ignore-rules 'okf/graph/*' \
+            testdata/transcripts/curation-health/mykb > "$out/mykb-strict-ignore.sarif" || true
+          ls -l "$out"
+          test "$(ls "$out" | wc -l)" -ge 10
+      - name: positive control — every log validates against the vendored 2.1.0 schema
+        run: check-jsonschema --schemafile testdata/sarif/sarif-schema-2.1.0.json "$RUNNER_TEMP"/sarif/*.sarif
+      - name: negative control — a malformed log MUST be rejected
+        run: |
+          set +e
+          check-jsonschema --schemafile testdata/sarif/sarif-schema-2.1.0.json testdata/sarif/invalid.sarif
+          rc=$?
+          set -e
+          if [ "$rc" -eq 0 ]; then
+            echo "::error::the malformed SARIF log passed schema validation — the SARIF gate is broken"
+            exit 1
+          fi
+          echo "negative control rejected as required — the schema gate catches a malformed log"
+
   # The language-neutral OKF conformance suite (conformance/). build-test runs
   # every case through okfctl (internal/conformance). This job proves the suite
   # stands on its own: a full JSON Schema validator accepts every case.json and

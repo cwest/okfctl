@@ -81,6 +81,7 @@ func newLintCmd() *cobra.Command {
 	var checks []string
 	var since string
 	var minBacklinks int
+	var strictRulePatterns, ignoreRulePatterns []string
 	c := &cobra.Command{
 		Use:   "lint [bundle-dir]",
 		Short: "Report what a curator should look at: orphans, unlinked mentions, broken links, hygiene",
@@ -146,7 +147,18 @@ func newLintCmd() *cobra.Command {
 			"can't resolve, or a bundle outside a git repository, exits 1 before any check runs. " +
 			"--min-backlinks, with --since, flags each node added since the ref that fewer " +
 			"other nodes link to than the number you give. Links from index.md and log.md " +
-			"don't count.",
+			"don't count.\n\n" +
+			"Every finding has a rule ID, such as okf/link/broken; the rule reference lists " +
+			"them. --strict-rules takes a glob over rule IDs and exits 1 only when a finding's " +
+			"rule matches, so CI can fail on broken links and leave the rest as advice. " +
+			"--ignore-rules drops matching findings from every output. In a glob, * stays " +
+			"within one part of the ID and ** crosses the slashes. Both flags repeat. A glob " +
+			"that matches no rule is an error, so a typo can't switch a gate off.\n\n" +
+			"--format sarif prints a SARIF 2.1.0 log for code scanning. It declares every " +
+			"rule and gives each finding the path of the node it's about, relative to the " +
+			"bundle. A finding about the whole bundle has no location. Every rule is a note " +
+			"unless --strict-rules matches it, and then it's an error. okfctl writes the file " +
+			"and uploads nothing.",
 		Example: "  # Report findings for the bundle in the current directory (exits 0)\n" +
 			"  okfctl lint\n\n" +
 			"  # Fail CI on any finding\n" +
@@ -158,10 +170,25 @@ func newLintCmd() *cobra.Command {
 			"  # On a pull request, list missing backlinks from the nodes it changed\n" +
 			"  okfctl lint --check one-way-link --since origin/main ./mykb\n\n" +
 			"  # Also flag new nodes that fewer than two others link to\n" +
-			"  okfctl lint --since origin/main --min-backlinks 2 ./mykb",
+			"  okfctl lint --since origin/main --min-backlinks 2 ./mykb\n\n" +
+			"  # Fail CI on link findings only, and leave the semantic checks out\n" +
+			"  okfctl lint --strict-rules 'okf/link/*' --ignore-rules 'okf/semantic/*' ./mykb\n\n" +
+			"  # Write a SARIF log for a code-scanning upload\n" +
+			"  okfctl lint --format sarif ./mykb > okfctl.sarif",
 		Args: usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			mode, err := outFlags.mode(cmd)
+			if err != nil {
+				return err
+			}
+			// Patterns are checked before the bundle loads: a pattern that
+			// selects no rule is a typo, and CI must hear about it rather
+			// than run with a gate that can never fire.
+			strictRules, err := compileRuleFlag("--strict-rules", strictRulePatterns)
+			if err != nil {
+				return err
+			}
+			ignoreRules, err := compileRuleFlag("--ignore-rules", ignoreRulePatterns)
 			if err != nil {
 				return err
 			}
@@ -214,6 +241,26 @@ func newLintCmd() *cobra.Command {
 					findings = nil
 				}
 			}
+			// --ignore-rules drops findings from every output, so a clean
+			// remainder prints exactly what a clean bundle prints.
+			if !ignoreRules.Empty() {
+				findings = okf.DropLintFindings(findings, ignoreRules)
+				if len(findings) == 0 {
+					findings = nil
+				}
+			}
+			if mode == modeSARIF {
+				// SARIF: one log on stdout, nothing else, so a CI step can
+				// redirect it straight to a file for upload. A clean bundle
+				// is a log with an empty results list.
+				if err := emitSARIF(cmd, buildSARIF(buildVersion(), findings, strictRules, ignoreRules)); err != nil {
+					return err
+				}
+				if err := lintGate(findings, strict, strictRules); err != nil {
+					return strictGate(err)
+				}
+				return nil
+			}
 			if mode != modeText {
 				// Machine path: the findings as a JSON array, preserving
 				// Lint()'s (path, then check, then from/to) sort. A one-way-link
@@ -228,8 +275,8 @@ func newLintCmd() *cobra.Command {
 				if err := emit(cmd, mode, "findings", lintData(mode, findings)); err != nil {
 					return err
 				}
-				if strict && len(findings) > 0 {
-					return strictGate(fmt.Errorf("%d lint finding(s)", len(findings)))
+				if err := lintGate(findings, strict, strictRules); err != nil {
+					return strictGate(err)
 				}
 				return nil
 			}
@@ -241,14 +288,13 @@ func newLintCmd() *cobra.Command {
 				fmt.Fprintf(cmd.OutOrStdout(), "%s\n", f.Message)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "%d lint finding(s)\n", len(findings))
-			if strict {
-				return fmt.Errorf("%d lint finding(s)", len(findings))
-			}
-			return nil
+			return lintGate(findings, strict, strictRules)
 		},
 	}
 	c.Flags().BoolVar(&strict, "strict", false, "exit non-zero if there are any findings (default: advisory, exit 0)")
-	outFlags = addOutputFlags(c, "legacy: print the findings as a bare JSON array (sorted path, then check); use --format json for the versioned envelope")
+	c.Flags().StringArrayVar(&strictRulePatterns, "strict-rules", nil, "exit non-zero if any finding's rule ID matches this glob, such as okf/link/* (repeatable; * stays within one segment, ** crosses /)")
+	c.Flags().StringArrayVar(&ignoreRulePatterns, "ignore-rules", nil, "drop findings whose rule ID matches this glob from every output format (repeatable; same glob syntax as --strict-rules)")
+	outFlags = addOutputFlagsWithSARIF(c, "legacy: print the findings as a bare JSON array (sorted path, then check); use --format json for the versioned envelope")
 	c.Flags().IntVar(&coverageThreshold, "coverage-threshold", 0, "min distinct nodes that must mention a term to report a coverage gap (default 3)")
 	c.Flags().BoolVar(&semantic, "semantic", false, "also run similarity checks against the index built by 'okfctl-search index build'")
 	c.Flags().Float64Var(&similarityThreshold, "similarity-threshold", 0, "cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)")
@@ -258,4 +304,39 @@ func newLintCmd() *cobra.Command {
 	c.Flags().IntVar(&minBacklinks, "min-backlinks", 0, "with --since, flag each node added since the ref that fewer than N other nodes link to")
 	noIgnore = addNoIgnoreFlag(c)
 	return c
+}
+
+// compileRuleFlag compiles one rule-glob flag's patterns, as a usage error
+// that names the flag.
+func compileRuleFlag(flag string, patterns []string) (okf.RuleMatcher, error) {
+	m, err := okf.CompileRulePatterns(patterns)
+	if err != nil {
+		return okf.RuleMatcher{}, envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("%s: %w", flag, err))
+	}
+	return m, nil
+}
+
+// lintGate is the exit decision. --strict fails on any finding; --strict-rules
+// fails only on findings whose rule matches. With neither, lint is advice and
+// exits 0: a lint finding is curation guidance, never a conformance failure
+// (OKF v0.3 §11.2 tells consumers not to reject a bundle over a broken link),
+// so failing a build on one is always the caller's opt-in. The returned error
+// carries the count for main to print.
+func lintGate(fs []okf.LintFinding, strict bool, strictRules okf.RuleMatcher) error {
+	if strict && len(fs) > 0 {
+		return fmt.Errorf("%d lint finding(s)", len(fs))
+	}
+	if strictRules.Empty() {
+		return nil
+	}
+	n := 0
+	for _, f := range fs {
+		if strictRules.Match(f.RuleID) {
+			n++
+		}
+	}
+	if n > 0 {
+		return fmt.Errorf("%d lint finding(s) from a --strict-rules rule", n)
+	}
+	return nil
 }

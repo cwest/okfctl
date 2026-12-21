@@ -32,8 +32,9 @@ const envelopeAnnotation = "okfctl.dev/envelope"
 
 // Output format values for --format on an envelope command.
 const (
-	formatText = "text"
-	formatJSON = "json"
+	formatText  = "text"
+	formatJSON  = "json"
+	formatSARIF = "sarif"
 )
 
 // outputMode is how a command prints its result.
@@ -43,22 +44,43 @@ const (
 	modeText       outputMode = iota // the human report
 	modeLegacyJSON                   // --json: the bare payload, unchanged
 	modeEnvelope                     // --format json: the okfctl.dev/v1 envelope
+	modeSARIF                        // --format sarif: a SARIF 2.1.0 log (lint only)
 )
 
 // outputFlags holds --format and the hidden legacy --json for one command.
 type outputFlags struct {
 	format     string
 	legacyJSON bool
+	sarif      bool // --format sarif is accepted
 }
+
+// formatUsage is the --format help on an envelope command without SARIF.
+const formatUsage = "output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1)"
 
 // addOutputFlags registers --format text|json and the hidden legacy --json on
 // c, and marks c as an envelope command. legacyUsage is the --json help text
 // kept for anyone who reads the flag set directly; the flag is hidden from
 // --help and the command reference because --format json replaces it.
 func addOutputFlags(c *cobra.Command, legacyUsage string) *outputFlags {
+	return addOutputFlagsUsage(c, legacyUsage, formatUsage)
+}
+
+// addOutputFlagsWithSARIF is addOutputFlags for a command that also writes
+// --format sarif.
+func addOutputFlagsWithSARIF(c *cobra.Command, legacyUsage string) *outputFlags {
+	o := addOutputFlagsUsage(c, legacyUsage,
+		"output format: text (the report for people), json (the versioned JSON envelope, schema okfctl.dev/v1), or sarif (a SARIF 2.1.0 log for code scanning)")
+	o.sarif = true
+	c.Annotations[sarifAnnotation] = "true"
+	return o
+}
+
+// sarifAnnotation marks a command that accepts --format sarif.
+const sarifAnnotation = "okfctl.dev/sarif"
+
+func addOutputFlagsUsage(c *cobra.Command, legacyUsage, usage string) *outputFlags {
 	o := &outputFlags{}
-	c.Flags().StringVar(&o.format, "format", formatText,
-		"output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1)")
+	c.Flags().StringVar(&o.format, "format", formatText, usage)
 	c.Flags().BoolVar(&o.legacyJSON, "json", false, legacyUsage)
 	_ = c.Flags().MarkHidden("json")
 	if c.Annotations == nil {
@@ -82,9 +104,17 @@ func (o *outputFlags) mode(c *cobra.Command) (outputMode, error) {
 		return modeText, nil
 	case formatJSON:
 		return modeEnvelope, nil
+	case formatSARIF:
+		if o.sarif {
+			return modeSARIF, nil
+		}
+	}
+	want := "text or json"
+	if o.sarif {
+		want = "text, json, or sarif"
 	}
 	return modeText, envelope.WithCode(envelope.CodeUnknownFormat, "",
-		fmt.Errorf("unknown --format %q (want text or json)", o.format))
+		fmt.Errorf("unknown --format %q (want %s)", o.format, want))
 }
 
 // emit prints data in a machine mode. The legacy --json path is the exact
@@ -173,6 +203,12 @@ func runRoot(root *cobra.Command, args []string) error {
 	if c.Annotations[envelopeAnnotation] == "" || !wantsEnvelope(c, args) {
 		return err
 	}
+	if c.Annotations[sarifAnnotation] != "" && formatValue(c, args) == formatSARIF {
+		// A SARIF consumer reads stdout as a SARIF log, so an error envelope
+		// there would be a JSON document of the wrong shape. The failure
+		// stays prose on stderr and stdout stays empty.
+		return err
+	}
 	var g *gateError
 	if errors.As(err, &g) {
 		return err // the result is already on stdout; only the exit code remains
@@ -186,22 +222,29 @@ func runRoot(root *cobra.Command, args []string) error {
 }
 
 // wantsEnvelope reports whether the invocation asked for a --format other than
-// text. The parsed flag answers when flag parsing got that far; the raw args
-// answer when it stopped earlier (an unknown flag before --format).
+// text.
 func wantsEnvelope(c *cobra.Command, args []string) bool {
+	v := formatValue(c, args)
+	return v != "" && v != formatText
+}
+
+// formatValue returns the --format value the invocation gave, or "" when it
+// gave none. The parsed flag answers when flag parsing got that far; the raw
+// args answer when it stopped earlier (an unknown flag before --format).
+func formatValue(c *cobra.Command, args []string) string {
 	if f := c.Flags().Lookup("format"); f != nil && f.Changed {
-		return f.Value.String() != formatText
+		return f.Value.String()
 	}
 	for i, a := range args {
 		if a == "--" {
 			break
 		}
 		if v, ok := strings.CutPrefix(a, "--format="); ok {
-			return v != formatText
+			return v
 		}
 		if a == "--format" && i+1 < len(args) {
-			return args[i+1] != formatText
+			return args[i+1]
 		}
 	}
-	return false
+	return ""
 }

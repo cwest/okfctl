@@ -571,6 +571,7 @@ const pageDescription =
 okfctl index check ./mykb
 okfctl lint --strict ./mykb
 okfctl eval transparency --strict ./mykb</pre>
+                <p>To fail only on some problems, give <code class="mono" style="color:var(--fg)">lint</code> a glob over rule IDs: <code class="mono" style="color:var(--fg)">--strict-rules 'okf/link/*'</code> exits 1 on a broken link and leaves the rest as advice. <code class="mono" style="color:var(--fg)">lint --format sarif</code> writes the findings as SARIF, so GitHub code scanning shows them next to the files in a pull request. The <a href="/guides/machine-output/#sarif-for-code-scanning">machine-readable output guide</a> has the workflow.</p>
                 <p>Set <code class="mono" style="color:var(--fg)">SOURCE_DATE_EPOCH</code> and every date okfctl writes is that instant, in UTC, so a fixture you rebuild in CI comes out byte for byte the same. The <a href="/guides/index-and-freshness/#make-the-output-reproducible">freshness guide</a> shows how.</p>
               </div>
             </article>

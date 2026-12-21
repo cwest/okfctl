@@ -256,6 +256,15 @@ shows the JSON and the error codes. Each finding there carries a stable
 `rule_id`, listed in the [rule reference](../commands/rules.md), for a CI
 config to key on.
 
+To fail the build on some rules and keep the rest as advice, swap `--strict`
+for `--strict-rules` with a glob over rule IDs:
+`lint --strict-rules 'okf/link/*'` exits 1 on a broken link and 0 on an
+orphan. `--ignore-rules` drops a rule from the output altogether. For
+findings next to the files in a pull request, `lint --format sarif` writes a
+SARIF log for GitHub code scanning. The
+[machine-readable output guide](machine-output.md#sarif-for-code-scanning)
+covers both, with a workflow that uploads the log.
+
 ## What every command skips
 
 A bundle can sit in a directory with files that aren't knowledge, like a

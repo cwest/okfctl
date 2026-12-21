@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "okfctl",
+          "informationUri": "https://okfctl.dev/",
+          "rules": [
+            {
+              "id": "okf/link/broken",
+              "name": "BrokenLink",
+              "shortDescription": {
+                "text": "a link or path field resolves to no node"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-link-broken",
+              "defaultConfiguration": {
+                "level": "fatal"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "okf/link/broken",
+          "ruleIndex": -1,
+          "level": "critical",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "wine/le gs.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

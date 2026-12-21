@@ -68,9 +68,14 @@ func TestVersionStrings(t *testing.T) {
 		"okf_version: 0.3 and the OKF v0.3 spec": nil,
 		"You need Go 1.26 or later":              nil,
 		"With Go 1.26.11 or later, install":      nil,
+		"prints a SARIF 2.1.0 log":               nil,
+		"[SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01-os-complete.html)": nil,
 		// Positive control: the Go label skips only the Go version.
-		"Go 1.26.11 builds okfctl v0.5.0":           {"0.5.0"},
-		"Lego 1.2.3 okfctl":                         {"1.2.3"},
+		"Go 1.26.11 builds okfctl v0.5.0": {"0.5.0"},
+		"Lego 1.2.3 okfctl":               {"1.2.3"},
+		// Positive control: the SARIF label skips only the SARIF version.
+		"a SARIF 2.1.0 log from okfctl v0.5.0":      {"0.5.0"},
+		"NOTSARIF 1.2.3 okfctl":                     {"1.2.3"},
 		"pin a tag such as `vX.Y.Z` or `<version>`": nil,
 		"lower clamp on 0.5^(age/half-life)":        nil,
 		"okfctl v0.11.0-rc.1":                       {"0.11.0"},

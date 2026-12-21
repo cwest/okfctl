@@ -79,6 +79,122 @@ release. New rules can appear in any release, so treat an ID you don't know as
 one more finding. `--json` doesn't carry `rule_id`; its output stays as it
 was.
 
+## Fail on some rules, drop others
+
+`--strict` fails a build on any finding. `--strict-rules` takes a glob over
+rule IDs and fails only when a finding's rule matches. Every finding is still
+reported. In `mykb`, `okf/link/*` matches the broken link and the two missing
+cross-references, and the build fails on those three:
+
+```text
+$ okfctl lint --strict-rules 'okf/link/*' --format json mykb > out.json; echo "exit status: $?"
+okfctl: 3 lint finding(s) from a --strict-rules rule
+exit status: 1
+$ jq '.data | length' out.json
+6
+```
+
+`--ignore-rules` drops findings whose rule matches from every output: the
+report, `--json`, `--format json`, and SARIF. An ignored finding can't fail
+`--strict` or `--strict-rules`:
+
+```text
+$ okfctl lint --ignore-rules 'okf/link/*' --ignore-rules 'okf/hygiene/*' mykb
+status-lifecycle: wine/acidity.md has status "retired", which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
+timestamp-form: wine/legs.md generated.at = "2026-06-20 10:00:00" is not an OKF timestamp (an RFC 3339 date-time with an offset, e.g. "2026-06-30T14:00:00Z", or a full-date, e.g. "2026-06-30"); a date-time without an offset is not valid
+2 lint finding(s)
+```
+
+In a glob, `*` matches within one part of the ID and `**` crosses the
+slashes, so `okf/*` matches nothing and `okf/**` matches every rule. `?`
+matches one character. Both flags repeat. A glob that matches no rule is an
+error rather than a no-op, so a typo can't quietly switch a gate off:
+
+<!-- transcript: exit 1 okfctl lint --strict-rules broken-link mykb -->
+```text
+$ okfctl lint --strict-rules broken-link mykb
+okfctl: --strict-rules: rule pattern "broken-link" matches no registered rule (patterns match rule IDs, not check names: broken-link is okf/link/broken)
+```
+
+With neither flag, `lint` prints and exits exactly as it did before they
+existed.
+
+## SARIF for code scanning
+
+`lint --format sarif` prints a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/sarif-v2.1.0-errata01-os-complete.html)
+log, the format GitHub code scanning and other review tools read. The log
+declares every rule, not only the ones that fired, each with its description
+and a link to its entry in the rule reference. Each finding is a result with
+its `ruleId`, a `level`, and the message `lint` prints:
+
+```text
+$ okfctl lint --format sarif mykb | jq -c '.runs[0].results[] | [.ruleId, .level, .locations[0].physicalLocation.artifactLocation.uri]'
+["okf/hygiene/type","note",null]
+["okf/frontmatter/status-lifecycle","note","wine/acidity.md"]
+["okf/link/broken","note","wine/legs.md"]
+["okf/link/missing-xref","note","wine/legs.md"]
+["okf/frontmatter/timestamp-form","note","wine/legs.md"]
+["okf/link/missing-xref","note","wine/oak.md"]
+```
+
+- **Locations are files.** A finding about a node points at the node's path,
+  relative to the bundle root (`uriBaseId` is `BUNDLEROOT`). okfctl doesn't
+  give line numbers, because most findings are about a node as a whole.
+- **A finding about the whole bundle has no location.** `type-hygiene` above
+  is about two `type` values spread across the bundle, not about one file, so
+  its result carries no `locations` rather than a made-up one.
+- **Every result is a `note`** unless `--strict-rules` matches its rule, and
+  then it's an `error`. `--strict` doesn't change the level, only the exit
+  status.
+- **A clean bundle** prints a log with `"results": []`, so an upload closes the
+  alerts the last run raised.
+
+Stdout holds only the log. When `lint` fails before it can write one (a
+missing bundle, a bad glob), stdout stays empty and the error goes to stderr,
+since a JSON error document there would be the wrong shape for a SARIF
+reader. `--format sarif` is `lint`'s alone; the other commands answer it with
+`unknown_format`.
+
+### Upload from GitHub Actions
+
+okfctl writes the file and uploads nothing. GitHub's
+[`upload-sarif`](https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/integrate-with-existing-tools/upload-sarif-file)
+action does the upload. This workflow lints a bundle at `bundles/knowledge`,
+fails the build on link findings, and uploads every finding:
+
+```yaml
+name: okfctl
+on: [push, pull_request]
+permissions:
+  contents: read
+  security-events: write   # upload-sarif needs it
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: install okfctl
+        run: curl -sSL https://okfctl.dev/install.sh | sh
+      - name: lint
+        # --strict-rules sets the exit status; the SARIF is written either way.
+        run: okfctl lint --format sarif --strict-rules 'okf/link/*' bundles/knowledge > okfctl.sarif
+      - name: point locations at the repository
+        if: always()
+        # lint writes paths relative to the bundle; code scanning reads them
+        # relative to the repository root. Drop this step for a bundle at the root.
+        run: |
+          jq '(.runs[].results[].locations[]?.physicalLocation.artifactLocation.uri) |= "bundles/knowledge/" + .' \
+            okfctl.sarif > tmp.sarif && mv tmp.sarif okfctl.sarif
+      - name: upload
+        if: always()   # upload even when the lint step failed the build
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: okfctl.sarif
+          category: okfctl
+```
+
+Pin the actions to a commit SHA in a real workflow, as okfctl's own CI does.
+
 ## When a command fails
 
 A failure is a JSON document too. It goes to stdout, the command exits 1, and
