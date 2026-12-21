@@ -530,6 +530,10 @@ A link to a file that exists nowhere isn't a finding. The spec treats it as know
 
 `--since` keeps only findings on nodes added or modified since a git ref, counting changes not yet committed and new files git doesn't track yet. It applies to every check, keyed on the node a finding names, so findings about the whole bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. A one-way-link finding is kept when the changed node is the one that links without a link back. A ref git can't resolve, or a bundle outside a git repository, exits 1 before any check runs. `--min-backlinks`, with `--since`, flags each node added since the ref that fewer other nodes link to than the number you give. Links from index.md and log.md don't count.
 
+Every finding has a rule ID, such as okf/link/broken; the rule reference lists them. `--strict-rules` takes a glob over rule IDs and exits 1 only when a finding's rule matches, so CI can fail on broken links and leave the rest as advice. `--ignore-rules` drops matching findings from every output. In a glob, * stays within one part of the ID and ** crosses the slashes. Both flags repeat. A glob that matches no rule is an error, so a typo can't switch a gate off.
+
+`--format` sarif prints a SARIF 2.1.0 log for code scanning. It declares every rule and gives each finding the path of the node it's about, relative to the bundle. A finding about the whole bundle has no location. Every rule is a note unless `--strict-rules` matches it, and then it's an error. okfctl writes the file and uploads nothing.
+
 ```
 okfctl lint [bundle-dir] [flags]
 ```
@@ -554,6 +558,12 @@ okfctl lint --check one-way-link --since origin/main ./mykb
 
 # Also flag new nodes that fewer than two others link to
 okfctl lint --since origin/main --min-backlinks 2 ./mykb
+
+# Fail CI on link findings only, and leave the semantic checks out
+okfctl lint --strict-rules 'okf/link/*' --ignore-rules 'okf/semantic/*' ./mykb
+
+# Write a SARIF log for a code-scanning upload
+okfctl lint --format sarif ./mykb > okfctl.sarif
 ```
 
 Flags:
@@ -561,7 +571,8 @@ Flags:
 ```
       --check stringArray            also run an optional check: one-way-link (repeatable; adds to the .okf lint_checks key)
       --coverage-threshold int       min distinct nodes that must mention a term to report a coverage gap (default 3)
-      --format string                output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --format string                output format: text (the report for people), json (the versioned JSON envelope, schema okfctl.dev/v1), or sarif (a SARIF 2.1.0 log for code scanning) (default "text")
+      --ignore-rules stringArray     drop findings whose rule ID matches this glob from every output format (repeatable; same glob syntax as --strict-rules)
       --isolation-floor float        score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)
       --min-backlinks int            with --since, flag each node added since the ref that fewer than N other nodes link to
       --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
@@ -569,6 +580,7 @@ Flags:
       --similarity-threshold float   cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)
       --since string                 report only findings on nodes added or modified since this git ref (e.g. origin/main)
       --strict                       exit non-zero if there are any findings (default: advisory, exit 0)
+      --strict-rules stringArray     exit non-zero if any finding's rule ID matches this glob, such as okf/link/* (repeatable; * stays within one segment, ** crosses /)
 ```
 
 

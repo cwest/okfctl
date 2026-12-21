@@ -57,6 +57,24 @@ tagged release, goreleaser generates the release notes from the commit log
   and error envelopes and the `graph export` and `eval sample` files, and are
   published at `https://okfctl.dev/schemas/v1/<command>.schema.json`. CI fails
   when a committed schema falls behind the code. (#139)
+- `lint --format sarif` prints a SARIF 2.1.0 log for GitHub code scanning and
+  other review tools. The log declares every registered rule, each with its
+  description and rule-reference link. Each finding is a result with its rule
+  ID, level, and message, located at the node's path relative to the bundle.
+  A finding about the whole bundle, like `type-hygiene`, gets no location
+  rather than an invented one. Every result is a `note` unless
+  `--strict-rules` matches its rule. CI validates the output against the
+  published 2.1.0 schema, vendored under `testdata/sarif/`. okfctl uploads
+  nothing; the machine-readable output guide shows a GitHub Actions workflow
+  that does. (#138)
+- `lint --strict-rules <glob>` exits 1 only when a finding's rule ID matches,
+  so CI can fail on `okf/link/*` and leave the rest as advice. Matched
+  findings are `error` in SARIF. `lint --ignore-rules <glob>` drops matching
+  findings from the report, `--json`, `--format json`, and SARIF, and they
+  can't fail a gate. Both repeat; `*` stays within one part of a rule ID and
+  `**` crosses `/`. A glob that matches no registered rule is a usage error,
+  so a typo can't switch a gate off. Without either flag, `lint` output and
+  exit codes don't change. (#138)
 
 ### Changed
 

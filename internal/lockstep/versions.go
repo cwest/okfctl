@@ -58,8 +58,9 @@ var semverRe = regexp.MustCompile(`(?:^|[^0-9.])v?([0-9]+\.[0-9]+\.[0-9]+)(?:-[0
 // notOkfctl matches the text just before a version that names some other
 // product's version. Add to it, with the product named, when a reader page has
 // to cite a third-party version. "Go " is the Go toolchain minimum the Install
-// page names.
-var notOkfctl = regexp.MustCompile(`(?:Agent Plugins |agent-plugins\.org/schemas/|\bGo )$`)
+// page names. "SARIF " and the OASIS URL paths (/sarif/v2.1.0/,
+// /sarif-v2.1.0-...) are the SARIF 2.1.0 format lint --format sarif writes.
+var notOkfctl = regexp.MustCompile(`(?:Agent Plugins |agent-plugins\.org/schemas/|\bGo |\bSARIF |/sarif/|/sarif-)$`)
 
 // VersionMatch is one version string found on a line.
 type VersionMatch struct {
