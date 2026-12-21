@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-21
+
 ### Added
 
 - `search` takes more than one bundle directory: `okfctl search tannin mykb
@@ -44,7 +46,6 @@ tagged release, goreleaser generates the release notes from the commit log
   shape. (#141)
 - A new error code, `confirmation_required`, for a bulk write a guard refused
   as a likely mistake (today `node verify`'s rubber-stamp guard).
-
 - `okfctl bundle import <source-dir> <dest-dir>` turns a plain Markdown tree
   into a bundle in a new directory. It is a dry run unless you pass `--write`:
   the dry run writes nothing, not even the destination, and prints a report
@@ -70,6 +71,13 @@ tagged release, goreleaser generates the release notes from the commit log
 
 - `node edit --set verified=...` still refuses, and the message now points at
   `okfctl node verify`.
+- `okfctl log append --help` names `verify` among the node commands that
+  write their own `log.md` line, so the list reads seven, not six.
+
+### Documentation
+
+- The install page shows install runs recorded against the published
+  v0.16.0. (#345)
 
 ## [0.16.0] - 2026-12-20
 
@@ -1239,7 +1247,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/cwest/okfctl/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/cwest/okfctl/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/cwest/okfctl/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/cwest/okfctl/compare/v0.14.0...v0.15.0

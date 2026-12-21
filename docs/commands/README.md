@@ -670,7 +670,7 @@ Add a line to today's entry in log.md
 
 append adds `--message` as one line under today's date in the log.md at the root of dir (the current directory by default), and writes today's date heading first if the log doesn't have one, because dates run newest first. No log.md? append creates it. In the example, `<DATE>` stands for today's date. Today is your local date, or the UTC date of SOURCE_DATE_EPOCH when it is set.
 
-You need it only for changes made outside okfctl. Six node commands (new, mv, rm, edit, refresh, promote) write their own line.
+You need it only for changes made outside okfctl. Seven node commands (new, mv, rm, edit, refresh, promote, verify) write their own line.
 
 Whatever sits above the first date heading, your title included, is left alone. The placeholder line `okfctl bundle init` wrote goes away, and older okfctl bullets with their date inline move under a date heading of their own. Only the first line of a message gets in. Leave off `--message` and append exits 1.
 
