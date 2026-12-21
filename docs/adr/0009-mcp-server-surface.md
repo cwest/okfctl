@@ -25,6 +25,12 @@ test. And `internal/apiserver` already serves a read-only view of a bundle
 over HTTP, so "a second front door that calls the same functions" is a
 pattern okfctl has shipped before.
 
+This is the second proposal to reverse the rule. PR
+[#149](https://github.com/cwest/okfctl/pull/149) proposed the same change in
+August 2026 and was closed unmerged on 2026-08-21 with no comments or reviews,
+and its branch was deleted. No reason was recorded, so there is no prior
+rejection rationale for this record to answer.
+
 ### What the current MCP revision requires
 
 The current revision is **2026-07-28**: the URL
