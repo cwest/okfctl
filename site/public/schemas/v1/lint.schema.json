@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://okfctl.dev/schemas/v1/lint.schema.json",
+  "title": "okfctl lint --format json",
+  "description": "Lint findings, sorted by path, then check. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "okfctl": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "type": "string",
+              "const": "okfctl.dev/v1"
+            },
+            "command": {
+              "type": "string",
+              "const": "lint"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "schema",
+            "command",
+            "version"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LintFinding"
+          }
+        }
+      },
+      "required": [
+        "okfctl",
+        "status",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "okfctl": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "type": "string",
+              "const": "okfctl.dev/v1"
+            },
+            "command": {
+              "type": "string",
+              "const": "lint"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "schema",
+            "command",
+            "version"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "const": "error"
+        },
+        "error": {
+          "$ref": "#/$defs/Error"
+        }
+      },
+      "required": [
+        "okfctl",
+        "status",
+        "error"
+      ]
+    }
+  ],
+  "$defs": {
+    "Error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, git_failed, internal, invalid_git_ref, node_not_found, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "LintFinding": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "type": "string"
+        },
+        "rule_id": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "check",
+        "rule_id",
+        "path",
+        "message"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "okfctl": {
+    "schema": "okfctl.dev/v2",
+    "command": "analyze",
+    "version": "dev"
+  },
+  "status": "ok",
+  "data": [
+    {
+      "check": "orphan",
+      "path": 7
+    }
+  ]
+}

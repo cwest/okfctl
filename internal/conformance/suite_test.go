@@ -22,6 +22,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/cwest/okfctl/internal/jsonschema"
 )
 
 // suiteDir is the language-neutral suite, relative to this package.
@@ -76,13 +78,13 @@ func loadCases(t *testing.T) []suiteCase {
 	return cases
 }
 
-func loadSchema(t *testing.T) *Schema {
+func loadSchema(t *testing.T) *jsonschema.Schema {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join(suiteDir, "case.schema.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := ParseSchema(raw)
+	s, err := jsonschema.ParseSchema(raw)
 	if err != nil {
 		t.Fatalf("case.schema.json: %v", err)
 	}

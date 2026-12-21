@@ -12,7 +12,17 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package conformance
+// Package jsonschema is okfctl's own small JSON Schema (draft 2020-12)
+// toolkit: a reflector that generates a schema from a Go type, and a
+// validator for the subset of keywords okfctl's schemas use. It has no
+// dependency outside the standard library.
+//
+// The validator checks conformance/case.schema.json and the machine-output
+// schemas offline from `go test ./...`. CI also runs a full JSON Schema
+// validator over the same files; when the two disagree, the full validator
+// wins. ParseSchema rejects any keyword it does not implement, so a schema
+// change can never silently stop being checked.
+package jsonschema
 
 import (
 	"encoding/json"
@@ -23,11 +33,7 @@ import (
 	"strings"
 )
 
-// Schema is the subset of JSON Schema 2020-12 that conformance/case.schema.json
-// uses, enough to check every case.json offline from `go test ./...`. CI also
-// runs a full JSON Schema validator over the same files; when the two
-// disagree, the full validator wins. ParseSchema rejects any keyword it does
-// not implement, so a schema change can never silently stop being checked.
+// Schema is a parsed schema document, ready to validate values.
 type Schema struct {
 	root map[string]any
 }
@@ -35,8 +41,8 @@ type Schema struct {
 var supportedKeywords = map[string]bool{
 	// checked
 	"type": true, "required": true, "properties": true, "additionalProperties": true,
-	"items": true, "enum": true, "pattern": true, "minItems": true, "minProperties": true,
-	"$ref": true,
+	"items": true, "enum": true, "const": true, "pattern": true, "minItems": true,
+	"minProperties": true, "$ref": true, "anyOf": true, "oneOf": true,
 	// annotations and containers, no check of their own
 	"$schema": true, "$id": true, "$defs": true, "title": true, "description": true,
 }
@@ -75,6 +81,15 @@ func checkKeywords(s map[string]any, at string) error {
 					return err
 				}
 			}
+		case "anyOf", "oneOf":
+			list, _ := v.([]any)
+			for i, sub := range list {
+				if sm, ok := sub.(map[string]any); ok {
+					if err := checkKeywords(sm, fmt.Sprintf("%s/%s/%d", at, k, i)); err != nil {
+						return err
+					}
+				}
+			}
 		}
 	}
 	return nil
@@ -84,11 +99,26 @@ func checkKeywords(s map[string]any, at string) error {
 // decoded by encoding/json). An empty result means doc is valid.
 func (s *Schema) Validate(doc any) []string {
 	var errs []string
-	s.validate(s.root, doc, "", &errs)
+	s.validate(s.root, doc, "", false, &errs)
+	return errs
+}
+
+// ValidateClosed is Validate with one stricter reading: an object schema
+// that lists properties and says nothing about additionalProperties admits
+// no other member. JSON Schema leaves such an object open, and the published
+// schemas stay open so a reader ignores members it doesn't know; a test uses
+// this mode to prove the document okfctl emits carries no member its schema
+// fails to describe.
+func (s *Schema) ValidateClosed(doc any) []string {
+	var errs []string
+	s.validate(s.root, doc, "", true, &errs)
 	return errs
 }
 
 func (s *Schema) resolve(ref string) (map[string]any, bool) {
+	if ref == "#" {
+		return s.root, true
+	}
 	if !strings.HasPrefix(ref, "#/") {
 		return nil, false
 	}
@@ -104,7 +134,7 @@ func (s *Schema) resolve(ref string) (map[string]any, bool) {
 	return m, ok
 }
 
-func (s *Schema) validate(sch map[string]any, v any, at string, errs *[]string) {
+func (s *Schema) validate(sch map[string]any, v any, at string, closed bool, errs *[]string) {
 	where := at
 	if where == "" {
 		where = "/"
@@ -118,11 +148,31 @@ func (s *Schema) validate(sch map[string]any, v any, at string, errs *[]string) 
 			fail("cannot resolve $ref %q", ref)
 			return
 		}
-		s.validate(target, v, at, errs)
+		s.validate(target, v, at, closed, errs)
 	}
-	if t, ok := sch["type"].(string); ok && !hasType(v, t) {
-		fail("expected %s, got %s", t, typeName(v))
-		return
+	switch t := sch["type"].(type) {
+	case string:
+		if !hasType(v, t) {
+			fail("expected %s, got %s", t, typeName(v))
+			return
+		}
+	case []any:
+		matched := false
+		var names []string
+		for _, one := range t {
+			name, _ := one.(string)
+			names = append(names, name)
+			if hasType(v, name) {
+				matched = true
+			}
+		}
+		if !matched {
+			fail("expected %s, got %s", strings.Join(names, " or "), typeName(v))
+			return
+		}
+	}
+	if c, ok := sch["const"]; ok && !reflect.DeepEqual(c, v) {
+		fail("%s is not %s", mustJSON(v), mustJSON(c))
 	}
 	if enum, ok := sch["enum"].([]any); ok {
 		found := false
@@ -134,6 +184,19 @@ func (s *Schema) validate(sch map[string]any, v any, at string, errs *[]string) 
 		}
 		if !found {
 			fail("%s is not one of %s", mustJSON(v), mustJSON(enum))
+		}
+	}
+	if list, ok := sch["anyOf"].([]any); ok {
+		if n, why := s.countMatches(list, v, at, closed); n == 0 {
+			fail("matches no anyOf alternative: %s", strings.Join(why, "; "))
+		}
+	}
+	if list, ok := sch["oneOf"].([]any); ok {
+		switch n, why := s.countMatches(list, v, at, closed); {
+		case n == 0:
+			fail("matches no oneOf alternative: %s", strings.Join(why, "; "))
+		case n > 1:
+			fail("matches %d oneOf alternatives, want exactly one", n)
 		}
 	}
 	if p, ok := sch["pattern"].(string); ok {
@@ -154,7 +217,7 @@ func (s *Schema) validate(sch map[string]any, v any, at string, errs *[]string) 
 		}
 		if items, ok := sch["items"].(map[string]any); ok {
 			for i, item := range val {
-				s.validate(items, item, fmt.Sprintf("%s/%d", at, i), errs)
+				s.validate(items, item, fmt.Sprintf("%s/%d", at, i), closed, errs)
 			}
 		}
 	case map[string]any:
@@ -170,7 +233,7 @@ func (s *Schema) validate(sch map[string]any, v any, at string, errs *[]string) 
 				}
 			}
 		}
-		props, _ := sch["properties"].(map[string]any)
+		props, hasProps := sch["properties"].(map[string]any)
 		keys := make([]string, 0, len(val))
 		for k := range val {
 			keys = append(keys, k)
@@ -178,7 +241,7 @@ func (s *Schema) validate(sch map[string]any, v any, at string, errs *[]string) 
 		sort.Strings(keys)
 		for _, k := range keys {
 			if ps, ok := props[k].(map[string]any); ok {
-				s.validate(ps, val[k], at+"/"+k, errs)
+				s.validate(ps, val[k], at+"/"+k, closed, errs)
 				continue
 			}
 			switch ap := sch["additionalProperties"].(type) {
@@ -187,10 +250,32 @@ func (s *Schema) validate(sch map[string]any, v any, at string, errs *[]string) 
 					fail("property %q is not allowed", k)
 				}
 			case map[string]any:
-				s.validate(ap, val[k], at+"/"+k, errs)
+				s.validate(ap, val[k], at+"/"+k, closed, errs)
+			case nil:
+				if closed && hasProps {
+					fail("property %q is not described by the schema", k)
+				}
 			}
 		}
 	}
+}
+
+// countMatches reports how many alternatives v satisfies, with the first
+// violation of each alternative it fails, for the error message.
+func (s *Schema) countMatches(list []any, v any, at string, closed bool) (int, []string) {
+	n := 0
+	var why []string
+	for i, alt := range list {
+		am, _ := alt.(map[string]any)
+		var sub []string
+		s.validate(am, v, at, closed, &sub)
+		if len(sub) == 0 {
+			n++
+			continue
+		}
+		why = append(why, fmt.Sprintf("[%d] %s", i, sub[0]))
+	}
+	return n, why
 }
 
 func hasType(v any, t string) bool {

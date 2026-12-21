@@ -119,6 +119,13 @@ They never emit an envelope; a test asserts it.
 - The `schema` string is a promise. A change to the envelope or to a command's
   `data` shape has to be weighed against it, which slows down some changes on
   purpose.
+- `okfctl schema show <command>` prints each shape as JSON Schema, generated
+  from the Go types the command prints and committed under
+  `site/public/schemas/v1/`. A test fails when a committed schema falls behind
+  the types, when a command takes `--format json` without a schema, or when a
+  command prints a type its schema doesn't list. A change to a `data` shape
+  therefore shows up as a schema diff in review, where it can be weighed
+  against the promise above.
 - The word "format" now means two things: a result format on the four result
   commands, and a file format on the two export commands. The guides say which
   is which.

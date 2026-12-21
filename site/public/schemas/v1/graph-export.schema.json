@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://okfctl.dev/schemas/v1/graph-export.schema.json",
+  "$ref": "#/$defs/Graph",
+  "title": "okfctl graph export --format json",
+  "description": "The link graph between concept nodes: nodes with an orphan flag, and edges. A data export: never wrapped in the envelope.",
+  "$defs": {
+    "Graph": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/GraphNode"
+          }
+        },
+        "edges": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/GraphEdge"
+          }
+        }
+      },
+      "required": [
+        "nodes",
+        "edges"
+      ]
+    },
+    "GraphEdge": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ]
+    },
+    "GraphNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "neighborhood": {
+          "type": "string"
+        },
+        "orphan": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "type",
+        "neighborhood",
+        "orphan"
+      ]
+    }
+  }
+}

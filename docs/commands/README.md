@@ -1243,6 +1243,61 @@ okfctl registry show knowledge
 ```
 
 
+## okfctl schema
+
+Print the JSON Schema for each command's JSON output
+
+schema describes the JSON okfctl prints. list names each command that prints JSON and the shape of what it prints. show prints a command's JSON Schema (draft 2020-12), generated from the Go types the command prints, so it can't fall behind the code.
+
+analyze, lint, search, and eval transparency print the versioned envelope under `--format` json. graph export and eval sample write a bare JSON file format with no envelope.
+
+
+### okfctl schema list
+
+List each command that prints JSON, and the shape it prints
+
+list prints one line per command that prints JSON: the command, whether its output is the versioned envelope or a bare export, and the shape of the data. okfctl schema show `<command>` prints the full schema.
+
+```
+okfctl schema list
+```
+
+Example:
+
+```
+okfctl schema list
+```
+
+
+### okfctl schema show
+
+Print the JSON Schema for one command's JSON output, or for all of them
+
+show prints the JSON Schema (draft 2020-12) for a command's JSON output. Name the command as you type it (eval transparency) or with a dash (eval-transparency). `--all` prints one document that holds every command's schema.
+
+The schema is generated from the Go types okfctl prints. The same documents are published at https://okfctl.dev/schemas/v1/.
+
+```
+okfctl schema show <command> | --all [flags]
+```
+
+Example:
+
+```
+# The schema for lint --format json
+okfctl schema show lint
+
+# Every schema in one document
+okfctl schema show --all
+```
+
+Flags:
+
+```
+      --all   print every command's schema as one document
+```
+
+
 ## okfctl search
 
 Find nodes by text or by link distance, with no model or index

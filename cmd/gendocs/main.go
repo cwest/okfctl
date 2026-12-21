@@ -16,7 +16,9 @@
 // the release ships: docs/commands/README.md for okfctl and
 // docs/commands/<plugin>.md for each bundled plugin. It also writes the lint
 // rule reference, docs/commands/rules.md, from the registry in internal/okf.
-// The list of binaries is
+// It also regenerates the JSON Schemas for okfctl's JSON output under
+// site/public/schemas/v1/, from the Go types each command prints
+// (refdocs.TestSchemas_NoDrift guards them). The list of binaries is
 // read from .goreleaser.yaml (builds[].binary), so a new bundled plugin gets a
 // reference the first time gendocs runs after it is added to the release. Each
 // committed file is validated against a fresh render by
@@ -37,6 +39,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 
 	"github.com/cwest/okfctl/internal/refdocs"
 )
@@ -71,6 +74,44 @@ func main() {
 		fail(err)
 	}
 	fmt.Println("wrote", rules)
+	schemas, err := refdocs.SchemaFiles()
+	if err != nil {
+		fail(err)
+	}
+	dir := filepath.Join(root, refdocs.SchemaDir)
+	if err := os.MkdirAll(dir, 0o755); err != nil { //nolint:gosec // G301: shareable published-schema dir
+		fail(err)
+	}
+	// Remove schemas no command produces any more, so the drift gate's
+	// stray-file check passes after a command loses its JSON output.
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		fail(err)
+	}
+	for _, e := range entries {
+		if _, keep := schemas[refdocs.SchemaDir+"/"+e.Name()]; !keep {
+			if err := os.Remove(filepath.Join(dir, e.Name())); err != nil {
+				fail(err)
+			}
+			fmt.Println("removed", filepath.Join(dir, e.Name()))
+		}
+	}
+	for _, rel := range sortedPaths(schemas) {
+		out := filepath.Join(root, rel)
+		if err := os.WriteFile(out, schemas[rel], 0o644); err != nil { //nolint:gosec // G306: shareable published-schema file
+			fail(err)
+		}
+		fmt.Println("wrote", out)
+	}
+}
+
+func sortedPaths(m map[string][]byte) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func fail(err error) {
