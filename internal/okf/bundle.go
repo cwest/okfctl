@@ -427,3 +427,24 @@ func (b *Bundle) linkSources() map[string]*Node {
 
 // OutboundLinks returns the in-bundle nodes that path links to.
 func (b *Bundle) OutboundLinks(path string) []string { return b.edges[path] }
+
+// PathWithin reports whether p is root or lies under it once symlinks in both
+// are resolved. p need not exist yet: its deepest existing ancestor is
+// resolved and the missing tail appended, so a path that reaches into root
+// through a symlink counts as inside. Commands that write output use it to
+// refuse a destination inside the bundle they read.
+func PathWithin(root, p string) (bool, error) {
+	realRoot, err := resolvedRoot(root)
+	if err != nil {
+		return false, err
+	}
+	abs, err := filepath.Abs(p)
+	if err != nil {
+		return false, err
+	}
+	real, err := realPathAllowMissing(abs)
+	if err != nil {
+		return false, err
+	}
+	return withinRoot(realRoot, real), nil
+}

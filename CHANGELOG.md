@@ -11,6 +11,28 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `graph export --format graphml` writes the link graph as GraphML 1.0, for
+  Gephi, yEd, Cytoscape, and NetworkX. Each note is a `<node>` keyed by its
+  path that carries every field the JSON form has (path, title, type,
+  neighborhood, orphan), each declared as a `<key>`; each link is an `<edge>`
+  with its own id, so duplicate links stay distinct. Output is sorted like the
+  JSON and byte-identical across runs, and every value is XML-escaped.
+- `graph export --format html` writes one self-contained page: the visualizer
+  `serve` draws, with the graph JSON written inside it. It opens from disk or
+  any host path, and it loads everything from itself. The JSON is the same
+  bytes `graph export` prints, with `<`, `>`, and `&` escaped so a title can't
+  break out of the page's script.
+- `graph site [bundle-dir] --out <dir>` writes the `serve` view as a static
+  site: `index.html` (the `--format html` page), `graph.json` (the bytes `serve`
+  sends at `/graph.json`), and a `.okfctl-site` marker. It refuses an `--out`
+  inside the bundle (symlinks resolved) and a non-empty directory without the
+  marker; over an earlier export it rewrites its three files and leaves
+  anything else alone. The link graph guide shows publishing it.
+- The unknown-format error from `graph export` now lists all four formats.
+  `serve`, `--format json`, and `--format dot` are byte-identical to v0.17.0.
+
 ## [0.17.0] - 2026-12-21
 
 ### Added

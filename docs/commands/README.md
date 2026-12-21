@@ -413,16 +413,16 @@ Flags:
 
 ## okfctl graph
 
-Export the bundle's link graph
+Export the bundle's link graph, or write it as a static site
 
 
 ### okfctl graph export
 
-Print the link graph as JSON or Graphviz DOT
+Print the link graph as JSON, Graphviz DOT, GraphML, or one HTML page
 
 graph export prints the bundle's link graph for another tool to draw or check. Each node is a concept with its path, title, type, and top-level directory. Orphans are flagged. Each edge is a link or path field from one concept to another.
 
-JSON is the default. `--format` dot writes Graphviz DOT. Pipe that to dot -Tsvg for a picture. It never edits a file.
+JSON is the default. `--format` dot writes Graphviz DOT. Pipe that to dot -Tsvg for a picture. `--format` graphml writes GraphML for graph tools such as Gephi, yEd, and Cytoscape, with every node field the JSON carries. `--format` html writes one page: the view serve draws, with the graph inside it, so it opens straight from disk and works offline. Every format comes out the same, byte for byte, for an unchanged bundle. It never edits a file.
 
 The export formats and the orphan flag are okfctl's own, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows a real use for each format.
 
@@ -441,13 +441,58 @@ okfctl graph export --format dot ./mykb
 
 # Draw it as an SVG with Graphviz
 okfctl graph export --format dot ./mykb | dot -Tsvg > graph.svg
+
+# Write GraphML for Gephi or yEd
+okfctl graph export --format graphml ./mykb > graph.graphml
+
+# Write one HTML page to open from disk or attach to a build
+okfctl graph export --format html ./mykb > graph.html
 ```
 
 Flags:
 
 ```
-      --format string   output format: json or dot (default "json")
+      --format string   output format: json, dot, graphml, or html (default "json")
       --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+```
+
+
+### okfctl graph site
+
+Write the serve page and graph.json to a directory for a static host
+
+graph site writes the view serve draws as plain files, so a static host or a CI artifact shows the graph with no okfctl running. It writes three files to `--out`:
+
+  index.html    the serve page with the graph inside it (the same bytes as graph export `--format` html)
+  graph.json    the graph serve sends at /graph.json (the same bytes as graph export)
+  .okfctl-site  a marker saying okfctl wrote this directory
+
+index.html loads nothing over the network, so it opens from disk or from any path on a host. An unchanged bundle writes the same bytes every time.
+
+`--out` must not be inside the bundle; graph site never writes there. `--out` must be missing, empty, or a directory an earlier graph site wrote (it holds .okfctl-site). In that last case the three files are rewritten and anything else in the directory, like a CNAME file, is left alone. Any other directory is refused, so an export can't overwrite your files.
+
+The site is okfctl's own feature, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows how to publish it.
+
+```
+okfctl graph site [bundle-dir] --out <dir> [flags]
+```
+
+Example:
+
+```
+# Write the bundle in the current directory to ./_site
+okfctl graph site --out _site
+
+# Write a bundle elsewhere, then open the page from disk
+okfctl graph site ./mykb --out /tmp/mykb-site
+open /tmp/mykb-site/index.html
+```
+
+Flags:
+
+```
+      --no-ignore    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --out string   directory to write the site to (required)
 ```
 
 

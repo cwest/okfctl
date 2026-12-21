@@ -26,9 +26,9 @@ import (
 func newGraphCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "graph",
-		Short: "Export the bundle's link graph",
+		Short: "Export the bundle's link graph, or write it as a static site",
 	}
-	c.AddCommand(newGraphExportCmd())
+	c.AddCommand(newGraphExportCmd(), newGraphSiteCmd())
 	return c
 }
 
@@ -37,12 +37,16 @@ func newGraphExportCmd() *cobra.Command {
 	var noIgnore *bool
 	c := &cobra.Command{
 		Use:   "export [bundle-dir]",
-		Short: "Print the link graph as JSON or Graphviz DOT",
+		Short: "Print the link graph as JSON, Graphviz DOT, GraphML, or one HTML page",
 		Long: "graph export prints the bundle's link graph for another tool to draw or check. " +
 			"Each node is a concept with its path, title, type, and top-level directory. Orphans " +
 			"are flagged. Each edge is a link or path field from one concept to another.\n\n" +
 			"JSON is the default. --format dot writes Graphviz DOT. Pipe that to dot -Tsvg for a " +
-			"picture. It never edits a file.\n\n" +
+			"picture. --format graphml writes GraphML for graph tools such as Gephi, yEd, and " +
+			"Cytoscape, with every node field the JSON carries. --format html writes one page: the " +
+			"view serve draws, with the graph inside it, so it opens straight from disk and works " +
+			"offline. Every format comes out the same, byte for byte, for an unchanged bundle. " +
+			"It never edits a file.\n\n" +
 			"The export formats and the orphan flag are okfctl's own, not part of the OKF spec. " +
 			"The guide at https://okfctl.dev/guides/graph/ shows a real use for each format.",
 		Example: "  # Print the graph of the bundle in the current directory as JSON\n" +
@@ -50,7 +54,11 @@ func newGraphExportCmd() *cobra.Command {
 			"  # Print a bundle elsewhere as Graphviz DOT\n" +
 			"  okfctl graph export --format dot ./mykb\n\n" +
 			"  # Draw it as an SVG with Graphviz\n" +
-			"  okfctl graph export --format dot ./mykb | dot -Tsvg > graph.svg",
+			"  okfctl graph export --format dot ./mykb | dot -Tsvg > graph.svg\n\n" +
+			"  # Write GraphML for Gephi or yEd\n" +
+			"  okfctl graph export --format graphml ./mykb > graph.graphml\n\n" +
+			"  # Write one HTML page to open from disk or attach to a build\n" +
+			"  okfctl graph export --format html ./mykb > graph.html",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := "."
@@ -71,16 +79,24 @@ func newGraphExportCmd() *cobra.Command {
 				fmt.Fprintln(cmd.OutOrStdout(), out)
 			case "dot":
 				fmt.Fprint(cmd.OutOrStdout(), graphDOT(g))
+			case "graphml":
+				fmt.Fprint(cmd.OutOrStdout(), graphML(g))
+			case "html":
+				page, err := graphHTML(g)
+				if err != nil {
+					return err
+				}
+				fmt.Fprint(cmd.OutOrStdout(), page)
 			case "svg":
 				return fmt.Errorf("no native svg format; pipe dot to Graphviz: " +
 					"okfctl graph export --format dot | dot -Tsvg > graph.svg")
 			default:
-				return fmt.Errorf("unknown format %q (want json or dot)", format)
+				return fmt.Errorf("unknown format %q (want json, dot, graphml, or html)", format)
 			}
 			return nil
 		},
 	}
-	c.Flags().StringVar(&format, "format", "json", "output format: json or dot")
+	c.Flags().StringVar(&format, "format", "json", "output format: json, dot, graphml, or html")
 	noIgnore = addNoIgnoreFlag(c)
 	return c
 }

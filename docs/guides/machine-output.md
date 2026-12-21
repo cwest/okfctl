@@ -339,7 +339,7 @@ $ okfctl lint --json mykb | jq length
 ## Exports aren't results
 
 Two other commands take `--format`, and there it means a file format:
-`graph export --format json|dot` writes the link graph for Graphviz or another
+`graph export --format json|dot|graphml|html` writes the link graph for Graphviz or another
 tool ([link graph guide](graph.md)), and `eval sample --format json|md` writes
 a worksheet ([trust evaluation guide](trust-evaluation.md)). That output is
 data you asked to export, so it never comes wrapped in the envelope.
