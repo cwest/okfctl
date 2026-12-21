@@ -20,6 +20,9 @@
       "$ref": "#/$defs/lint"
     },
     {
+      "$ref": "#/$defs/node-verify"
+    },
+    {
       "$ref": "#/$defs/search"
     }
   ],
@@ -350,7 +353,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },
@@ -829,12 +832,63 @@
         "markers"
       ]
     },
+    "VerifyNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "last_at": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "action"
+      ]
+    },
+    "VerifyResult": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        },
+        "written": {
+          "type": "boolean"
+        },
+        "verified": {
+          "type": "integer"
+        },
+        "nodes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/VerifyNode"
+          }
+        }
+      },
+      "required": [
+        "by",
+        "at",
+        "written",
+        "verified",
+        "nodes"
+      ]
+    },
     "Warning": {
       "description": "An input the command skipped while still producing a result.",
       "type": "object",
       "properties": {
         "code": {
-          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },
@@ -1107,6 +1161,88 @@
                 "command": {
                   "type": "string",
                   "const": "lint"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "command",
+                "version"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "const": "error"
+            },
+            "error": {
+              "$ref": "#/$defs/Error"
+            }
+          },
+          "required": [
+            "okfctl",
+            "status",
+            "error"
+          ]
+        }
+      ]
+    },
+    "node-verify": {
+      "title": "okfctl node verify --format json",
+      "description": "The verified event node verify appended, or would append, and the action taken on each node named. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "okfctl": {
+              "type": "object",
+              "properties": {
+                "schema": {
+                  "type": "string",
+                  "const": "okfctl.dev/v1"
+                },
+                "command": {
+                  "type": "string",
+                  "const": "node verify"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "command",
+                "version"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "const": "ok"
+            },
+            "data": {
+              "$ref": "#/$defs/VerifyResult"
+            }
+          },
+          "required": [
+            "okfctl",
+            "status",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "okfctl": {
+              "type": "object",
+              "properties": {
+                "schema": {
+                  "type": "string",
+                  "const": "okfctl.dev/v1"
+                },
+                "command": {
+                  "type": "string",
+                  "const": "node verify"
                 },
                 "version": {
                   "type": "string"

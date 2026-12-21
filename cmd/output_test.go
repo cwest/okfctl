@@ -409,6 +409,7 @@ func TestOutput_EnvelopeCommandsAndDataExports(t *testing.T) {
 		"okfctl lint":              true,
 		"okfctl search":            true,
 		"okfctl eval transparency": true,
+		"okfctl node verify":       true,
 	}
 	got := map[string]bool{}
 	for _, c := range walkCommands(NewRootCmd()) {

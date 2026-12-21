@@ -107,6 +107,12 @@ func outputSchemas() []outputSchema {
 			legacy:   []reflect.Type{reflect.TypeFor[[]okf.LintFinding]()},
 		},
 		{
+			command:  "node verify",
+			kind:     kindEnvelope,
+			summary:  "The verified event node verify appended, or would append, and the action taken on each node named.",
+			payloads: []payload{{typ: reflect.TypeFor[okf.VerifyResult]()}},
+		},
+		{
 			command: "search",
 			kind:    kindEnvelope,
 			summary: "Lexical matches, each naming its bundle, sorted by bundle, then path; or with --neighbors, the nodes near a start node sorted by depth, then path. Warnings name the bundle directories a multi-bundle search skipped.",

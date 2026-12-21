@@ -177,6 +177,44 @@ finding. You'll see the tier in the worksheet below. The
 [OKF versions guide](versions.md#a-sign-off-counts-only-if-its-newer-than-the-content)
 shows a tier dropping when someone edits a note after the check.
 
+### Record a check with `node verify`
+
+When you have read a note against its sources, `node verify` writes the check
+down. It appends one event, `by` and `at`, to the note's `verified` list.
+`--by` names who checked it, and okfctl never fills it in for you. Water was
+never checked, so it starts out `unverified`:
+
+```text
+$ okfctl eval sample --sample 5 --format md brew | sed -n '/^## water.md/,/Grade/p' | tail -n 1
+- **Grade:** epistemic=likely authority=— trust-tier=unverified
+$ okfctl node verify water --by human:casey --bundle brew
+verified water.md
+1 node(s) verified by human:casey at <TIMESTAMP>
+$ grep -A1 '^verified:' brew/water.md
+verified:
+  - {by: "human:casey", at: "<TIMESTAMP>"}
+$ okfctl eval sample --sample 5 --format md brew | sed -n '/^## water.md/,/Grade/p' | tail -n 1
+- **Grade:** epistemic=likely authority=— trust-tier=human-reviewed
+```
+
+`at` is the current time, or the `SOURCE_DATE_EPOCH` instant when that's set.
+The command adds a line to `log.md` and leaves `modified` alone, since a check
+doesn't change what the note says. Earlier events stay in the list. A note
+written as one `{ by, at }` mapping with no list dash becomes a list with the
+old event first.
+
+Only a `human:` actor makes a note `human-reviewed`. `team:docs`,
+`process:nightly-check`, a tool like `my_agent/1.0`, and any other scheme make
+it `machine-confirmed`. A typo such as `--by casey`, with no scheme, exits 1
+and writes nothing.
+
+Name two or more notes, or pass `--all`, and `node verify` prints the plan
+and writes nothing until you add `--write`. If the same actor checked a note in
+the last 24 hours, it's skipped and listed; `--force` records the check again.
+A `--write` that would stamp 10 or more notes and at least half the bundle
+stops and asks for `--yes`. One person rarely reads most of a bundle in one
+sitting, and a `verified` event claims they did.
+
 ## `eval sample`: a worksheet for what okfctl can't check
 
 There are four questions okfctl uses to sort trust, called TACA after their
@@ -345,4 +383,5 @@ the output.
 - [Curation health](curation-health.md) walks you past `lint` and `analyze`
   with the other CI checks.
 - The [command reference](../commands/README.md#okfctl-eval) lists each option on
-  `eval transparency` and `eval sample`.
+  `eval transparency` and `eval sample`, and
+  [`node verify`](../commands/README.md#okfctl-node) is listed under `node`.

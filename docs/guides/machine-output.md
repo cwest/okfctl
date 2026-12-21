@@ -1,10 +1,10 @@
 # Machine-readable output: `--format json`
 
 Scripts, CI jobs, and agents should read okfctl's results as JSON, not scrape
-the report printed for people. Four commands return a result you can ask for
-as JSON: `analyze`, `lint`, `search`, and `eval transparency`. Give any of them
-`--format json` and it prints one JSON document on stdout, in the same shape
-every time, whether the command worked or failed.
+the report printed for people. Five commands return a result you can ask for
+as JSON: `analyze`, `lint`, `search`, `eval transparency`, and `node verify`.
+Give any of them `--format json` and it prints one JSON document on stdout, in
+the same shape every time, whether the command worked or failed.
 
 ## The envelope
 
@@ -39,7 +39,9 @@ The examples use the `mykb` bundle from the
 - `status` is `ok` or `error`.
 - `data` is the command's result. For `lint` and `eval transparency` it's the
   list of findings, sorted by path and then check. For `search` it's the
-  matching nodes. For `analyze` it's the whole report as one object.
+  matching nodes. For `analyze` it's the whole report as one object. For
+  `node verify` it's the event written (or planned) and what happened to each
+  node.
 
 Read `status` first, then `data`. A script that only wants the findings can
 pull them out with `jq`:
@@ -220,6 +222,7 @@ the codes:
 |---|---|
 | `bundle_not_found` | the bundle directory does not exist |
 | `bundle_unreadable` | the bundle exists but okfctl could not read it (permissions or I/O) |
+| `confirmation_required` | a guard refused a bulk write as a likely mistake; re-run with `--yes` to write it anyway |
 | `git_failed` | a git command okfctl ran to scope the result failed |
 | `internal` | an error okfctl has not classified; the message carries the detail |
 | `invalid_git_ref` | git cannot resolve the ref given, or the ref begins with a dash |
@@ -283,6 +286,7 @@ eval sample        export    array of NodeEvalScaffold
 eval transparency  envelope  array of EvalFinding
 graph export       export    object: Graph
 lint               envelope  array of LintFinding
+node verify        envelope  object: VerifyResult
 search             envelope  array of SearchResult; with --neighbors, array of NeighborResult
 ```
 

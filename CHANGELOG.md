@@ -27,6 +27,28 @@ tagged release, goreleaser generates the release notes from the commit log
   With one bundle, text output and `--json` don't change; `--json` and
   `--neighbors` refuse more than one bundle. Searching the bundles `connect`
   cloned by registry name is not part of this change. (#140)
+- `okfctl node verify <path>... --by <actor>` records a check. It appends one
+  `{by, at}` event to each node's `verified` list (OKF v0.3, "Trust:
+  generated and verified"). `--by` is required and never inferred; it must be
+  an actor in the spec's form, `<scheme>:<id>` or `<producer>/<version>`, and
+  any scheme is accepted. Only `human:` gives the human-reviewed trust tier.
+  `at` comes from okfctl's clock, so `SOURCE_DATE_EPOCH` pins it. Earlier
+  events, `created`, `modified`, `generated`, other keys, and the body keep
+  their bytes; a `verified` written as one mapping becomes a two-item list
+  with the original event first. One path writes at once; two or more paths,
+  or `--all`, print a plan until `--write`. A `--write` stamping 10 or more
+  nodes and at least half the bundle refuses unless `--yes`, and a node the
+  same actor verified in the last 24 hours is skipped unless `--force`. Each
+  node written gets a `log.md` line. `--format json` prints the result in the
+  `okfctl.dev/v1` envelope, and `okfctl schema show node verify` prints its
+  shape. (#141)
+- A new error code, `confirmation_required`, for a bulk write a guard refused
+  as a likely mistake (today `node verify`'s rubber-stamp guard).
+
+### Changed
+
+- `node edit --set verified=...` still refuses, and the message now points at
+  `okfctl node verify`.
 
 ## [0.16.0] - 2026-12-20
 
