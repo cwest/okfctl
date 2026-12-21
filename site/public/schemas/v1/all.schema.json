@@ -350,7 +350,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, git_failed, internal, invalid_git_ref, node_not_found, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },
@@ -672,6 +672,9 @@
     "SearchResult": {
       "type": "object",
       "properties": {
+        "bundle": {
+          "type": "string"
+        },
         "path": {
           "type": "string"
         },
@@ -695,6 +698,7 @@
         }
       },
       "required": [
+        "bundle",
         "path",
         "title",
         "type",
@@ -823,6 +827,27 @@
         "path",
         "age_days",
         "markers"
+      ]
+    },
+    "Warning": {
+      "description": "An input the command skipped while still producing a result.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
       ]
     },
     "WeaklyLinked": {
@@ -1111,7 +1136,7 @@
     },
     "search": {
       "title": "okfctl search --format json",
-      "description": "Lexical matches sorted by path, or with --neighbors, the nodes near a start node sorted by depth, then path. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+      "description": "Lexical matches, each naming its bundle, sorted by bundle, then path; or with --neighbors, the nodes near a start node sorted by depth, then path. Warnings name the bundle directories a multi-bundle search skipped. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
       "oneOf": [
         {
           "type": "object",
@@ -1157,6 +1182,12 @@
                   }
                 }
               ]
+            },
+            "warnings": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Warning"
+              }
             }
           },
           "required": [

@@ -11,6 +11,23 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `search` takes more than one bundle directory: `okfctl search tannin mykb
+  team-kb` searches both and names the bundle each hit came from. The name is
+  the `title` the bundle-root `index.md` declares, or the directory name, and
+  two bundles with the same name get the end of their paths added, as in
+  `kb (team-a/kb)`. Results are sorted by bundle, then by path, whatever order
+  the directories are given in. A directory that is missing, unreadable, or not
+  a bundle is skipped with a warning (stderr in text, a `warnings` list in the
+  `--format json` envelope, coded `bundle_not_found`, `bundle_unreadable`, or
+  the new `not_a_bundle`), and the rest are searched; `search` exits 1 only
+  when no bundle could be searched. With `--format json` every lexical result
+  carries `bundle`, with one bundle too, and the schema stays `okfctl.dev/v1`.
+  With one bundle, text output and `--json` don't change; `--json` and
+  `--neighbors` refuse more than one bundle. Searching the bundles `connect`
+  cloned by registry name is not part of this change. (#140)
+
 ## [0.16.0] - 2026-12-20
 
 ### Added

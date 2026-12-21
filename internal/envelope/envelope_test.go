@@ -219,3 +219,45 @@ func reindent(t *testing.T, raw []byte) []byte {
 	}
 	return out.Bytes()
 }
+
+// Negative control: OK never writes a warnings member, so every envelope
+// printed before warnings existed keeps its bytes.
+func TestOK_NoWarningsMember(t *testing.T) {
+	out, err := OK(Meta{Command: "search", Version: "dev"}, []int{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "warnings") {
+		t.Errorf("OK wrote a warnings member:\n%s", out)
+	}
+	out, err = OKWithWarnings(Meta{Command: "search", Version: "dev"}, []int{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(out), "warnings") {
+		t.Errorf("no warnings must mean no warnings member:\n%s", out)
+	}
+}
+
+// Positive control: warnings ride beside data in an ok envelope, after it.
+func TestOKWithWarnings_CarriesWarnings(t *testing.T) {
+	ws := []Warning{{Code: CodeNotABundle, Message: "holds no Markdown files, so it is not a bundle", Path: "./assets"}}
+	out, err := OKWithWarnings(Meta{Command: "search", Version: "dev"}, []int{1}, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env struct {
+		Status   string    `json:"status"`
+		Warnings []Warning `json:"warnings"`
+	}
+	if err := json.Unmarshal(out, &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.Status != StatusOK || len(env.Warnings) != 1 || env.Warnings[0] != ws[0] {
+		t.Errorf("envelope = %+v", env)
+	}
+	s := string(out)
+	if strings.Index(s, `"data"`) > strings.Index(s, `"warnings"`) {
+		t.Errorf("warnings must follow data:\n%s", s)
+	}
+}

@@ -1316,12 +1316,16 @@ Find nodes by text or by link distance, with no model or index
 
 search finds the nodes that contain your query in one of four fields (title, tags, type, body) and prints each with its path, type, and matching fields. Case doesn't matter. It needs no model or index. `--field` narrows it to one of those fields. No match prints nothing and exits 0.
 
+Give more than one bundle directory to search them all at once. Each result names the bundle it came from: the title the bundle-root index.md declares, or else the directory name. Two bundles with the same name are told apart by the end of their paths, as in "kb (team-a/kb)". Results are sorted by bundle name, then by path inside each bundle, whatever order the directories were given in; word search has no score to rank one bundle's hits against another's. In text output each line starts with the bundle name when there is more than one bundle. With `--format` json every result carries a bundle member, even for one bundle.
+
+A directory that is missing, unreadable, or not a bundle (a file, or a directory with no Markdown files) is skipped with a warning, on stderr in text and in the envelope's warnings with `--format` json, and the other bundles are still searched. search exits 0 when at least one bundle was searched, and 1 when none could be, or on a usage error. The legacy `--json` output and `--neighbors` read one bundle only.
+
 `--neighbors` `<node-path>` asks a different question: which nodes sit within `--depth` links of that node, following links either way.
 
 It never edits a file. To search by meaning, install the okfctl-search plugin and run `okfctl-search --semantic "query"`.
 
 ```
-okfctl search [query] [bundle-dir] [flags]
+okfctl search [query] [bundle-dir...] [flags]
 ```
 
 Example:
@@ -1332,6 +1336,9 @@ okfctl search "income statement"
 
 # Match titles only, in a bundle elsewhere
 okfctl search --field title revenue ./mykb
+
+# Search two bundles at once; each hit names its bundle
+okfctl search revenue ./mykb ./team-kb
 
 # Nodes within 2 links of one node
 okfctl search --neighbors concepts/income-statement.md --depth 2 ./mykb

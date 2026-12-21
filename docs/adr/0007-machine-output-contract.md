@@ -132,3 +132,16 @@ They never emit an envelope; a test asserts it.
 - Rule IDs, the first new member inside `data`, follow in
   [ADR 0008](0008-stable-rule-ids.md): `lint` and `eval transparency` findings
   carry `rule_id` in the envelope and never in `--json`.
+- Multi-bundle `search` (issue
+  [#140](https://github.com/cwest/okfctl/issues/140)) added two things within
+  `v1`, both additive under the promise above. Each lexical `search` result in
+  `data` gained a `bundle` member, in the envelope only; `--json` stays the
+  v0.16.0 bytes and refuses more than one bundle. The envelope gained an
+  optional `warnings` member beside `data`: inputs a command skipped while
+  still answering, each shaped like `error` and coded from the same registry
+  (which gained `not_a_bundle`). It is omitted when empty and only declared in
+  the schema of a command that emits it, so no envelope printed before it
+  changes. A new optional envelope member removes, renames, and redefines
+  nothing, readers already ignore members they don't know, and the published
+  schemas leave objects open, so a document with `warnings` still validates
+  against the v0.16.0 schema. The schema stays `okfctl.dev/v1`.
