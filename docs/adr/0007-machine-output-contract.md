@@ -122,3 +122,6 @@ They never emit an envelope; a test asserts it.
 - The word "format" now means two things: a result format on the four result
   commands, and a file format on the two export commands. The guides say which
   is which.
+- Rule IDs, the first new member inside `data`, follow in
+  [ADR 0008](0008-stable-rule-ids.md): `lint` and `eval transparency` findings
+  carry `rule_id` in the envelope and never in `--json`.

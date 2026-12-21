@@ -88,6 +88,7 @@ func LintSemantic(b *Bundle, idx SemanticIndex, opts SemanticOptions) []LintFind
 		}
 		return findings[i].Check < findings[j].Check
 	})
+	assignLintRuleIDs(findings)
 	return findings
 }
 
@@ -142,7 +143,7 @@ func lintSimilarUnlinked(b *Bundle, idx SemanticIndex, threshold float64) []Lint
 			continue
 		}
 		out = append(out, LintFinding{
-			Check: "similar-unlinked",
+			Check: CheckSimilarUnlinked,
 			Path:  p.a,
 			Message: fmt.Sprintf("%.2f semantically similar to %s with no link between them — missing cross-reference?",
 				score, p.z),
@@ -176,7 +177,7 @@ func lintNoSemanticNeighbors(b *Bundle, idx SemanticIndex, floor float64) []Lint
 		}
 		if bestScore < floor {
 			out = append(out, LintFinding{
-				Check: "no-semantic-neighbors",
+				Check: CheckNoSemanticNeighbors,
 				Path:  path,
 				Message: fmt.Sprintf("no semantically close node (best neighbor %.2f, below %.2f) — dead concept, or missing context?",
 					bestScore, floor),
@@ -202,7 +203,7 @@ func lintStaleIndex(b *Bundle, idx SemanticIndex) []LintFinding {
 	}
 	sort.Strings(missing)
 	return []LintFinding{{
-		Check: "stale-index",
+		Check: CheckStaleIndex,
 		Path:  "",
 		Message: fmt.Sprintf("%d node(s) absent from the semantic index and not checked (%s) — rerun 'okfctl-search index build'",
 			len(missing), joinPaths(missing)),

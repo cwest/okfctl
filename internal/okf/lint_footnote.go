@@ -67,12 +67,12 @@ func lintFootnoteDefinitions(b *Bundle) []LintFinding {
 		}
 		sort.Strings(dups)
 		for _, k := range dups {
-			out = append(out, LintFinding{Check: "footnote-definition", Path: p, Message: fmt.Sprintf(
+			out = append(out, LintFinding{Check: CheckFootnoteDefinition, Path: p, Message: fmt.Sprintf(
 				"footnote-definition: %s defines [^%s] %d times; a footnote label names one source, so a reference finds only one of these definitions",
 				p, first[k], count[k])})
 		}
 		for _, l := range empty {
-			out = append(out, LintFinding{Check: "footnote-definition", Path: p, Message: fmt.Sprintf(
+			out = append(out, LintFinding{Check: CheckFootnoteDefinition, Path: p, Message: fmt.Sprintf(
 				"footnote-definition: %s defines [^%s] with no text; the definition holds the citation text, so this one cites nothing",
 				p, l)})
 		}

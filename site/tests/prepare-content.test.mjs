@@ -115,7 +115,7 @@ const LIVE_SIDEBAR = {
     "guides/plugins",
     "guides/agent-skills",
   ],
-  Reference: ["reference/commands", "reference/okfctl-search"],
+  Reference: ["reference/commands", "reference/okfctl-search", "reference/rules"],
 };
 
 test("no page carries a hand-typed sidebarOrder", () => {

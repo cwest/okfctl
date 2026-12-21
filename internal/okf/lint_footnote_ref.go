@@ -66,7 +66,7 @@ func lintFootnoteRefRepeats(b *Bundle) []LintFinding {
 			if len(repeated) > 0 {
 				run := masked[locs[i][0]:locs[j-1][1]]
 				line := max(n.BodyLine, 1) + strings.Count(masked[:locs[i][0]], "\n")
-				out = append(out, LintFinding{Check: "footnote-ref-repeat", Path: p, Message: fmt.Sprintf(
+				out = append(out, LintFinding{Check: CheckFootnoteRefRepeat, Path: p, Message: fmt.Sprintf(
 					"footnote-ref-repeat: %s:%d cites %s twice in the run %s; a footnote attaches one source to the claim, so keep each label once (OKF spec, \"Body\")",
 					p, line, "[^"+strings.Join(repeated, "], [^")+"]", run)})
 			}

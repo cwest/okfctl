@@ -52,6 +52,7 @@ const CLEAN_ROUTES = [
   "guides/agent-skills",
   "reference/commands",
   "reference/okfctl-search",
+  "reference/rules",
 ];
 
 // The old _generated/* paths people may already have shared. They must keep

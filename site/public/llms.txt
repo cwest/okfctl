@@ -16,6 +16,7 @@ opt-in.
 ## Docs
 
 - [Command reference](https://okfctl.dev/reference/commands/): All commands and flags, each with an example, generated from the binary's help text.
+- [Rule reference](https://okfctl.dev/reference/rules/): Every rule `lint` and `eval transparency` report, with the stable rule ID (`rule_id` in `--format json`) a CI config can key on.
 - [Concepts](https://okfctl.dev/concepts/): Bundles, nodes, the link graph, plus the reserved `index.md` and `log.md` files.
 - [Authoring a bundle](https://okfctl.dev/guides/authoring/): From an empty directory to a bundle that passes `validate`.
 - [Type templates](https://okfctl.dev/guides/templates/): okfctl's own addition to OKF. A template is an ordinary node that lists the fields and sections notes of one type need; `node new` scaffolds from it and `validate --templates --strict` fails CI on drift.

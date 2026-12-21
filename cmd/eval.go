@@ -91,10 +91,9 @@ func newEvalTransparencyCmd() *cobra.Command {
 			}
 			findings := okf.EvalTransparency(b, okf.EvalOptions{GradeVocabularyFloor: vocabFloor})
 			if mode != modeText {
-				if findings == nil {
-					findings = []okf.EvalFinding{}
-				}
-				if err := emit(cmd, mode, "findings", findings); err != nil {
+				// --json prints the findings as they always were; the
+				// envelope adds each finding's rule_id.
+				if err := emit(cmd, mode, "findings", evalData(mode, findings)); err != nil {
 					return err
 				}
 				if strict && len(findings) > 0 {

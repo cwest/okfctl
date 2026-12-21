@@ -32,6 +32,7 @@ func TestLint_OneWayLink_Fires(t *testing.T) {
 	got := findingsFor(Lint(b, oneWayOpts), CheckOneWayLink)
 	want := []LintFinding{{
 		Check:   CheckOneWayLink,
+		RuleID:  "okf/link/one-way",
 		Path:    "a.md",
 		Message: "one-way-link: a.md links to b.md, but b.md does not link back",
 		From:    "a.md",
@@ -130,6 +131,7 @@ func TestLintMinBacklinks(t *testing.T) {
 	got := LintMinBacklinks(b, []string{"n.md", "m.md", "gone.md"}, 2)
 	want := []LintFinding{{
 		Check:   CheckMinBacklinks,
+		RuleID:  "okf/graph/min-backlinks",
 		Path:    "n.md",
 		Message: "min-backlinks: n.md has 1 inbound link from other nodes, fewer than 2",
 	}}

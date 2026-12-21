@@ -42,7 +42,7 @@ func lintStatusLifecycle(b *Bundle) []LintFinding {
 			continue // a §5.4 value.
 		}
 		out = append(out, LintFinding{
-			Check: "status-lifecycle",
+			Check: CheckStatusLifecycle,
 			Path:  p,
 			Message: fmt.Sprintf(
 				"status-lifecycle: %s has status %q, which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`",
@@ -67,7 +67,7 @@ func lintSpecVersion(b *Bundle) []LintFinding {
 			continue
 		}
 		out = append(out, LintFinding{
-			Check: "spec-version",
+			Check: CheckSpecVersion,
 			Path:  p,
 			Message: fmt.Sprintf(
 				"spec-version: %s carries a per-node okf_spec_version; the bundle version is declared once as okf_version on the bundle-root index.md — remove the per-node key to avoid drift",

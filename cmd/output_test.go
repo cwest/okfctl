@@ -27,6 +27,7 @@ import (
 	"testing"
 
 	"github.com/cwest/okfctl/internal/envelope"
+	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
 
@@ -139,11 +140,59 @@ func TestOutput_FormatJSONDataEqualsLegacyJSON(t *testing.T) {
 				t.Errorf("status = %q, error = %+v", env.Status, env.Error)
 			}
 			got := string(reindent(t, env.Data)) + "\n"
+			if tc.command == "lint" || tc.command == "eval transparency" {
+				got = stripRuleIDs(t, tc.command, env.Data)
+			}
 			if got != legacy {
 				t.Errorf("data differs from --json:\n got %s\nwant %s", got, legacy)
 			}
 		})
 	}
+}
+
+// stripRuleIDs checks that every finding in an envelope's data carries the
+// rule_id its check is registered under, then drops rule_id and marshals the
+// rest the way --json does. What remains must equal --json byte for byte: the
+// envelope adds rule_id and changes nothing else.
+func stripRuleIDs(t *testing.T, command string, raw []byte) string {
+	t.Helper()
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	check := func(c, id string) {
+		r, ok := okf.RuleForCheck(c)
+		if !ok || id != r.ID {
+			t.Errorf("finding %q has rule_id %q, want %q", c, id, r.ID)
+		}
+	}
+	var v any
+	if command == "lint" {
+		var fs []lintFindingData
+		if err := dec.Decode(&fs); err != nil {
+			t.Fatal(err)
+		}
+		legacy := []okf.LintFinding{}
+		for _, f := range fs {
+			check(f.Check, f.RuleID)
+			legacy = append(legacy, okf.LintFinding{Check: f.Check, Path: f.Path, Message: f.Message, From: f.From, To: f.To})
+		}
+		v = legacy
+	} else {
+		var fs []evalFindingData
+		if err := dec.Decode(&fs); err != nil {
+			t.Fatal(err)
+		}
+		legacy := []okf.EvalFinding{}
+		for _, f := range fs {
+			check(f.Check, f.RuleID)
+			legacy = append(legacy, okf.EvalFinding{Check: f.Check, Path: f.Path, Message: f.Message})
+		}
+		v = legacy
+	}
+	out, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(out) + "\n"
 }
 
 // Negative control: --format text (explicit or default) is the human report,
