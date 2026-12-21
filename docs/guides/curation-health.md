@@ -337,6 +337,53 @@ the index compares words, and `similar-unlinked` means two nodes use the same
 vocabulary. Build it with a language model (`--embedder model2vec`) and it
 compares meaning. Use the model if you mean to act on the findings.
 
+## Attested Computation contracts
+
+An `Attested Computation` node holds a sanctioned way to compute a value
+([the spec's attested computations](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#10-attested-computations)).
+`lint` checks the contract on every node whose `type` is exactly
+`Attested Computation`, and leaves every other node alone. Here are two with
+mistakes:
+
+<!-- transcript: setup
+$ mkdir -p calc/computations
+$ printf -- '# Calc\n\n* [Revenue](computations/revenue.md)\n* [Margin](computations/margin.md)\n' > calc/index.md
+$ printf -- '---\ntype: Attested Computation\ntitle: Revenue\ncomputation: lib/revenue.sql\nparameters:\n  - { name: year }\n---\n\n# Revenue\n\nRecognized revenue for a fiscal year.\n' > calc/computations/revenue.md
+$ printf -- '---\ntype: Attested Computation\ntitle: Margin\nruntime: bigquery\n---\n\n# Margin\n\nGross margin for a fiscal year.\n\n## Notes\n\n```sql\nSELECT 1\n```\n' > calc/computations/margin.md
+-->
+```text
+$ okfctl validate calc
+OK: bundle conforms to the OKF spec floor
+$ okfctl lint calc
+computation-missing: computations/margin.md is an Attested Computation that gives a consumer nothing to run: it sets no computation path, and no section headed Computation holds a fenced code block, so consumers treat it as not attestable
+computation-parameter: computations/revenue.md parameters[0] = { name: year } has no type; a parameters entry needs both name and type, so consumers ignore it
+computation-path: computations/revenue.md computation = "lib/revenue.sql" resolves to computations/lib/revenue.sql, which is not a file in the bundle, so consumers treat the concept as not attestable
+computation-runtime: computations/revenue.md is an Attested Computation with no runtime; runtime is required for this type, and consumers never show its value as attested without one
+4 lint finding(s)
+```
+
+`validate` passes again. The spec keeps a bundle conformant when a contract
+is incomplete, and tells tools to skip the broken part and warn, so these are
+lint findings.
+
+`revenue.md` has no `runtime`, which the type requires. Its `computation` path
+is read from the node's own folder, like any path field, and finds no file.
+Its one parameter has a `name` but no `type`. A parameter with no `required`
+is fine, because `required` defaults to false.
+
+`margin.md` has a fenced block, but it sits under `## Notes`. The computation
+has to be the first fenced block in a section headed `Computation`, at any
+heading level, and that section ends at the next heading of the same or a
+higher level. Rename the heading, or move the query into a file and point
+`computation` at it. A node with both a `computation` file and a block in its
+`Computation` section gets a `computation-file-and-fence` finding, because the
+spec asks for one or the other.
+
+`lint` never opens, runs, or follows what `computation`, `executor`, or
+`attester` name. It only asks whether the computation file is in the bundle.
+A missing `executor`, `attester`, or `parameters` is never a finding: all
+three are optional.
+
 ## Every lint check
 
 | check | what it reports |
@@ -351,6 +398,11 @@ compares meaning. Use the model if you mean to act on the findings.
 | `coverage-gap` | a term at least three nodes mention (`--coverage-threshold`) that has no node of its own |
 | `verified-event` | a `verified` entry missing `by` or `at`; tools ignore it |
 | `superseded-by` | a `superseded_by` that points at nothing, or sits on a node that isn't `deprecated` |
+| `computation-runtime` | an `Attested Computation` with no `runtime` |
+| `computation-missing` | an `Attested Computation` that gives a consumer nothing to run: its `Computation` section holds no fenced block, and it sets no `computation` file |
+| `computation-file-and-fence` | an `Attested Computation` that gives its computation both as a file and as a fenced block |
+| `computation-path` | a `computation` that isn't a path, or a path that finds no file in the bundle |
+| `computation-parameter` | a `parameters` entry missing its `name` or `type` |
 | `source-missing-resource` | a `sources` entry with no `resource`; tools skip it |
 | `spec-version` | a node with its own `okf_spec_version`; the version belongs only on the root `index.md` |
 | `footnote-definition` | a footnote label defined twice in one node, or a definition with no text |

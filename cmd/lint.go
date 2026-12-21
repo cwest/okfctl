@@ -108,6 +108,16 @@ func newLintCmd() *cobra.Command {
 			"    verified-event           a verified event missing by or at\n" +
 			"    superseded-by            a superseded_by that finds no concept, or sits on a\n" +
 			"                             node that isn't deprecated\n" +
+			"    computation-runtime      an Attested Computation with no runtime\n" +
+			"    computation-missing      an Attested Computation with no computation file and\n" +
+			"                             no fenced block under a Computation heading, so it\n" +
+			"                             isn't attestable\n" +
+			"    computation-file-and-fence\n" +
+			"                             an Attested Computation that gives its computation\n" +
+			"                             both as a file and as a fenced block\n" +
+			"    computation-path         a computation that isn't a path, or a path that\n" +
+			"                             finds no file in the bundle\n" +
+			"    computation-parameter    a parameters entry missing its name or type\n" +
 			"    footnote-definition      a footnote label defined twice, or a definition with\n" +
 			"                             no text\n" +
 			"    footnote-ref-repeat      one footnote label twice in a run of adjacent\n" +

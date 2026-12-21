@@ -75,6 +75,15 @@ func allRulesBundle(t *testing.T) string {
 		"astringency.md": c("Concept", "Astringency", "epistemic: observed\n", "astringent polyphenol grip structure"),
 		// no-semantic-neighbors: words no other node uses.
 		"lonely.md": c("Concept", "Lonely", "epistemic: observed\n", "zebra xylophone quasar"),
+		// The five Attested Computation rules. ac1: no runtime, a computation
+		// path that finds no file, and a parameters entry with no type. ac2:
+		// no computation at all. ac3: a computation file and a fenced block.
+		"ac1.md": c("Attested Computation", "Ac1", "epistemic: observed\ncomputation: gone.sql\n"+
+			"parameters:\n  - { name: year }\n", "Prose."),
+		"ac2.md": c("Attested Computation", "Ac2", "epistemic: observed\nruntime: bigquery\n", "Prose."),
+		"ac3.md": c("Attested Computation", "Ac3", "epistemic: observed\nruntime: bigquery\ncomputation: q.sql\n",
+			"## Computation\n\n```sql\nSELECT 1\n```"),
+		"q.sql": "SELECT 1\n",
 	})
 	git(t, dir, "init", "-q", "-b", "main")
 	git(t, dir, "config", "commit.gpgsign", "false")

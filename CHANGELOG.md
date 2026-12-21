@@ -38,6 +38,18 @@ tagged release, goreleaser generates the release notes from the commit log
   from the registry in the code. Rule IDs are a stability commitment: a rule
   is never renamed or removed outside a major release. `--json` output doesn't
   change and doesn't carry `rule_id`. ADR 0008 records the decision. (#138)
+- `lint` checks the contract of each `Attested Computation` node, five rules
+  under `okf/computation/`: a missing `runtime` (`computation-runtime`); a
+  node that gives a consumer nothing to run, because it sets no `computation`
+  file and its `Computation` section holds no fenced code block
+  (`computation-missing`); both a file and a
+  block (`computation-file-and-fence`); a `computation` that isn't a path or
+  finds no file in the bundle (`computation-path`); and a `parameters` entry
+  missing `name` or `type` (`computation-parameter`). The `Computation`
+  heading counts at any level. Nodes of any other `type` are untouched, a
+  missing `executor`, `attester`, or `parameters` is never a finding, and
+  okfctl never reads or runs the computation. `validate` output doesn't
+  change: the spec keeps such a bundle conformant. (#142)
 
 ### Changed
 

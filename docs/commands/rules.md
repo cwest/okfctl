@@ -30,6 +30,11 @@ This page is generated from the rule registry in the okfctl source
 | [`okf/frontmatter/timestamp-form`](#okf-frontmatter-timestamp-form) | `timestamp-form` | `okfctl lint` | a timestamp that is neither an RFC 3339 date-time with an offset nor a plain date |
 | [`okf/frontmatter/verified-event`](#okf-frontmatter-verified-event) | `verified-event` | `okfctl lint` | a verified event missing its by or at key |
 | [`okf/frontmatter/superseded-by`](#okf-frontmatter-superseded-by) | `superseded-by` | `okfctl lint` | a superseded_by that finds no concept, or sits on a node that is not deprecated |
+| [`okf/computation/runtime`](#okf-computation-runtime) | `computation-runtime` | `okfctl lint` | an Attested Computation with no runtime, which the type requires |
+| [`okf/computation/missing`](#okf-computation-missing) | `computation-missing` | `okfctl lint` | an Attested Computation that gives a consumer nothing to run: it sets no computation file, and its Computation section holds no fenced code block, so it is not attestable |
+| [`okf/computation/file-and-fence`](#okf-computation-file-and-fence) | `computation-file-and-fence` | `okfctl lint` | an Attested Computation that gives its computation both as a file and as a fenced code block |
+| [`okf/computation/path`](#okf-computation-path) | `computation-path` | `okfctl lint` | a computation value that is not a path, or a path that finds no file in the bundle, so the concept is not attestable |
+| [`okf/computation/parameter`](#okf-computation-parameter) | `computation-parameter` | `okfctl lint` | a parameters entry on an Attested Computation missing its name or type |
 | [`okf/footnote/definition`](#okf-footnote-definition) | `footnote-definition` | `okfctl lint` | a footnote label defined twice, or a definition with no text |
 | [`okf/footnote/ref-repeat`](#okf-footnote-ref-repeat) | `footnote-ref-repeat` | `okfctl lint` | one footnote label twice in a run of adjacent references |
 | [`okf/semantic/similar-unlinked`](#okf-semantic-similar-unlinked) | `similar-unlinked` | `okfctl lint --semantic` | two nodes read alike and have no link between them |
@@ -207,6 +212,66 @@ A superseded_by that finds no concept, or sits on a node that is not deprecated.
 - Level: `note`
 - Run by: `okfctl lint`
 - Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 5.4 Lifecycle: status and superseded_by; 6.2 Path fields
+
+<a id="okf-computation-runtime"></a>
+
+## `okf/computation/runtime`
+
+An Attested Computation with no runtime, which the type requires.
+
+- Check: `computation-runtime`
+- Name: `ComputationRuntime`
+- Level: `note`
+- Run by: `okfctl lint`
+- Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 10.2 Contract fields; 11.2 Consumer rules
+
+<a id="okf-computation-missing"></a>
+
+## `okf/computation/missing`
+
+An Attested Computation that gives a consumer nothing to run: it sets no computation file, and its Computation section holds no fenced code block, so it is not attestable.
+
+- Check: `computation-missing`
+- Name: `ComputationMissing`
+- Level: `note`
+- Run by: `okfctl lint`
+- Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 10.3 The computation
+
+<a id="okf-computation-file-and-fence"></a>
+
+## `okf/computation/file-and-fence`
+
+An Attested Computation that gives its computation both as a file and as a fenced code block.
+
+- Check: `computation-file-and-fence`
+- Name: `ComputationFileAndFence`
+- Level: `note`
+- Run by: `okfctl lint`
+- Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 10.3 The computation
+
+<a id="okf-computation-path"></a>
+
+## `okf/computation/path`
+
+A computation value that is not a path, or a path that finds no file in the bundle, so the concept is not attestable.
+
+- Check: `computation-path`
+- Name: `ComputationPath`
+- Level: `note`
+- Run by: `okfctl lint`
+- Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 10.3 The computation; 6.2 Path fields
+
+<a id="okf-computation-parameter"></a>
+
+## `okf/computation/parameter`
+
+A parameters entry on an Attested Computation missing its name or type.
+
+- Check: `computation-parameter`
+- Name: `ComputationParameter`
+- Level: `note`
+- Run by: `okfctl lint`
+- Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 10.2 Contract fields; 11.2 Consumer rules
 
 <a id="okf-footnote-definition"></a>
 
