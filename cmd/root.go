@@ -65,6 +65,7 @@ func NewRootCmd() *cobra.Command {
 	root.AddCommand(newAnalyzeCmd())
 	root.AddCommand(newGraphCmd())
 	root.AddCommand(newSearchCmd())
+	root.AddCommand(newSchemaCmd())
 	root.AddCommand(newServeCmd())
 	root.AddCommand(newTemplateCmd())
 	root.AddCommand(newPluginCmd())

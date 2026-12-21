@@ -91,7 +91,14 @@ func (o *outputFlags) mode(c *cobra.Command) (outputMode, error) {
 // MarshalIndent + Println every command used before the envelope, so its bytes
 // do not move; the envelope wraps the same value, so its data member always
 // equals what --json prints. what names the payload in a marshal error.
+//
+// data must be a type the command's JSON schema describes (cmd/schema.go);
+// anything else is refused before a byte is printed, so a command cannot
+// print a shape its published schema does not cover.
 func emit(c *cobra.Command, m outputMode, what string, data any) error {
+	if err := checkPayload(c, m, data); err != nil {
+		return err
+	}
 	var enc []byte
 	var err error
 	if m == modeEnvelope {

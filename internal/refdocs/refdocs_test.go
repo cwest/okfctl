@@ -169,3 +169,57 @@ func TestCommandReference_NoDrift(t *testing.T) {
 		})
 	}
 }
+
+// TestSchemas_NoDrift is the CI drift gate for the published JSON Schemas.
+// Each committed copy under site/public/schemas/v1/ must equal a fresh
+// render from the Go types, so a payload type that changes without a
+// regenerate fails here. A stray file in the directory (a command that lost
+// its schema) fails too.
+func TestSchemas_NoDrift(t *testing.T) {
+	files, err := SchemaFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) < 2 {
+		t.Fatalf("SchemaFiles returned %d files, want one per command plus all.schema.json", len(files))
+	}
+	for path, generated := range files {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			committed, err := os.ReadFile(filepath.Join(repoRoot, path))
+			if err != nil {
+				t.Fatalf("read committed schema %s: %v\nRegenerate with: go run ./cmd/gendocs", path, err)
+			}
+			if string(committed) != string(generated) {
+				t.Errorf("committed schema %s is out of date with the Go types.\n"+
+					"Regenerate it with:\n\n    go run ./cmd/gendocs\n\n"+
+					"Never hand-edit the committed file.", path)
+			}
+		})
+	}
+	entries, err := os.ReadDir(filepath.Join(repoRoot, SchemaDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		if _, ok := files[SchemaDir+"/"+e.Name()]; !ok {
+			t.Errorf("%s/%s is not a generated schema: delete it, or run go run ./cmd/gendocs", SchemaDir, e.Name())
+		}
+	}
+}
+
+func TestSchemaFiles_OnePerCommandPlusAll(t *testing.T) {
+	files, err := SchemaFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"site/public/schemas/v1/all.schema.json",
+		"site/public/schemas/v1/lint.schema.json",
+		"site/public/schemas/v1/eval-transparency.schema.json",
+		"site/public/schemas/v1/graph-export.schema.json",
+	} {
+		if _, ok := files[want]; !ok {
+			t.Errorf("SchemaFiles has no %s", want)
+		}
+	}
+}

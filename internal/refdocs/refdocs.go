@@ -106,3 +106,28 @@ func Generate(binary string) (string, error) {
 	}
 	return cmd.RenderReference(t.preamble, t.root(), t.includeRoot), nil
 }
+
+// SchemaDir is where the generated JSON Schemas are committed. It sits under
+// the site's public/ directory, so each file is published at the URL its $id
+// names (https://okfctl.dev/schemas/v1/<name>.schema.json).
+const SchemaDir = "site/public/schemas/v1"
+
+// SchemaFiles renders every JSON Schema okfctl publishes, keyed by
+// repo-relative path: one per command that prints JSON, plus
+// all.schema.json holding them all.
+func SchemaFiles() (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for _, c := range cmd.SchemaCommands() {
+		b, err := cmd.GenerateSchema(c)
+		if err != nil {
+			return nil, err
+		}
+		out[SchemaDir+"/"+cmd.SchemaSlug(c)+".schema.json"] = b
+	}
+	all, err := cmd.GenerateAllSchemas()
+	if err != nil {
+		return nil, err
+	}
+	out[SchemaDir+"/all.schema.json"] = all
+	return out, nil
+}

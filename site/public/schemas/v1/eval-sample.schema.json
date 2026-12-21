@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://okfctl.dev/schemas/v1/eval-sample.schema.json",
+  "title": "okfctl eval sample --format json",
+  "description": "The eval-set worksheet: one scaffold per sampled node, with blanks for a judge to fill. A data export: never wrapped in the envelope.",
+  "type": "array",
+  "items": {
+    "$ref": "#/$defs/NodeEvalScaffold"
+  },
+  "$defs": {
+    "AccuracyClaim": {
+      "type": "object",
+      "properties": {
+        "claim": {
+          "type": "string"
+        },
+        "expected_grounding": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "claim",
+        "expected_grounding"
+      ]
+    },
+    "AlignmentCheck": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string"
+        },
+        "answered": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "answered"
+      ]
+    },
+    "CalibrationCheck": {
+      "type": "object",
+      "properties": {
+        "current_grade": {
+          "type": "string"
+        },
+        "holds_on_recheck": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "current_grade",
+        "holds_on_recheck"
+      ]
+    },
+    "NodeEvalScaffold": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "epistemic": {
+          "type": "string"
+        },
+        "authority": {
+          "type": "string"
+        },
+        "trust_tier": {
+          "type": "string"
+        },
+        "sources": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "accuracy": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/AccuracyClaim"
+          }
+        },
+        "alignment": {
+          "$ref": "#/$defs/AlignmentCheck"
+        },
+        "calibration": {
+          "$ref": "#/$defs/CalibrationCheck"
+        }
+      },
+      "required": [
+        "path",
+        "title",
+        "description",
+        "epistemic",
+        "authority",
+        "trust_tier",
+        "sources",
+        "accuracy",
+        "alignment",
+        "calibration"
+      ]
+    }
+  }
+}

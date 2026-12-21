@@ -1,0 +1,621 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://okfctl.dev/schemas/v1/analyze.schema.json",
+  "title": "okfctl analyze --format json",
+  "description": "The curation report: coverage, epistemic grades, lifecycle, freshness, connectivity, clusters, and structure. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "okfctl": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "type": "string",
+              "const": "okfctl.dev/v1"
+            },
+            "command": {
+              "type": "string",
+              "const": "analyze"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "schema",
+            "command",
+            "version"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "$ref": "#/$defs/AnalyzeReport"
+        }
+      },
+      "required": [
+        "okfctl",
+        "status",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "okfctl": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "type": "string",
+              "const": "okfctl.dev/v1"
+            },
+            "command": {
+              "type": "string",
+              "const": "analyze"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "schema",
+            "command",
+            "version"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "const": "error"
+        },
+        "error": {
+          "$ref": "#/$defs/Error"
+        }
+      },
+      "required": [
+        "okfctl",
+        "status",
+        "error"
+      ]
+    }
+  ],
+  "$defs": {
+    "AgingNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "age_days": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "basis": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "age_days",
+        "basis"
+      ]
+    },
+    "AnalyzeNodeRef": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ]
+    },
+    "AnalyzeReport": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "$ref": "#/$defs/AnalyzeSummary"
+        },
+        "coverage_gaps": {
+          "$ref": "#/$defs/CoverageReport"
+        },
+        "epistemic": {
+          "$ref": "#/$defs/EpistemicReport"
+        },
+        "lifecycle": {
+          "$ref": "#/$defs/LifecycleReport"
+        },
+        "freshness": {
+          "$ref": "#/$defs/FreshnessReport"
+        },
+        "connectivity": {
+          "$ref": "#/$defs/ConnectivityReport"
+        },
+        "clusters": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ClusterFinding"
+          }
+        },
+        "structure": {
+          "$ref": "#/$defs/StructureReport"
+        }
+      },
+      "required": [
+        "summary",
+        "coverage_gaps",
+        "epistemic",
+        "lifecycle",
+        "freshness",
+        "connectivity",
+        "clusters",
+        "structure"
+      ]
+    },
+    "AnalyzeSummary": {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "integer"
+        },
+        "total_internal_links": {
+          "type": "integer"
+        },
+        "aging_threshold_days": {
+          "type": "integer"
+        },
+        "stale_threshold_days": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "nodes",
+        "total_internal_links",
+        "aging_threshold_days",
+        "stale_threshold_days"
+      ]
+    },
+    "ClusterFinding": {
+      "type": "object",
+      "properties": {
+        "tag": {
+          "type": "string"
+        },
+        "nodes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "tag",
+        "nodes"
+      ]
+    },
+    "ConnectivityReport": {
+      "type": "object",
+      "properties": {
+        "orphans": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/AnalyzeNodeRef"
+          }
+        },
+        "weakly_linked": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/WeaklyLinked"
+          }
+        }
+      },
+      "required": [
+        "orphans",
+        "weakly_linked"
+      ]
+    },
+    "CoverageReport": {
+      "type": "object",
+      "properties": {
+        "dangling_links": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/DanglingLink"
+          }
+        },
+        "thin_nodes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ThinNode"
+          }
+        },
+        "uncited": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/AnalyzeNodeRef"
+          }
+        },
+        "single_citation": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/AnalyzeNodeRef"
+          }
+        },
+        "known_gaps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "dangling_links",
+        "thin_nodes",
+        "uncited",
+        "single_citation",
+        "known_gaps"
+      ]
+    },
+    "DanglingLink": {
+      "type": "object",
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "field": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "target"
+      ]
+    },
+    "DuplicateGroup": {
+      "type": "object",
+      "properties": {
+        "members": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "members"
+      ]
+    },
+    "EpistemicCount": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "count"
+      ]
+    },
+    "EpistemicReport": {
+      "type": "object",
+      "properties": {
+        "distribution": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/EpistemicCount"
+          }
+        },
+        "untagged": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "distribution",
+        "untagged"
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, git_failed, internal, invalid_git_ref, node_not_found, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    },
+    "FreshnessReport": {
+      "type": "object",
+      "properties": {
+        "stale_after": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StaleAfterNode"
+          }
+        },
+        "aging": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/AgingNode"
+          }
+        },
+        "stale": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/AgingNode"
+          }
+        },
+        "time_sensitive": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/TimeSensitiveNode"
+          }
+        }
+      },
+      "required": [
+        "stale_after",
+        "aging",
+        "stale",
+        "time_sensitive"
+      ]
+    },
+    "LifecycleNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "known": {
+          "type": "boolean"
+        },
+        "superseded_by": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "known"
+      ]
+    },
+    "LifecycleReport": {
+      "type": "object",
+      "properties": {
+        "distribution": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/StatusCount"
+          }
+        },
+        "not_current": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/LifecycleNode"
+          }
+        }
+      },
+      "required": [
+        "distribution",
+        "not_current"
+      ]
+    },
+    "SlugPair": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ]
+    },
+    "StaleAfterNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "stale_after": {
+          "type": "string"
+        },
+        "malformed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "stale_after",
+        "malformed"
+      ]
+    },
+    "StatusCount": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "known": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "value",
+        "count",
+        "known"
+      ]
+    },
+    "StructureReport": {
+      "type": "object",
+      "properties": {
+        "duplicate_titles": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/DuplicateGroup"
+          }
+        },
+        "near_duplicate_slugs": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/SlugPair"
+          }
+        }
+      },
+      "required": [
+        "duplicate_titles",
+        "near_duplicate_slugs"
+      ]
+    },
+    "ThinNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "body_lines": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "body_lines"
+      ]
+    },
+    "TimeSensitiveNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "age_days": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "markers": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "path",
+        "age_days",
+        "markers"
+      ]
+    },
+    "WeaklyLinked": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "in": {
+          "type": "integer"
+        },
+        "out": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "in",
+        "out"
+      ]
+    }
+  }
+}
