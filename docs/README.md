@@ -29,6 +29,8 @@ Each guide works through one job:
 
 The [command reference](commands/README.md) has an entry for each command, and
 a test checks it against the code. `okfctl <cmd> --help` prints the same text.
+The [rule reference](commands/rules.md) lists every rule `lint` and
+`eval transparency` report, with the stable ID each finding carries.
 
 ## Working on okfctl
 

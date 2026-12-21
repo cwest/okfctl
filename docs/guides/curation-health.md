@@ -252,7 +252,9 @@ Each line exits 1 when it finds something. The
 [index and freshness guide](index-and-freshness.md) explains the first two. For
 a CI step that reads the findings too, add `--format json` to `lint` or
 `eval transparency`: the [machine-readable output guide](machine-output.md)
-shows the JSON and the error codes.
+shows the JSON and the error codes. Each finding there carries a stable
+`rule_id`, listed in the [rule reference](../commands/rules.md), for a CI
+config to key on.
 
 ## What every command skips
 

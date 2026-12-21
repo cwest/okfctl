@@ -213,11 +213,9 @@ func newLintCmd() *cobra.Command {
 				// thing on stdout — the non-zero exit is signalled by the
 				// returned error, never by a prose trailer mixed into the
 				// stream. --json prints the bare array; --format json wraps the
-				// same array in the envelope. Mirrors analyze.
-				if findings == nil {
-					findings = []okf.LintFinding{}
-				}
-				if err := emit(cmd, mode, "findings", findings); err != nil {
+				// same array in the envelope, each finding with its registered
+				// rule_id (--json never carries rule_id). Mirrors analyze.
+				if err := emit(cmd, mode, "findings", lintData(mode, findings)); err != nil {
 					return err
 				}
 				if strict && len(findings) > 0 {

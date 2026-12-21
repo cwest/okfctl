@@ -14,7 +14,9 @@
 
 // Command gendocs regenerates the markdown command reference for every binary
 // the release ships: docs/commands/README.md for okfctl and
-// docs/commands/<plugin>.md for each bundled plugin. The list of binaries is
+// docs/commands/<plugin>.md for each bundled plugin. It also writes the lint
+// rule reference, docs/commands/rules.md, from the registry in internal/okf.
+// The list of binaries is
 // read from .goreleaser.yaml (builds[].binary), so a new bundled plugin gets a
 // reference the first time gendocs runs after it is added to the release. Each
 // committed file is validated against a fresh render by
@@ -64,6 +66,11 @@ func main() {
 		}
 		fmt.Println("wrote", out)
 	}
+	rules := filepath.Join(root, refdocs.RulesPath)
+	if err := os.WriteFile(rules, []byte(refdocs.RulesReference()), 0o644); err != nil { //nolint:gosec // G306: shareable generated-docs file
+		fail(err)
+	}
+	fmt.Println("wrote", rules)
 }
 
 func fail(err error) {

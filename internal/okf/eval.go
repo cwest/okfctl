@@ -22,10 +22,14 @@ import (
 
 // EvalFinding is one TACA-Transparency observation about a node's provenance.
 // Like a LintFinding it is curation guidance, never a spec-floor failure: eval
-// is advisory by default and only gates under --strict. The four checks:
-// "grade-missing" | "grade-vocabulary" | "uncited" | "citation-unresolved".
+// is advisory by default and only gates under --strict. Its four checks, each
+// with a stable rule ID, are registered in rules.go (the okf/trust/* rules).
 type EvalFinding struct {
-	Check   string `json:"check"`
+	Check string `json:"check"`
+	// RuleID is the stable registered rule ID for Check (rules.go). Left out
+	// of this type's JSON so the legacy --json payload does not move; the
+	// --format json envelope carries it as rule_id.
+	RuleID  string `json:"-"`
 	Path    string `json:"path"`
 	Message string `json:"message"`
 }
@@ -83,6 +87,7 @@ func EvalTransparency(b *Bundle, opts EvalOptions) []EvalFinding {
 		}
 		return findings[i].Check < findings[j].Check
 	})
+	assignEvalRuleIDs(findings)
 	return findings
 }
 
@@ -137,7 +142,7 @@ func evalGrades(b *Bundle, opts EvalOptions) []EvalFinding {
 		_, hasAuthority := nodeGrade(n, "authority")
 		if !hasEpistemic && !hasAuthority {
 			out = append(out, EvalFinding{
-				Check:   "grade-missing",
+				Check:   CheckGradeMissing,
 				Path:    path,
 				Message: fmt.Sprintf("grade-missing: %s carries no epistemic or authority grade (provenance is invisible)", path),
 			})
@@ -152,7 +157,7 @@ func evalGrades(b *Bundle, opts EvalOptions) []EvalFinding {
 			}
 			if vocab[key][v] < opts.GradeVocabularyFloor {
 				out = append(out, EvalFinding{
-					Check: "grade-vocabulary",
+					Check: CheckGradeVocabulary,
 					Path:  path,
 					Message: fmt.Sprintf("grade-vocabulary: %s has %s: %q, an off-vocabulary value carried by only %d node(s) (likely a typo/drift)",
 						path, key, v, vocab[key][v]),
@@ -177,7 +182,7 @@ func evalCitations(b *Bundle) []EvalFinding {
 
 		if len(sources) == 0 && legacy == 0 && !inline {
 			out = append(out, EvalFinding{
-				Check:   "uncited",
+				Check:   CheckUncited,
 				Path:    path,
 				Message: fmt.Sprintf("uncited: %s carries no citations (no sources, no # Citations, no internal reference)", path),
 			})
@@ -193,7 +198,7 @@ func evalCitations(b *Bundle) []EvalFinding {
 				continue
 			}
 			out = append(out, EvalFinding{
-				Check: "citation-unresolved",
+				Check: CheckCitationUnresolved,
 				Path:  path,
 				Message: fmt.Sprintf("citation-unresolved: %s cites %s which resolves to no node in the bundle",
 					path, s.Resource),

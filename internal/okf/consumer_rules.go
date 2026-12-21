@@ -95,7 +95,7 @@ func lintSourceMissingResource(b *Bundle) []LintFinding {
 				label = fmt.Sprintf("%s (id %q)", label, id)
 			}
 			out = append(out, LintFinding{
-				Check: "source-missing-resource",
+				Check: CheckSourceMissingResource,
 				Path:  p,
 				Message: fmt.Sprintf(
 					"source-missing-resource: %s sources entry %s has no resource, so it is ignored: every source needs a resource (OKF spec, \"Provenance: sources\")",

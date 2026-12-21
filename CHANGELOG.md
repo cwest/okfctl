@@ -31,6 +31,13 @@ tagged release, goreleaser generates the release notes from the commit log
   unchanged. A malformed value makes `okfctl`, `okfctl-search`, and
   `okfctl-api` exit 1 before anything is written, with an error that names
   the variable. (#143)
+- Every `lint` and `eval transparency` finding has a stable rule ID, such as
+  `okf/link/broken` for `broken-link`. With `--format json`, each finding
+  carries it as `rule_id` next to `check`. All 23 rules are listed, one anchor
+  each, on a new rule reference page at okfctl.dev/reference/rules/, generated
+  from the registry in the code. Rule IDs are a stability commitment: a rule
+  is never renamed or removed outside a major release. `--json` output doesn't
+  change and doesn't carry `rule_id`. ADR 0008 records the decision. (#138)
 
 ### Changed
 
@@ -50,6 +57,8 @@ tagged release, goreleaser generates the release notes from the commit log
   and the index and freshness guide shows how to make the output
   reproducible and how to date a git commit so the `modified` check agrees.
   (#143)
+- The Machine-readable output guide has a Rule IDs section, and the curation
+  health and trust evaluation guides point at the new rule reference. (#138)
 
 ## [0.15.1] - 2026-12-14
 

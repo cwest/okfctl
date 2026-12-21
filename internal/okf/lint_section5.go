@@ -135,7 +135,7 @@ func lintTimestampForms(b *Bundle) []LintFinding {
 			if tf.key == "stale_after" {
 				msg += "; a stale_after that does not parse is treated as stale, never fresh"
 			}
-			out = append(out, LintFinding{Check: "timestamp-form", Path: p, Message: msg})
+			out = append(out, LintFinding{Check: CheckTimestampForm, Path: p, Message: msg})
 		}
 	}
 	return out
@@ -170,7 +170,7 @@ func lintVerifiedEvents(b *Bundle) []LintFinding {
 				continue
 			}
 			out = append(out, LintFinding{
-				Check: "verified-event",
+				Check: CheckVerifiedEvent,
 				Path:  p,
 				Message: fmt.Sprintf(
 					"verified-event: %s verified[%d] = %s has no %s; a verified event needs both by and at, so consumers ignore this event and it does not count toward the trust tier",
@@ -213,7 +213,7 @@ func lintSupersededBy(b *Bundle) []LintFinding {
 			continue
 		}
 		add := func(msg string) {
-			out = append(out, LintFinding{Check: "superseded-by", Path: p, Message: "superseded-by: " + p + " " + msg})
+			out = append(out, LintFinding{Check: CheckSupersededBy, Path: p, Message: "superseded-by: " + p + " " + msg})
 		}
 		if st := n.Status(); st != "deprecated" {
 			add(fmt.Sprintf("sets superseded_by but has status %q; superseded_by has a meaning only with status: deprecated", st))

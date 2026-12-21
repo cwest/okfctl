@@ -153,6 +153,7 @@ func LintMinBacklinks(b *Bundle, paths []string, min int) []LintFinding {
 			})
 		}
 	}
+	assignLintRuleIDs(out)
 	return out
 }
 

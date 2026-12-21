@@ -149,13 +149,15 @@ They're in `data`, inside the envelope the
 $ okfctl eval transparency --format json brew | jq '.data[0]'
 {
   "check": "grade-missing",
+  "rule_id": "okf/trust/grade-missing",
   "path": "bloom.md",
   "message": "grade-missing: bloom.md carries no epistemic or authority grade (provenance is invisible)"
 }
 ```
 
-The older `--json` flag prints the bare array with no envelope, as it always
-has.
+`rule_id` names the finding's rule in the
+[rule reference](../commands/rules.md). The older `--json` flag prints the bare
+array with no envelope and no `rule_id`, as it always has.
 
 ## The trust tier comes from the spec
 

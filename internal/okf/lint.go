@@ -26,8 +26,15 @@ import (
 // validate Finding (a spec-floor violation), a lint finding is curation
 // guidance — never a format failure.
 type LintFinding struct {
-	Check   string `json:"check"` // "orphan" | "missing-xref" | "coverage-gap" | "type-hygiene" | "tag-hygiene" | "broken-link" | "status-lifecycle" | "spec-version" | "source-missing-resource" | "timestamp-form" | "verified-event" | "superseded-by" | "footnote-definition" | "footnote-ref-repeat" | opt-in: "one-way-link" | "min-backlinks"
-	Path    string `json:"path"`  // node path the finding is about ("" for bundle-level findings)
+	// Check is the legacy check name. The full set, each with its stable rule
+	// ID, is the registry in rules.go (Rules, RuleForCheck).
+	Check string `json:"check"`
+	// RuleID is the stable registered rule ID for Check (okf/link/broken for
+	// broken-link). It is left out of this type's JSON so the legacy --json
+	// payload stays byte-identical; the --format json envelope carries it as
+	// rule_id (ADR 0008).
+	RuleID  string `json:"-"`
+	Path    string `json:"path"` // node path the finding is about ("" for bundle-level findings)
 	Message string `json:"message"`
 	// From and To name the unreciprocated edge of a one-way-link finding, so a
 	// caller can list the missing backlinks (To should link back to From).
@@ -81,6 +88,7 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 	}
 
 	SortLintFindings(findings)
+	assignLintRuleIDs(findings)
 	return findings
 }
 
@@ -135,7 +143,7 @@ func lintOrphans(b *Bundle) []LintFinding {
 	for path := range b.Nodes {
 		if counts[path] == 0 {
 			out = append(out, LintFinding{
-				Check:   "orphan",
+				Check:   CheckOrphan,
 				Path:    path,
 				Message: fmt.Sprintf("orphan: %s has no inbound links (unreachable by traversal)", path),
 			})
@@ -278,7 +286,7 @@ func lintMissingXrefs(b *Bundle) []LintFinding {
 			}
 			if containsWord(body, title) {
 				out = append(out, LintFinding{
-					Check:   "missing-xref",
+					Check:   CheckMissingXref,
 					Path:    path,
 					Message: fmt.Sprintf("missing-xref: %s mentions %q but does not link to %s", path, nodeTitle(b.Nodes[target]), target),
 				})
@@ -344,7 +352,7 @@ func lintBrokenLinks(b *Bundle) []LintFinding {
 		for _, tgt := range danglingTargets(b, p, n) {
 			if h := hint(p, tgt); h != "" {
 				out = append(out, LintFinding{
-					Check:   "broken-link",
+					Check:   CheckBrokenLink,
 					Path:    p,
 					Message: fmt.Sprintf("broken-link: %s links to %s which resolves to no node; %s", p, tgt, h),
 				})
@@ -353,7 +361,7 @@ func lintBrokenLinks(b *Bundle) []LintFinding {
 		for _, f := range danglingPathFields(b, p, n) {
 			if h := hint(p, f.Value); h != "" {
 				out = append(out, LintFinding{
-					Check: "broken-link",
+					Check: CheckBrokenLink,
 					Path:  p,
 					Message: fmt.Sprintf("broken-link: %s path field %s: %s resolves to no node (OKF spec, \"Path fields\"); %s",
 						p, f.Field, f.Value, h),
@@ -513,7 +521,7 @@ func lintCoverageGaps(b *Bundle, threshold int) []LintFinding {
 	for _, k := range keys {
 		if len(mentions[k]) >= threshold {
 			out = append(out, LintFinding{
-				Check:   "coverage-gap",
+				Check:   CheckCoverageGap,
 				Path:    "",
 				Message: fmt.Sprintf("coverage-gap: %q is referenced by %d nodes but has no node of its own", declared[k], len(mentions[k])),
 			})
@@ -716,7 +724,7 @@ func lintTypeHygiene(b *Bundle) []LintFinding {
 			}
 			sort.Strings(variants)
 			out = append(out, LintFinding{
-				Check:   "type-hygiene",
+				Check:   CheckTypeHygiene,
 				Path:    "",
 				Message: fmt.Sprintf("type-hygiene: near-duplicate type values likely refer to one type: %s", strings.Join(variants, ", ")),
 			})
@@ -796,7 +804,7 @@ func lintTagHygiene(b *Bundle) []LintFinding {
 			parts = append(parts, fmt.Sprintf("%s (%d %s)", v, n, pluralNodes(n)))
 		}
 		out = append(out, LintFinding{
-			Check:   "tag-hygiene",
+			Check:   CheckTagHygiene,
 			Path:    "",
 			Message: fmt.Sprintf("tag-hygiene: near-duplicate tag values likely refer to one tag: %s", strings.Join(parts, ", ")),
 		})

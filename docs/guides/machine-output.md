@@ -22,6 +22,7 @@ The examples use the `mykb` bundle from the
   "data": [
     {
       "check": "type-hygiene",
+      "rule_id": "okf/hygiene/type",
       "path": "",
       "message": "type-hygiene: near-duplicate type values likely refer to one type: Reference, reference"
     },
@@ -54,6 +55,29 @@ ok
 
 An empty result is an empty list, never `null`, so `jq '.data | length'`
 always works.
+
+## Rule IDs
+
+Each `lint` and `eval transparency` finding carries a `rule_id` next to its
+`check`: `okf/hygiene/type` for `type-hygiene`, `okf/link/broken` for
+`broken-link`. The [rule reference](../commands/rules.md) lists every rule,
+and each one has its own anchor there. Key a CI config on `rule_id`, not on
+`check` or `message`:
+
+```text
+$ okfctl lint --format json mykb | jq -r '.data[] | "\(.rule_id) \(.check)"' | sort
+okf/frontmatter/status-lifecycle status-lifecycle
+okf/frontmatter/timestamp-form timestamp-form
+okf/hygiene/type type-hygiene
+okf/link/broken broken-link
+okf/link/missing-xref missing-xref
+okf/link/missing-xref missing-xref
+```
+
+A rule ID never changes meaning and is never renamed or removed within a major
+release. New rules can appear in any release, so treat an ID you don't know as
+one more finding. `--json` doesn't carry `rule_id`; its output stays as it
+was.
 
 ## When a command fails
 
