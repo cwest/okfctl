@@ -722,3 +722,35 @@ func TestImport_RollbackOnFailure(t *testing.T) {
 		t.Fatalf("rollback left %v under dest's parent", entries)
 	}
 }
+
+func TestPathWithin(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "wine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	link := filepath.Join(outside, "link")
+	if err := os.Symlink(root, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		p    string
+		want bool
+	}{
+		{root, true},
+		{filepath.Join(root, "wine"), true},
+		{filepath.Join(root, "missing", "deeper"), true},
+		{filepath.Join(link, "_site"), true},
+		{outside, false},
+		{filepath.Join(outside, "_site"), false},
+		{root + "-sibling", false},
+	} {
+		got, err := PathWithin(root, tc.p)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.p, err)
+		}
+		if got != tc.want {
+			t.Errorf("PathWithin(%s) = %v, want %v", tc.p, got, tc.want)
+		}
+	}
+}

@@ -3,9 +3,11 @@
 Every link between two notes in a bundle is an arrow, and okfctl will show
 you all of them. `okfctl serve` draws the arrows in your browser, where you
 can filter by type or folder and click a note to see what it links to and
-what links to it. `okfctl graph export` prints the same graph as JSON or as
-Graphviz DOT for a script to query or for Graphviz to draw. Notes that
-nothing points at come out dashed either way.
+what links to it. `okfctl graph export` prints the same graph as JSON,
+Graphviz DOT, or GraphML for a script to query or another tool to draw, or as
+one HTML page that draws it with no server. `okfctl graph site` writes that
+page to a directory you can publish. Notes that nothing points at come out
+dashed in every view.
 
 The [OKF spec](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)
 says which arrows exist. Its
@@ -13,8 +15,8 @@ says which arrows exist. Its
 section names two kinds. One is a Markdown link from one note to another, and
 the other is a header path field (like `resource`) whose value leads to another
 note. It treats each arrow as a plain relationship with no label, and it stops there.
-The web view, the two export formats, the folder grouping, and the orphan flag
-are okfctl's additions. The spec doesn't use the word *orphan*. Neither command
+The web view, the export formats, the static site, the folder grouping, and
+the orphan flag are okfctl's additions. The spec doesn't use the word *orphan*. None of these commands
 writes to the bundle. Point them at any bundle you can read.
 
 Run everything below in an empty directory. If bundles and links are new to
@@ -161,8 +163,100 @@ other format name:
 $ okfctl graph export --format svg cellar
 okfctl: no native svg format; pipe dot to Graphviz: okfctl graph export --format dot | dot -Tsvg > graph.svg
 $ okfctl graph export --format png cellar
-okfctl: unknown format "png" (want json or dot)
+okfctl: unknown format "png" (want json, dot, graphml, or html)
 ```
+
+`--format graphml` prints [GraphML](http://graphml.graphdrawing.org/), the XML
+graph format that Gephi, yEd, Cytoscape, and NetworkX open. Each note is a
+`<node>` whose id is its path, and it carries every field the JSON has, each
+declared up front as a `<key>`. Each edge is an `<edge>` with an id of its own,
+so the duplicate edges described under [Limits](#limits-and-edge-cases) stay
+distinct:
+
+```text
+$ okfctl graph export --format graphml cellar > cellar.graphml
+$ head -15 cellar.graphml
+<?xml version="1.0" encoding="UTF-8"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+  <key id="path" for="node" attr.name="path" attr.type="string"/>
+  <key id="title" for="node" attr.name="title" attr.type="string"/>
+  <key id="type" for="node" attr.name="type" attr.type="string"/>
+  <key id="neighborhood" for="node" attr.name="neighborhood" attr.type="string"/>
+  <key id="orphan" for="node" attr.name="orphan" attr.type="boolean"/>
+  <graph id="okf" edgedefault="directed">
+    <node id="grapes/nebbiolo.md">
+      <data key="path">grapes/nebbiolo.md</data>
+      <data key="title">Nebbiolo</data>
+      <data key="type">Grape</data>
+      <data key="neighborhood">grapes</data>
+      <data key="orphan">false</data>
+    </node>
+$ grep '<edge' cellar.graphml
+    <edge id="e0" source="grapes/nebbiolo.md" target="wine/tannin.md"/>
+    <edge id="e1" source="wine/acidity.md" target="wine/tannin.md"/>
+    <edge id="e2" source="wine/oak.md" target="wine/tannin.md"/>
+```
+
+Like the JSON, GraphML comes out sorted and the same bytes every time. A title
+holding `<`, `&`, or a quote is escaped, so the file always parses.
+
+## Look at it without a server
+
+`--format html` prints one page: the same view `serve` draws, with the graph
+written inside it. Open it from disk, mail it, or attach it to a pull request.
+It needs no server and makes no network request, so it works offline:
+
+```text
+$ okfctl graph export --format html cellar > cellar.html
+```
+
+Open `cellar.html` in a browser and you get the page from
+[Draw it in your browser](#draw-it-in-your-browser), with the same filters and
+the same panel. The graph sits in the page as JSON, the same bytes
+`graph export` prints, escaped so that no title can end the page's script early.
+
+`graph site` writes the same view as a small static site, for a web host or a
+CI artifact. It writes `index.html` (the page `--format html` prints),
+`graph.json` (the bytes `serve` sends at `/graph.json`), and a `.okfctl-site`
+marker:
+
+```text
+$ okfctl graph site cellar --out cellar-site
+Wrote 4 nodes and 3 edges to cellar-site (open cellar-site/index.html)
+$ ls -A cellar-site
+.okfctl-site
+graph.json
+index.html
+```
+
+The page reads the graph from itself, never from `/graph.json`, so the site
+works from disk and from any path on a host, like
+`https://example.com/kb/`. Copy the directory to GitHub Pages, an S3 bucket,
+or any other static host, or upload it as a build artifact so a reviewer can
+see the graph as it stood at that commit.
+
+`graph site` won't overwrite your files. `--out` has to be missing, empty, or a
+directory an earlier `graph site` wrote. That last kind it rewrites, and it
+leaves anything else there (a `CNAME` file, say) alone. It never writes inside
+the bundle:
+
+<!-- transcript: setup
+$ mkdir notes
+$ touch notes/todo.txt
+-->
+<!-- transcript: exit 1 okfctl graph site cellar --out notes -->
+<!-- transcript: exit 1 okfctl graph site cellar --out cellar/_site -->
+```text
+$ okfctl graph site cellar --out notes
+okfctl: --out notes is not empty and has no .okfctl-site marker from an earlier graph site; pick an empty or missing directory so the export can't overwrite your files
+$ okfctl graph site cellar --out cellar/_site
+okfctl: --out cellar/_site is inside the bundle cellar; graph site never writes into the bundle it reads
+$ okfctl graph site cellar --out cellar-site
+Wrote 4 nodes and 3 edges to cellar-site (open cellar-site/index.html)
+```
+
+The site has no search. `serve` doesn't either; searching by meaning needs a
+model and an index at query time, which a static page can't carry.
 
 The JSON `graph export` prints is the graph file itself, for another tool to
 read. It never comes wrapped in the envelope that `lint` and the other result
@@ -240,7 +334,7 @@ $ okfctl graph export --no-ignore cellar | jq '.nodes | length'
 
 You can't zoom or pan the browser view, and it won't show you a note's text.
 It works best on a bundle you can take in at a glance. For a large one, filter
-by neighborhood or export DOT and let Graphviz lay it out.
+by neighborhood, or export DOT for Graphviz or GraphML for Gephi and let them lay it out.
 
 ## Next
 
@@ -248,5 +342,5 @@ by neighborhood or export DOT and let Graphviz lay it out.
   reporting orphans and broken links, and failing CI on them.
 - The [search guide](search.md) walks the same graph with
   `search --neighbors`. It ignores the direction of each arrow.
-- The [command reference](../commands/README.md) lists every flag on `serve`
-  and `graph export`.
+- The [command reference](../commands/README.md) lists every flag on `serve`,
+  `graph export`, and `graph site`.
