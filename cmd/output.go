@@ -78,6 +78,19 @@ func addOutputFlagsWithSARIF(c *cobra.Command, legacyUsage string) *outputFlags 
 // sarifAnnotation marks a command that accepts --format sarif.
 const sarifAnnotation = "okfctl.dev/sarif"
 
+// addFormatFlagOnly registers --format text|json on a command that has no
+// legacy --json form: a command added after the envelope has no bare-payload
+// readers to keep working, so it gets only the one machine contract.
+func addFormatFlagOnly(c *cobra.Command) *outputFlags {
+	o := &outputFlags{}
+	c.Flags().StringVar(&o.format, "format", formatText, formatUsage)
+	if c.Annotations == nil {
+		c.Annotations = map[string]string{}
+	}
+	c.Annotations[envelopeAnnotation] = "true"
+	return o
+}
+
 func addOutputFlagsUsage(c *cobra.Command, legacyUsage, usage string) *outputFlags {
 	o := &outputFlags{}
 	c.Flags().StringVar(&o.format, "format", formatText, usage)

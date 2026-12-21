@@ -62,7 +62,82 @@ Flags:
 
 ## okfctl bundle
 
-Create a bundle or summarize one
+Create a bundle, import one from a Markdown tree, or summarize one
+
+
+### okfctl bundle import
+
+Turn a plain Markdown tree into a bundle; a dry run unless you pass `--write`
+
+import reads the Markdown tree in source-dir and builds a bundle from it in dest-dir. Without `--write` it is a dry run: it prints what it would do and writes nothing, not even dest-dir. With `--write` it writes the bundle, then validates it and prints the result. source-dir is only read, never changed. dest-dir must not be inside source-dir, and it must be missing or an empty directory.
+
+Every node needs a type, and import never makes one up. A file keeps the type its own frontmatter gives it. Otherwise the first rule in `--type-map` whose pattern matches the file's path gives it one, else `--default-type` does. A file none of those covers is not imported, and the report lists it as needing a decision. A type map is a YAML file of `pattern: Type` lines, tried in order. In a pattern, * matches within one directory, ** matches across directories, and ? matches one character.
+
+Each file is copied byte for byte with frontmatter added: type, title (the first `# ` heading, else the file name), and created and modified (now, the way `okfctl node new` stamps them; SOURCE_DATE_EPOCH pins it). Frontmatter a file already has is kept as written; only missing keys are added. A file whose frontmatter does not parse is skipped and listed. The body is never reflowed or retitled, and no link is rewritten: the tree keeps its layout, so relative links between files still resolve.
+
+import writes index.md and log.md itself, the way the node commands do, and log.md gets one entry recording the import. A source file named index.md or log.md is a name the bundle reserves. It is imported as index-imported.md or log-imported.md in the same directory, or skipped if that name is taken, and the report lists it either way. Other files are listed and left behind unless you pass `--copy-assets`. Hidden files and directories are never imported, and vendored and build directories (node_modules, venv, dist, ...) are skipped unless you pass `--no-ignore`. Symbolic links are never followed.
+
+The report gives a count for each rule, then the files needing a type, the files skipped and why, the renamed files, and the exact command that applies the plan. `--format` json prints it as the versioned JSON envelope. created and modified record the import, not the files' history. Once the bundle is committed to git, `okfctl node refresh` can set modified from it.
+
+The guide at https://okfctl.dev/guides/importing/ walks through an import.
+
+```
+okfctl bundle import <source-dir> <dest-dir> [flags]
+```
+
+Example:
+
+```
+$ mkdir -p notes/wine
+$ printf '# Tannin\n\nGrape skins. See [oak](oak.md).\n' > notes/wine/tannin.md
+$ printf '# Oak\n' > notes/wine/oak.md
+$ printf '# Scratch\n' > notes/scratch.md
+$ printf 'wine/**: Concept\n' > types.yaml
+$ okfctl bundle import notes kb --type-map types.yaml
+Dry run: nothing written. Plan to import notes into kb:
+
+3 Markdown files: 2 to import, 1 with no type, 0 skipped.
+
+Types:
+  2  wine/** -> Concept
+
+No type (no rule matched and no --default-type), not imported:
+  scratch.md
+
+Links are not rewritten: the tree keeps its layout, so relative links still resolve.
+
+To apply:
+  okfctl bundle import notes kb --type-map types.yaml --write
+$ okfctl bundle import notes kb --type-map types.yaml --write
+Wrote 2 nodes from notes into kb, plus index.md and log.md:
+
+3 Markdown files: 2 imported, 1 with no type, 0 skipped.
+
+Types:
+  2  wine/** -> Concept
+
+No type (no rule matched and no --default-type), not imported:
+  scratch.md
+
+Links are not rewritten: the tree keeps its layout, so relative links still resolve.
+
+validate: OK: bundle conforms to the OKF spec floor
+
+Next:
+  okfctl lint kb
+  okfctl node refresh kb   (after a git commit: set modified from git history)
+```
+
+Flags:
+
+```
+      --copy-assets              also copy non-Markdown files, such as images, keeping their paths
+      --default-type string      type for a file no rule matches (no default: such a file is listed, not imported)
+      --format string            output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --no-ignore                also import vendored and build directories (node_modules, venv, dist, ...) skipped by default; hidden directories are never imported
+      --type-map pattern: Type   YAML file of ordered pattern: Type rules; the first pattern matching a file's path gives its type
+      --write                    write the bundle (without it, import is a dry run that writes nothing)
+```
 
 
 ### okfctl bundle info

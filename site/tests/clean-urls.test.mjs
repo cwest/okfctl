@@ -38,6 +38,7 @@ const dist = join(siteRoot, "dist");
 const CLEAN_ROUTES = [
   "concepts",
   "guides/authoring",
+  "guides/importing",
   "guides/templates",
   "guides/index-and-freshness",
   "guides/inspect-and-repair",

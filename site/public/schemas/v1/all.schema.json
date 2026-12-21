@@ -8,6 +8,9 @@
       "$ref": "#/$defs/analyze"
     },
     {
+      "$ref": "#/$defs/bundle-import"
+    },
+    {
       "$ref": "#/$defs/eval-sample"
     },
     {
@@ -353,7 +356,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },
@@ -506,6 +509,315 @@
         "type",
         "neighborhood",
         "orphan"
+      ]
+    },
+    "ImportCollision": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "dest": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "source",
+        "dest",
+        "action"
+      ]
+    },
+    "ImportCounts": {
+      "type": "object",
+      "properties": {
+        "markdown": {
+          "type": "integer"
+        },
+        "imported": {
+          "type": "integer"
+        },
+        "from_frontmatter": {
+          "type": "integer"
+        },
+        "from_rules": {
+          "type": "integer"
+        },
+        "from_default": {
+          "type": "integer"
+        },
+        "unmatched": {
+          "type": "integer"
+        },
+        "skipped": {
+          "type": "integer"
+        },
+        "collisions": {
+          "type": "integer"
+        },
+        "assets": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "markdown",
+        "imported",
+        "from_frontmatter",
+        "from_rules",
+        "from_default",
+        "unmatched",
+        "skipped",
+        "collisions",
+        "assets"
+      ]
+    },
+    "ImportFile": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "dest": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "type_from": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "rule_type": {
+          "type": "string"
+        },
+        "added_keys": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "source",
+        "dest",
+        "type",
+        "type_from",
+        "rule",
+        "rule_type",
+        "added_keys"
+      ]
+    },
+    "ImportIssue": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "message"
+      ]
+    },
+    "ImportReport": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "dest": {
+          "type": "string"
+        },
+        "written": {
+          "type": "boolean"
+        },
+        "counts": {
+          "$ref": "#/$defs/ImportCounts"
+        },
+        "rules": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ImportRuleCount"
+          }
+        },
+        "default_type": {
+          "type": "string"
+        },
+        "files": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ImportFile"
+          }
+        },
+        "unmatched": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "skipped": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ImportSkip"
+          }
+        },
+        "collisions": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ImportCollision"
+          }
+        },
+        "assets": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "assets_copied": {
+          "type": "boolean"
+        },
+        "skipped_dirs": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "validation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImportValidation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "apply_command": {
+          "type": "string"
+        },
+        "next_steps": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "source",
+        "dest",
+        "written",
+        "counts",
+        "rules",
+        "default_type",
+        "files",
+        "unmatched",
+        "skipped",
+        "collisions",
+        "assets",
+        "assets_copied",
+        "skipped_dirs",
+        "validation",
+        "apply_command",
+        "next_steps"
+      ]
+    },
+    "ImportRuleCount": {
+      "type": "object",
+      "properties": {
+        "pattern": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "files": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "pattern",
+        "type",
+        "files"
+      ]
+    },
+    "ImportSkip": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "reason"
+      ]
+    },
+    "ImportValidation": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "findings": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ImportIssue"
+          }
+        },
+        "warnings": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/ImportIssue"
+          }
+        }
+      },
+      "required": [
+        "ok",
+        "findings",
+        "warnings"
       ]
     },
     "LifecycleNode": {
@@ -888,7 +1200,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, unknown_check, unknown_field, unknown_format, usage.",
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },
@@ -978,6 +1290,88 @@
                 "command": {
                   "type": "string",
                   "const": "analyze"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "command",
+                "version"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "const": "error"
+            },
+            "error": {
+              "$ref": "#/$defs/Error"
+            }
+          },
+          "required": [
+            "okfctl",
+            "status",
+            "error"
+          ]
+        }
+      ]
+    },
+    "bundle-import": {
+      "title": "okfctl bundle import --format json",
+      "description": "The import report: counts per type rule, the files to import or imported, files with no type, skipped files and why, renamed reserved names, and, after --write, the validate result. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "okfctl": {
+              "type": "object",
+              "properties": {
+                "schema": {
+                  "type": "string",
+                  "const": "okfctl.dev/v1"
+                },
+                "command": {
+                  "type": "string",
+                  "const": "bundle import"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "command",
+                "version"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "const": "ok"
+            },
+            "data": {
+              "$ref": "#/$defs/ImportReport"
+            }
+          },
+          "required": [
+            "okfctl",
+            "status",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "okfctl": {
+              "type": "object",
+              "properties": {
+                "schema": {
+                  "type": "string",
+                  "const": "okfctl.dev/v1"
+                },
+                "command": {
+                  "type": "string",
+                  "const": "bundle import"
                 },
                 "version": {
                   "type": "string"

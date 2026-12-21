@@ -150,6 +150,8 @@ const (
 	CodeBundleNotFound          Code = "bundle_not_found"
 	CodeBundleUnreadable        Code = "bundle_unreadable"
 	CodeConfirmationRequired    Code = "confirmation_required"
+	CodeDestInsideSource        Code = "dest_inside_source"
+	CodeDestNotEmpty            Code = "dest_not_empty"
 	CodeGitFailed               Code = "git_failed"
 	CodeInternal                Code = "internal"
 	CodeInvalidGitRef           Code = "invalid_git_ref"
@@ -159,6 +161,7 @@ const (
 	CodeSemanticIndexMismatch   Code = "semantic_index_mismatch"
 	CodeSemanticIndexMissing    Code = "semantic_index_missing"
 	CodeSemanticIndexUnreadable Code = "semantic_index_unreadable"
+	CodeSourceNotFound          Code = "source_not_found"
 	CodeUnknownCheck            Code = "unknown_check"
 	CodeUnknownField            Code = "unknown_field"
 	CodeUnknownFormat           Code = "unknown_format"
@@ -175,6 +178,8 @@ var registry = map[Code]string{
 	CodeBundleNotFound:          "the bundle directory does not exist",
 	CodeBundleUnreadable:        "the bundle exists but okfctl could not read it (permissions or I/O)",
 	CodeConfirmationRequired:    "a guard refused a bulk write as a likely mistake; re-run with --yes to write it anyway",
+	CodeDestInsideSource:        "the destination directory is inside the source directory, so import would write into the tree it reads",
+	CodeDestNotEmpty:            "the destination exists and is not an empty directory, so import would mix into or overwrite it",
 	CodeGitFailed:               "a git command okfctl ran to scope the result failed",
 	CodeInternal:                "an error okfctl has not classified; the message carries the detail",
 	CodeInvalidGitRef:           "git cannot resolve the ref given, or the ref begins with a dash",
@@ -184,6 +189,7 @@ var registry = map[Code]string{
 	CodeSemanticIndexMismatch:   "the semantic index was built with a different model and cannot be scored",
 	CodeSemanticIndexMissing:    "a semantic option needs an index and none is on disk",
 	CodeSemanticIndexUnreadable: "the semantic index exists but could not be read",
+	CodeSourceNotFound:          "the source directory to import does not exist or is not a directory",
 	CodeUnknownCheck:            "a check named on the command line or in the bundle's .okf file does not exist",
 	CodeUnknownField:            "the search field given is not one okfctl searches",
 	CodeUnknownFormat:           "the --format value is not one the command emits",

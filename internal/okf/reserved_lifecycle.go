@@ -800,7 +800,7 @@ func AppendLog(root, message string) error {
 	existing, err := os.ReadFile(p) //nolint:gosec // G304: reading the user's own bundle log.md
 	if err != nil {
 		// Create a fresh §9 log with the default title. A new file is always LF.
-		out := logHeader + "## " + today + "\n* " + message + "\n"
+		out := newLogContent(today, message)
 		return os.WriteFile(p, []byte(out), 0o644) //nolint:gosec // G306: log.md is shareable bundle content; 0o644 is intended
 	}
 
@@ -827,6 +827,12 @@ func AppendLog(root, message string) error {
 		out = strings.ReplaceAll(rendered, "\n", "\r\n")
 	}
 	return os.WriteFile(p, []byte(out), 0o644) //nolint:gosec // G306: log.md is shareable bundle content; 0o644 is intended
+}
+
+// newLogContent is a new OKF v0.3 §9 log.md holding one entry under one
+// date heading. It is the file AppendLog creates when there is none.
+func newLogContent(today, message string) string {
+	return logHeader + "## " + today + "\n* " + message + "\n"
 }
 
 // ReadLog returns the log.md body (empty string if the file is absent). A

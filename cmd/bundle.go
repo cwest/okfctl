@@ -22,7 +22,7 @@ import (
 )
 
 func newBundleCmd() *cobra.Command {
-	bundle := &cobra.Command{Use: "bundle", Short: "Create a bundle or summarize one"}
+	bundle := &cobra.Command{Use: "bundle", Short: "Create a bundle, import one from a Markdown tree, or summarize one"}
 	bundle.AddCommand(&cobra.Command{
 		Use:   "init [dir]",
 		Short: "Create a bundle with index.md and log.md, declared OKF v0.3",
@@ -62,6 +62,7 @@ func newBundleCmd() *cobra.Command {
 			return nil
 		},
 	})
+	bundle.AddCommand(newBundleImportCmd())
 	bundle.AddCommand(&cobra.Command{
 		Use:   "info [dir]",
 		Short: "Show a bundle's node count and declared OKF version",
