@@ -245,6 +245,15 @@ the matching okfctl command prints. Add `--embedder` to offer semantic search
 over the index `okfctl-search` builds. The [MCP guide](docs/guides/mcp.md)
 shows a client config entry and a real session.
 
+## Use okfctl from Go
+
+A Go program can import
+[`github.com/cwest/okfctl/pkg/okf`](https://pkg.go.dev/github.com/cwest/okfctl/pkg/okf)
+to load a bundle and validate, lint, analyze, graph, or search it with the
+same code the commands run. The package only reads; to change a bundle, run
+`okfctl`. The [Go guide](docs/guides/go-api.md) has a working example and says
+what a release may change.
+
 ## Learn more
 
 Start with the [concepts](docs/concepts.md) page. The

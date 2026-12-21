@@ -22,6 +22,7 @@ Each guide works through one job:
 - [Search by text, by graph, and by meaning with `okfctl-search`](guides/search.md)
 - [See the link graph with `serve` and `graph export`](guides/graph.md)
 - [Read results from a script with `--format json`](guides/machine-output.md)
+- [Load, validate, lint, and search a bundle from a Go program with `pkg/okf`](guides/go-api.md)
 - [Migrate a bundle to OKF v0.3](guides/migrating.md)
 - [See how okfctl reads an older or unknown OKF version](guides/versions.md)
 - [Pull in remote bundles with `registry` and `connect`](guides/remote-sources.md)
