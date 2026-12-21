@@ -31,7 +31,8 @@ func newLogCmd() *cobra.Command {
 		Long: "append adds --message as one line under today's date in the log.md at the root of " +
 			"dir (the current directory by default), and writes today's date heading first if " +
 			"the log doesn't have one, because dates run newest first. No log.md? append " +
-			"creates it. In the example, <DATE> stands for today's date.\n\n" +
+			"creates it. In the example, <DATE> stands for today's date. Today is your local " +
+			"date, or the UTC date of SOURCE_DATE_EPOCH when it is set.\n\n" +
 			"You need it only for changes made outside okfctl. Six node commands (new, mv, rm, " +
 			"edit, refresh, promote) write their own line.\n\n" +
 			"Whatever sits above the first date heading, your title included, is left alone. " +

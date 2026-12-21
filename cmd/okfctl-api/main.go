@@ -35,6 +35,7 @@ import (
 	"time"
 
 	"github.com/cwest/okfctl/internal/apiserver"
+	"github.com/cwest/okfctl/internal/clock"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/cwest/okfctl/internal/okfconfig"
 	"github.com/cwest/okfctl/internal/search"
@@ -54,6 +55,9 @@ func newAPICmd() *cobra.Command {
 		Short:         "Serve an OKF bundle as a REST + JSON HTTP API (okfctl plugin)",
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		// A malformed SOURCE_DATE_EPOCH fails before the server starts, the
+		// same as in okfctl itself.
+		PersistentPreRunE: func(*cobra.Command, []string) error { return clock.Check() },
 	}
 	root.AddCommand(newServeCmd())
 	return root

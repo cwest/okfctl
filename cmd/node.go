@@ -64,6 +64,9 @@ func newNodeCmd() *cobra.Command {
 			"before it is written, the same as with --body-file.\n\n" +
 			"Overwriting a node, writing outside the bundle, and a path that starts with a dot " +
 			"all exit 1.\n\n" +
+			"created and modified are the current time in your local offset. Set " +
+			"SOURCE_DATE_EPOCH to a Unix time and both are that instant in UTC instead, so two " +
+			"runs write the same bytes; see the Environment section of the command reference.\n\n" +
 			"To change a node later, use `okfctl node edit`.",
 		Annotations: map[string]string{
 			transcriptAnnotation: "<!-- transcript: exit 1 okfctl node new tannin --bundle shelf -->",
@@ -433,7 +436,8 @@ func newNodeCmd() *cobra.Command {
 			"as if you closed the editor without changing anything.\n\n" +
 			"After the editor closes, edit validates the whole bundle and, if that " +
 			"passes with the node's type still set, sets modified to now, adds \"edited <path>\" " +
-			"to log.md, and rebuilds each index.md. created stays as it was. A node changed in " +
+			"to log.md, and rebuilds each index.md. created stays as it was. With SOURCE_DATE_EPOCH " +
+			"set, now is that Unix time in UTC. A node changed in " +
 			"your editor without okfctl keeps its old modified date. validate reports that later " +
 			"as git drift.\n\n" +
 			"A failed check prints the findings and exits 1. So does an emptied type (the file " +

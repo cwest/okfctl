@@ -32,6 +32,21 @@ const referencePreamble = `# Command reference
 
 This page lists every okfctl command with what it does, an example, and its
 flags. ` + "`okfctl <cmd> --help`" + ` prints the same entry in your terminal.
+
+## Environment
+
+` + "`SOURCE_DATE_EPOCH`" + ` pins the clock. Set it to a Unix time (a whole number
+of seconds, the output of ` + "`date +%s`" + `) and every timestamp okfctl writes
+is that instant: ` + "`created`" + ` and ` + "`modified`" + ` from ` + "`node new`" + `, ` + "`modified`" + `
+from ` + "`node edit`" + `, and the date heading in ` + "`log.md`" + `. Two runs
+under one value write the same bytes. The instant is written in UTC, with a
+` + "`Z`" + ` offset, so the machine's time zone doesn't change the output. The
+ages ` + "`analyze`" + ` reports and the recency decay in ` + "`okfctl-search`" + `
+are measured from it too.
+
+Unset or empty, okfctl reads the real clock and writes your local offset, as
+it always has. A value that isn't a whole number from 0 to 253402300799
+(9999-12-31T23:59:59Z) makes every command exit 1 before it writes anything.
 `
 
 // GenerateCommandReference renders the whole okfctl command tree as a single

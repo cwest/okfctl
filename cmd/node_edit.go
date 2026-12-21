@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/clock"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
@@ -239,11 +240,11 @@ func commitEdit(cmd *cobra.Command, dir, p, abs string, candidate []byte, noIgno
 	// honest for the okfctl-mediated edit path — the $EDITOR-only path is
 	// what the git drift check exists to catch.
 	if candidate == nil {
-		if err := okf.TouchModifiedFile(abs, nowUTCcmd()); err != nil {
+		if err := okf.TouchModifiedFile(abs, clock.Now()); err != nil {
 			return fmt.Errorf("refresh modified: %w", err)
 		}
 	} else {
-		final, err := okf.TouchModified(candidate, nowUTCcmd())
+		final, err := okf.TouchModified(candidate, clock.Now())
 		if err != nil {
 			return fmt.Errorf("refresh modified: %w", err)
 		}

@@ -571,6 +571,7 @@ const pageDescription =
 okfctl index check ./mykb
 okfctl lint --strict ./mykb
 okfctl eval transparency --strict ./mykb</pre>
+                <p>Set <code class="mono" style="color:var(--fg)">SOURCE_DATE_EPOCH</code> and every date okfctl writes is that instant, in UTC, so a fixture you rebuild in CI comes out byte for byte the same. The <a href="/guides/index-and-freshness/#make-the-output-reproducible">freshness guide</a> shows how.</p>
               </div>
             </article>
 

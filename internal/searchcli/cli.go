@@ -28,8 +28,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
+	"github.com/cwest/okfctl/internal/clock"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/cwest/okfctl/internal/okfconfig"
 	"github.com/cwest/okfctl/internal/search"
@@ -96,6 +96,9 @@ func NewCmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.ArbitraryArgs,
+		// A malformed SOURCE_DATE_EPOCH fails every command before it runs,
+		// the same as in okfctl itself.
+		PersistentPreRunE: func(*cobra.Command, []string) error { return clock.Check() },
 		// Root with --semantic runs a query; without it, prints help.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if semantic == "" {
@@ -168,7 +171,7 @@ func NewCmd() *cobra.Command {
 				// scale-free search.DefaultDecayFloor.
 				opts.Decay = &search.DecayOptions{
 					HalfLifeDays: halfLife,
-					Now:          time.Now(),
+					Now:          clock.Now(),
 					MinRelevance: minRelevance,
 					DecayFloor:   decayFloor,
 				}
