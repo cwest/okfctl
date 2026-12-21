@@ -20,6 +20,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/clock"
 	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/plugin"
 	"github.com/spf13/cobra"
@@ -35,6 +36,14 @@ func NewRootCmd() *cobra.Command {
 		// Wire --version to the same build metadata as the `version`
 		// subcommand, so both report the ldflags-injected value.
 		Version: versionString(),
+		// A malformed SOURCE_DATE_EPOCH fails every subcommand before it
+		// runs, so nothing is written with a timestamp the user did not ask
+		// for. No subcommand defines its own PersistentPreRun, so this one
+		// always runs. It is a caller input error, so --format json reports
+		// it with the usage code.
+		PersistentPreRunE: func(*cobra.Command, []string) error {
+			return envelope.WithCode(envelope.CodeUsage, "", clock.Check())
+		},
 	}
 	// Print just the version string for --version, matching `version`.
 	root.SetVersionTemplate("{{.Version}}\n")

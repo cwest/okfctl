@@ -3,6 +3,21 @@
 This page lists every okfctl command with what it does, an example, and its
 flags. `okfctl <cmd> --help` prints the same entry in your terminal.
 
+## Environment
+
+`SOURCE_DATE_EPOCH` pins the clock. Set it to a Unix time (a whole number
+of seconds, the output of `date +%s`) and every timestamp okfctl writes
+is that instant: `created` and `modified` from `node new`, `modified`
+from `node edit`, and the date heading in `log.md`. Two runs
+under one value write the same bytes. The instant is written in UTC, with a
+`Z` offset, so the machine's time zone doesn't change the output. The
+ages `analyze` reports and the recency decay in `okfctl-search`
+are measured from it too.
+
+Unset or empty, okfctl reads the real clock and writes your local offset, as
+it always has. A value that isn't a whole number from 0 to 253402300799
+(9999-12-31T23:59:59Z) makes every command exit 1 before it writes anything.
+
 ## okfctl analyze
 
 Report where a bundle is thin, stale, or poorly connected
@@ -556,7 +571,7 @@ Add to or print the bundle's log.md change history
 
 Add a line to today's entry in log.md
 
-append adds `--message` as one line under today's date in the log.md at the root of dir (the current directory by default), and writes today's date heading first if the log doesn't have one, because dates run newest first. No log.md? append creates it. In the example, `<DATE>` stands for today's date.
+append adds `--message` as one line under today's date in the log.md at the root of dir (the current directory by default), and writes today's date heading first if the log doesn't have one, because dates run newest first. No log.md? append creates it. In the example, `<DATE>` stands for today's date. Today is your local date, or the UTC date of SOURCE_DATE_EPOCH when it is set.
 
 You need it only for changes made outside okfctl. Six node commands (new, mv, rm, edit, refresh, promote) write their own line.
 
@@ -675,7 +690,7 @@ Edit a node in your editor or from flags, then validate and log the change
 
 edit opens the node at `<path>` in your editor and waits for it to close. The editor is $OKFCTL_EDITOR, then $VISUAL, then $EDITOR (vi if none is set). The .md suffix is optional. The example sets OKFCTL_EDITOR=true, a program that exits at once, as if you closed the editor without changing anything.
 
-After the editor closes, edit validates the whole bundle and, if that passes with the node's type still set, sets modified to now, adds "edited `<path>`" to log.md, and rebuilds each index.md. created stays as it was. A node changed in your editor without okfctl keeps its old modified date. validate reports that later as git drift.
+After the editor closes, edit validates the whole bundle and, if that passes with the node's type still set, sets modified to now, adds "edited `<path>`" to log.md, and rebuilds each index.md. created stays as it was. With SOURCE_DATE_EPOCH set, now is that Unix time in UTC. A node changed in your editor without okfctl keeps its old modified date. validate reports that later as git drift.
 
 A failed check prints the findings and exits 1. So does an emptied type (the file is no longer a concept). Either way your change stays on disk and nothing else is touched. Fix it and run edit again.
 
@@ -829,6 +844,8 @@ With a type template for `--type` in the bundle, the node starts from that templ
 `--set` key=value and `--source` set frontmatter fields as the node is made, so one call writes the whole node. They work as they do on `okfctl node edit`, which describes them in full. tags=a,b and aliases=a,b each write a list, and repeating the key adds to it. Each `--source` `resource=<r>,id=<id>,title=<t>` writes one sources entry with those keys in that order. `--set` type is refused: use `--type`. The node is validated before it is written, the same as with `--body-file`.
 
 Overwriting a node, writing outside the bundle, and a path that starts with a dot all exit 1.
+
+created and modified are the current time in your local offset. Set SOURCE_DATE_EPOCH to a Unix time and both are that instant in UTC instead, so two runs write the same bytes; see the Environment section of the command reference.
 
 To change a node later, use `okfctl node edit`.
 

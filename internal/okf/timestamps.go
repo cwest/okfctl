@@ -14,13 +14,19 @@
 
 package okf
 
-import "time"
+import (
+	"time"
 
-// nowUTC is the package clock. It is a package var (not a direct time.Now call)
-// so tests can pin it to a fixed instant; production reads real LOCAL wall time.
+	"github.com/cwest/okfctl/internal/clock"
+)
+
+// nowUTC is the package clock. It is a package var (not a direct clock.Now
+// call) so tests can pin it to a fixed instant. Production reads clock.Now, the
+// one okfctl clock: the SOURCE_DATE_EPOCH instant in UTC when that variable is
+// set (so two runs write the same bytes), else the real LOCAL wall time.
 //
-// The name is historical: it returns time.Now() in the machine's local location,
-// NOT a UTC-normalized instant. The local offset is load-bearing — the write
+// The name is historical: unpinned, it returns the wall clock in the machine's
+// local location, NOT a UTC-normalized instant. The local offset is load-bearing — the write
 // path stamps created/modified in that offset (see stampValue) so the recorded
 // calendar day matches the day git records for the authoring commit (which keeps
 // the author's local offset). Stripping to UTC here re-introduced the evening
@@ -30,7 +36,13 @@ import "time"
 // offset" (e.g. 2026-06-30T14:00:00Z) — a local offset like -04:00 is an explicit
 // UTC offset and valid ISO 8601, so writing local-offset RFC3339 stays on the
 // spec floor.
-var nowUTC = func() time.Time { return time.Now() }
+//
+// A pinned instant is UTC on purpose (the Reproducible Builds convention). It
+// does not reopen the evening drift class for a reproducible pipeline: the
+// drift check compares the stamped day in its own frame (Z) with git's commit
+// day in the commit's own frame, so a commit dated from the same epoch at +0000
+// agrees by construction. cmd/validate_drift_epoch_test.go pins both outcomes.
+var nowUTC = clock.Now
 
 // timestampLayout is the frontmatter timestamp form. The real corpus stamps
 // created/modified as RFC3339 (e.g. "2026-06-26T00:00:00Z"), so okfctl writes

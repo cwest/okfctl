@@ -21,6 +21,16 @@ tagged release, goreleaser generates the release notes from the commit log
   object carrying a registered code (`bundle_not_found`, `unknown_format`,
   `usage`, and the rest), and exits 1. ADR 0007 records the contract and the
   schema's stability promise. (#139)
+- `SOURCE_DATE_EPOCH` pins the clock for every timestamp okfctl writes: the
+  `created` and `modified` dates from `node new`, `modified` from `node edit`,
+  and the `log.md` date heading. Two runs under one value now write the same
+  bytes, so regenerated fixtures and CI drift checks are reproducible. The
+  instant is written in UTC (`Z`), the Reproducible Builds convention. It also
+  sets the "now" that `analyze` ages, `okfctl-search` recency decay, and the
+  `okfctl-api` stats `generated_at` are measured from. Unset, the output is
+  unchanged. A malformed value makes `okfctl`, `okfctl-search`, and
+  `okfctl-api` exit 1 before anything is written, with an error that names
+  the variable. (#143)
 
 ### Changed
 
@@ -36,6 +46,10 @@ tagged release, goreleaser generates the release notes from the commit log
 - A new guide, Machine-readable output, shows the envelope, the error codes,
   and when to use `--json`. The curation health, search, trust evaluation, and
   link graph guides point at it. (#139)
+- The command reference has an Environment section for `SOURCE_DATE_EPOCH`,
+  and the index and freshness guide shows how to make the output
+  reproducible and how to date a git commit so the `modified` check agrees.
+  (#143)
 
 ## [0.15.1] - 2026-12-14
 

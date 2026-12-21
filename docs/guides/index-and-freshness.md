@@ -220,6 +220,62 @@ run if it would change 10 or more notes and half or more of them trace back
 to one commit. It prints that commit and the line to add. `--yes` overrides
 the refusal, and then it rewrites the dates.
 
+## Make the output reproducible
+
+Every okfctl command that writes a date reads the clock, so run the same
+script twice and the files differ by a few seconds. Fixtures you regenerate in
+CI, and drift checks that compare a fresh build with a committed one, need the
+same bytes every time. Set `SOURCE_DATE_EPOCH` to a Unix time and every date
+okfctl writes is that instant:
+
+```text
+$ SOURCE_DATE_EPOCH=1791599400 okfctl bundle init repro
+Initialized OKF bundle in repro
+$ SOURCE_DATE_EPOCH=1791599400 okfctl node new tannin --type Concept --bundle repro
+Created repro/tannin.md
+$ cat repro/tannin.md
+---
+type: Concept
+created: 2026-10-10T02:30:00Z
+modified: 2026-10-10T02:30:00Z
+---
+
+# tannin
+$ cat repro/log.md
+# Change Log
+
+## 2026-10-10
+* created tannin.md
+$ okfctl validate repro
+OK: bundle conforms to the OKF spec floor
+```
+
+Run it again tomorrow, or on a machine in Tokyo, and you get the same files.
+The instant is written in UTC, with a `Z` on the end, the way the
+[Reproducible Builds](https://reproducible-builds.org/specs/source-date-epoch/)
+convention asks. Without the variable, okfctl writes your local time and its
+offset, as it always has. That's 22:30 on October 9 in New York for this
+value, and the log's date heading would say October 9 too.
+
+A value that isn't a whole number of seconds stops every command before it
+writes anything. The bundle still holds one node:
+
+<!-- transcript: exit 1 SOURCE_DATE_EPOCH=tomorrow okfctl node new oak --type Concept --bundle repro -->
+```text
+$ SOURCE_DATE_EPOCH=tomorrow okfctl node new oak --type Concept --bundle repro
+okfctl: SOURCE_DATE_EPOCH="tomorrow" is not a valid Unix time: it must be a whole number of seconds since 1970-01-01T00:00:00Z, from 0 to 253402300799 (the output of `date +%s`); unset it to use the current time
+$ okfctl bundle info repro
+nodes: 1
+reserved: 2
+okf_version: 0.3 (declared in index.md)
+```
+
+If the bundle is in git, date the commit from the same value in UTC, for
+example `GIT_AUTHOR_DATE="@$SOURCE_DATE_EPOCH +0000"` and the same for
+`GIT_COMMITTER_DATE`. The `modified` check above compares the day in the
+note's header with the day git recorded, each in its own time zone. A commit
+dated in New York at 22:30 records October 9, and the note says October 10.
+
 ## Next
 
 The [curation health guide](curation-health.md) adds `lint --strict` and
