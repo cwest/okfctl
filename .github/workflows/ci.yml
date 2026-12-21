@@ -339,7 +339,7 @@ jobs:
           "$RUNNER_TEMP/okfctl" lint --format sarif --strict-rules 'okf/link/*' --ignore-rules 'okf/graph/*' \
             testdata/transcripts/curation-health/mykb > "$out/mykb-strict-ignore.sarif" || true
           ls -l "$out"
-          test "$(ls "$out" | wc -l)" -ge 9
+          test "$(ls "$out" | wc -l)" -ge 10
       - name: positive control — every log validates against the vendored 2.1.0 schema
         run: check-jsonschema --schemafile testdata/sarif/sarif-schema-2.1.0.json "$RUNNER_TEMP"/sarif/*.sarif
       - name: negative control — a malformed log MUST be rejected

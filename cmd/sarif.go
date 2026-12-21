@@ -108,7 +108,9 @@ const sarifLevelError = "error"
 // driver (the findings were already dropped); a finding whose rule strict
 // matches is an error, every other finding keeps its rule's default level.
 func buildSARIF(version string, fs []okf.LintFinding, strict, ignore okf.RuleMatcher) sarifLog {
-	var entries []sarifRuleEntry
+	// Non-nil so ignoring every rule marshals "rules": [], not null; the
+	// SARIF 2.1.0 schema types toolComponent.rules as an array.
+	entries := make([]sarifRuleEntry, 0, len(okf.Rules()))
 	index := map[string]int{}
 	for _, r := range okf.Rules() {
 		if ignore.Match(r.ID) {

@@ -153,9 +153,10 @@ func TestLintSARIF_WriteAllRulesLogs(t *testing.T) {
 	}
 	dir := allRulesBundle(t)
 	for name, args := range map[string][]string{
-		"all-rules":        {"--check", "one-way-link", "--semantic", "--similarity-threshold", "0.5", dir},
-		"all-rules-since":  {"--since", "base", "--min-backlinks", "5", dir},
-		"all-rules-strict": {"--strict-rules", "okf/link/*", "--strict-rules", "okf/frontmatter/**", dir},
+		"all-rules":         {"--check", "one-way-link", "--semantic", "--similarity-threshold", "0.5", dir},
+		"all-rules-since":   {"--since", "base", "--min-backlinks", "5", dir},
+		"all-rules-strict":  {"--strict-rules", "okf/link/*", "--strict-rules", "okf/frontmatter/**", dir},
+		"all-rules-ignored": {"--ignore-rules", "okf/**", dir},
 	} {
 		stdout, _, err := runMachine(t, append([]string{"lint", "--format", "sarif"}, args...)...)
 		if err != nil && !isGate(err) {
@@ -321,6 +322,29 @@ func TestLintSARIF_CleanBundleHasEmptyResults(t *testing.T) {
 	}
 	if !strings.Contains(out, `"results": []`) {
 		t.Errorf("clean bundle must print \"results\": []:\n%s", out)
+	}
+}
+
+// Ignoring every registered rule still yields a schema-valid log: the
+// driver's rules is an empty array, never null (toolComponent.rules has
+// type "array" in the SARIF 2.1.0 schema).
+func TestLintSARIF_IgnoringEveryRuleKeepsRulesAnArray(t *testing.T) {
+	for _, b := range []string{goodBundle, allRulesBundle(t)} {
+		out, stderr, err := runMachine(t, "lint", "--format", "sarif", "--ignore-rules", "okf/**", b)
+		if err != nil {
+			t.Fatalf("%s: %v\n%s%s", b, err, out, stderr)
+		}
+		assertValidSARIF(t, b, out)
+		if !strings.Contains(out, `"rules": []`) {
+			t.Errorf("%s: want \"rules\": [], got:\n%s", b, out)
+		}
+		if strings.Contains(out, "null") {
+			t.Errorf("%s: SARIF log contains null:\n%s", b, out)
+		}
+		log := decodeSARIF(t, out)
+		if n := len(log.Runs[0].Results); n != 0 {
+			t.Errorf("%s: %d results survived ignoring every rule", b, n)
+		}
 	}
 }
 
