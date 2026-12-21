@@ -131,12 +131,12 @@ Next:
 Flags:
 
 ```
-      --copy-assets              also copy non-Markdown files, such as images, keeping their paths
-      --default-type string      type for a file no rule matches (no default: such a file is listed, not imported)
-      --format string            output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
-      --no-ignore                also import vendored and build directories (node_modules, venv, dist, ...) skipped by default; hidden directories are never imported
-      --type-map pattern: Type   YAML file of ordered pattern: Type rules; the first pattern matching a file's path gives its type
-      --write                    write the bundle (without it, import is a dry run that writes nothing)
+      --copy-assets           also copy non-Markdown files, such as images, keeping their paths
+      --default-type string   type for a file no rule matches (no default: such a file is listed, not imported)
+      --format string         output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --no-ignore             also import vendored and build directories (node_modules, venv, dist, ...) skipped by default; hidden directories are never imported
+      --type-map file         YAML file of ordered pattern: Type rules; the first pattern matching a file's path gives its type
+      --write                 write the bundle (without it, import is a dry run that writes nothing)
 ```
 
 

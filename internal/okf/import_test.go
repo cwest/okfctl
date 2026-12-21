@@ -592,6 +592,51 @@ func TestImport_CollisionTargetTaken(t *testing.T) {
 	}
 }
 
+// A reserved-name file that is not imported (no rule types it, or its
+// frontmatter does not parse) gets no "renamed" collision: the report would
+// otherwise name a renamed file that is never written. It is listed only as
+// unmatched or skipped.
+func TestImport_CollisionOnlyForImportedFiles(t *testing.T) {
+	pinImportClock(t)
+	src := t.TempDir()
+	writeImportTree(t, src, map[string]string{
+		"index.md":     "# Root index\n",
+		"bad/log.md":   "---\ntype: [unclosed\n---\n# Bad\n",
+		"ok/index.md":  "# Ok\n",
+		"ok/a.md":      "# A\n",
+		"bad/other.md": "# Other\n",
+	})
+	dest := filepath.Join(t.TempDir(), "kb")
+	opts := ImportOptions{Rules: mustRules(t, "\"ok/**\": Note\n\"bad/**\": Note\n")}
+	plan := applyImport(t, src, dest, opts)
+	r := plan.Report
+	want := []ImportCollision{
+		{Source: "ok/index.md", Dest: "ok/index-imported.md", Action: CollisionRenamed},
+	}
+	if fmt.Sprint(r.Collisions) != fmt.Sprint(want) {
+		t.Errorf("collisions = %+v, want %+v", r.Collisions, want)
+	}
+	if r.Counts.Collisions != 1 {
+		t.Errorf("collision count = %d, want 1", r.Counts.Collisions)
+	}
+	if fmt.Sprint(r.Unmatched) != "[index.md]" {
+		t.Errorf("unmatched = %v, want [index.md]", r.Unmatched)
+	}
+	if _, ok := skippedByPath(r)["bad/log.md"]; !ok {
+		t.Error("bad/log.md not listed as skipped")
+	}
+	for _, c := range r.Collisions {
+		if _, err := os.Stat(filepath.Join(dest, filepath.FromSlash(c.Dest))); err != nil {
+			t.Errorf("collision %s -> %s reported but not written: %v", c.Source, c.Dest, err)
+		}
+	}
+	for _, gone := range []string{"index-imported.md", "bad/log-imported.md"} {
+		if _, err := os.Stat(filepath.Join(dest, filepath.FromSlash(gone))); err == nil {
+			t.Errorf("%s written for a file that was not imported", gone)
+		}
+	}
+}
+
 func TestImport_PathRefusals(t *testing.T) {
 	src := t.TempDir()
 	writeImportTree(t, src, map[string]string{"a.md": "# A\n"})

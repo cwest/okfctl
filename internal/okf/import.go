@@ -393,7 +393,9 @@ func PlanImport(source, dest string, opts ImportOptions) (*ImportPlan, error) {
 					Reason: fmt.Sprintf("named %s, which the bundle reserves; the rename target %s is already a file in the source", base, path.Base(destRel))})
 				continue
 			}
-			r.Collisions = append(r.Collisions, ImportCollision{Source: c.rel, Dest: destRel, Action: CollisionRenamed})
+			// The rename is recorded below, once the file is known to be
+			// imported: a reserved-name file that no rule types, or whose
+			// frontmatter is skipped, is never written under the new name.
 		}
 
 		fm, skip := importFrontmatter(c.src)
@@ -433,6 +435,9 @@ func PlanImport(source, dest string, opts ImportOptions) (*ImportPlan, error) {
 			ruleFiles[ruleIdx]++
 		default:
 			r.Counts.FromDefault++
+		}
+		if destRel != c.rel {
+			r.Collisions = append(r.Collisions, ImportCollision{Source: c.rel, Dest: destRel, Action: CollisionRenamed})
 		}
 		r.Files = append(r.Files, f)
 		p.writes = append(p.writes, importWrite{rel: destRel, content: content})

@@ -103,7 +103,7 @@ func newBundleImportCmd() *cobra.Command {
 		Args: usageArgs(cobra.ExactArgs(2)),
 	}
 	out := addFormatFlagOnly(c)
-	c.Flags().StringVar(&typeMap, "type-map", "", "YAML file of ordered `pattern: Type` rules; the first pattern matching a file's path gives its type")
+	c.Flags().StringVar(&typeMap, "type-map", "", "YAML `file` of ordered pattern: Type rules; the first pattern matching a file's path gives its type")
 	c.Flags().StringVar(&defaultType, "default-type", "", "type for a file no rule matches (no default: such a file is listed, not imported)")
 	c.Flags().BoolVar(&write, "write", false, "write the bundle (without it, import is a dry run that writes nothing)")
 	c.Flags().BoolVar(&copyAssets, "copy-assets", false, "also copy non-Markdown files, such as images, keeping their paths")

@@ -315,3 +315,22 @@ func TestBundleImportCmd_InitAndInfoUnchanged(t *testing.T) {
 		t.Fatalf("info = %q, %v", out, err)
 	}
 }
+
+// pflag reads a backquoted word in a flag's usage as the argument's name, so
+// help would print "--type-map pattern: Type". The placeholder must name the
+// file the flag takes.
+func TestBundleImportCmd_TypeMapHelpPlaceholder(t *testing.T) {
+	out, err := runOKF(t, "bundle", "import", "--help")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "--type-map file ") {
+		t.Errorf("help does not show --type-map file:\n%s", out)
+	}
+	if strings.Contains(out, "--type-map pattern") {
+		t.Errorf("help shows the rule shape as the placeholder:\n%s", out)
+	}
+	if !strings.Contains(out, "ordered pattern: Type rules") {
+		t.Errorf("help lost the rule shape:\n%s", out)
+	}
+}
