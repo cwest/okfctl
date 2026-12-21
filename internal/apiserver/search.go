@@ -328,61 +328,43 @@ func (s *searchService) handle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	q := query.Get("q")
-	if q == "" {
-		// Missing/empty q is a client error, never a 200 with everything: an
-		// empty query is "no query", not "match all".
-		http.Error(w, `missing required query parameter "q"`, http.StatusBadRequest)
-		return
-	}
+	req := NewSearchRequest(query.Get("q"))
 
-	k := 5 // CLI default (--k)
+	// Each value is parsed here and range-checked by SearchRequest.Check, the
+	// checks the MCP okf_semantic_search tool runs too (ADR 0009). A value that
+	// doesn't parse becomes -1, which Check refuses with that parameter's
+	// message, so the first bad parameter in Check's order (q, k, half_life,
+	// decay_floor, min_relevance) is the one the 400 names, as before.
 	if v := query.Get("k"); v != "" {
 		n, err := strconv.Atoi(v)
-		if err != nil || n < 0 {
-			http.Error(w, `"k" must be a non-negative integer`, http.StatusBadRequest)
-			return
+		if err != nil {
+			n = -1
 		}
-		k = n
+		req.K = n
 	}
+	req.HalfLife = parseFloatParam(query.Get("half_life"), 0)
+	// decay_floor: an OMITTED or EMPTY param takes the shared
+	// search.DefaultDecayFloor, the same default the CLI's --decay-floor uses.
+	req.DecayFloor = parseFloatParam(query.Get("decay_floor"), search.DefaultDecayFloor)
+	req.MinRelevance = parseFloatParam(query.Get("min_relevance"), 0)
 
-	var halfLife float64
-	if v := query.Get("half_life"); v != "" {
-		hl, err := strconv.ParseFloat(v, 64)
-		if err != nil || hl < 0 {
-			http.Error(w, `"half_life" must be a non-negative number of days`, http.StatusBadRequest)
-			return
-		}
-		halfLife = hl
-	}
+	// #68 landed the repeatable + negating scope grammar on the CLI (path/type/
+	// tag are now StringArray flags, plus not-path/not-type/not-tag). The card's
+	// ordering dependency says to mirror that grammar here rather than invent one:
+	// each param repeats and repeats OR together (Go's url.Query returns every
+	// occurrence), matching the CLI exactly. Reads come from the canonicalized
+	// `query`, so a hyphen/underscore alias (e.g. not_path) has already been
+	// merged into its canonical dimension.
+	req.PathPrefixes = query["path"]
+	req.Types = query["type"]
+	req.Tags = query["tag"]
+	req.NotPathPrefixes = query["not-path"]
+	req.NotTypes = query["not-type"]
+	req.NotTags = query["not-tag"]
 
-	// decay_floor: the #65 lower clamp on the recency multiplier. An OMITTED or
-	// EMPTY param takes the shared search.DefaultDecayFloor — the same default
-	// the CLI's --decay-floor uses — so the two surfaces cannot drift. A present
-	// value is validated in [0, 1] with #72's wording (a floor > 1 turns the
-	// "lower clamp" into a flat gain; a floor < 0 re-enables the #65 inversion);
-	// out of range is a 400, never a silently-ignored 200.
-	decayFloor := search.DefaultDecayFloor
-	if v := query.Get("decay_floor"); v != "" {
-		df, err := strconv.ParseFloat(v, 64)
-		if err != nil || df < 0 || df > 1 {
-			http.Error(w, `"decay_floor" must be in [0, 1]`, http.StatusBadRequest)
-			return
-		}
-		decayFloor = df
-	}
-
-	// min_relevance: the #65 raw-cosine floor applied BEFORE decay reorders.
-	// Default 0 (admit everything). A present value is validated non-negative and
-	// out-of-range is a 400, never silently ignored.
-	var minRelevance float64
-	if v := query.Get("min_relevance"); v != "" {
-		mr, err := strconv.ParseFloat(v, 64)
-		if err != nil || mr < 0 {
-			http.Error(w, `"min_relevance" must be a non-negative number`, http.StatusBadRequest)
-			return
-		}
-		minRelevance = mr
+	if err := req.Check(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
 	}
 
 	// lexical_gate: the #66 term-wise lexical gate (--lexical-gate on the CLI),
@@ -393,44 +375,131 @@ func (s *searchService) handle(w http.ResponseWriter, r *http.Request) {
 	// boolean (strconv.ParseBool: 1/t/true/0/f/false, etc.); a non-boolean is a
 	// 400 in the house wording, never a silently-ignored 200. When both spellings
 	// are present the underscore form wins (the canonical name), then the dash.
-	var lexicalGate bool
 	if v, ok := lookupGateParam(r); ok {
 		g, err := strconv.ParseBool(v)
 		if err != nil {
 			http.Error(w, `"lexical_gate" must be a boolean`, http.StatusBadRequest)
 			return
 		}
-		lexicalGate = g
+		req.LexicalGate = g
 	}
+
+	body, status, err := s.run(req)
+	if err != nil {
+		http.Error(w, err.Error(), status)
+		return
+	}
+	writeBody(w, body)
+}
+
+// parseFloatParam parses a float query value. An empty value is def; a value
+// that doesn't parse is -1, which SearchRequest.Check refuses for every float
+// parameter.
+func parseFloatParam(v string, def float64) float64 {
+	if v == "" {
+		return def
+	}
+	f, err := strconv.ParseFloat(v, 64)
+	if err != nil {
+		return -1
+	}
+	return f
+}
+
+// SearchRequest is one semantic query with the GET /api/v1/search parameters
+// as typed values. NewSearchRequest gives the route's defaults; Check is the
+// route's range checks. The route and the MCP okf_semantic_search tool both
+// build one and hand it to the same code, so they validate and answer alike
+// (ADR 0009).
+type SearchRequest struct {
+	Query           string
+	K               int     // max results
+	HalfLife        float64 // recency half-life in days; 0 is no decay
+	DecayFloor      float64 // lower clamp on the recency multiplier, [0, 1]
+	MinRelevance    float64 // raw-cosine floor applied before decay
+	LexicalGate     bool
+	PathPrefixes    []string // OKF v0.3 section 4.1 filters: OR within each
+	Types           []string
+	Tags            []string
+	NotPathPrefixes []string
+	NotTypes        []string
+	NotTags         []string
+}
+
+// NewSearchRequest returns a request for q with the route's defaults: k 5 (the
+// CLI's --k default) and the shared search.DefaultDecayFloor.
+func NewSearchRequest(q string) SearchRequest {
+	return SearchRequest{Query: q, K: 5, DecayFloor: search.DefaultDecayFloor}
+}
+
+// Check returns the first value out of range, in the route's order, as the
+// message the route sends with its 400.
+func (r SearchRequest) Check() error {
+	switch {
+	case r.Query == "":
+		// An empty query is "no query", never "match all".
+		return errors.New(`missing required query parameter "q"`)
+	case r.K < 0:
+		return errors.New(`"k" must be a non-negative integer`)
+	case r.HalfLife < 0:
+		return errors.New(`"half_life" must be a non-negative number of days`)
+	case r.DecayFloor < 0 || r.DecayFloor > 1:
+		// #72's wording: a floor > 1 turns the "lower clamp" into a flat
+		// gain; a floor < 0 re-enables the #65 inversion.
+		return errors.New(`"decay_floor" must be in [0, 1]`)
+	case r.MinRelevance < 0:
+		return errors.New(`"min_relevance" must be a non-negative number`)
+	}
+	return nil
+}
+
+// Searcher answers semantic queries over one bundle's on-disk index, holding
+// the loaded index and reloading it when the file changes, exactly as the
+// /api/v1/search route does.
+type Searcher struct{ s *searchService }
+
+// NewSearcher returns a Searcher over the bundle at root, encoding queries
+// with e. e must be the embedder the index was built with.
+func NewSearcher(root string, e search.Embedder) *Searcher {
+	return &Searcher{s: newSearchService(root, e, search.Load)}
+}
+
+// Search returns the /api/v1/search response body for r, byte for byte what
+// the route writes for the same parameters. An error carries the message the
+// route sends with its 400, 503, or 500.
+func (s *Searcher) Search(r SearchRequest) ([]byte, error) {
+	if err := r.Check(); err != nil {
+		return nil, err
+	}
+	body, _, err := s.s.run(r)
+	return body, err
+}
+
+// run answers a checked request: the response body, or the HTTP status and
+// message for a failure.
+func (s *searchService) run(r SearchRequest) ([]byte, int, error) {
+	q, k := r.Query, r.K
+	halfLife, decayFloor, minRelevance, lexicalGate := r.HalfLife, r.DecayFloor, r.MinRelevance, r.LexicalGate
 
 	store, meta, bundle, modTime, err := s.ensureFresh()
 	if err != nil {
 		if errors.Is(err, errNoIndex) {
 			// Fail closed with an actionable message, exactly the CLI's guidance.
-			http.Error(w,
-				"no index at "+s.indexPath()+" (run 'okfctl-search index build' first)",
-				http.StatusServiceUnavailable)
-			return
+			return nil, http.StatusServiceUnavailable,
+				errors.New("no index at " + s.indexPath() + " (run 'okfctl-search index build' first)")
 		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+		return nil, http.StatusInternalServerError, err
 	}
 
-	// #68 landed the repeatable + negating scope grammar on the CLI (path/type/
-	// tag are now StringArray flags, plus not-path/not-type/not-tag). The card's
-	// ordering dependency says to mirror that grammar here rather than invent one:
-	// each param repeats and repeats OR together (Go's url.Query returns every
-	// occurrence), matching the CLI exactly. nonEmptyQuery drops empty-string
-	// values so `?type=` reads as unset, the CLI's nonEmpty contract. Reads come
-	// from the canonicalized `query`, so a hyphen/underscore alias (e.g. not_path)
-	// has already been merged into its canonical dimension.
+	// nonEmptyQuery drops empty-string values so `?type=` reads as unset, the
+	// CLI's nonEmpty contract.
 	filter := search.Filter{
-		PathPrefixes:    nonEmptyQuery(query["path"]),
-		Types:           nonEmptyQuery(query["type"]),
-		Tags:            nonEmptyQuery(query["tag"]),
-		NotPathPrefixes: nonEmptyQuery(query["not-path"]),
-		NotTypes:        nonEmptyQuery(query["not-type"]),
-		NotTags:         nonEmptyQuery(query["not-tag"]),
+		PathPrefixes:    nonEmptyQuery(r.PathPrefixes),
+		Types:           nonEmptyQuery(r.Types),
+		Tags:            nonEmptyQuery(r.Tags),
+		NotPathPrefixes: nonEmptyQuery(r.NotPathPrefixes),
+		NotTypes:        nonEmptyQuery(r.NotTypes),
+		NotTags:         nonEmptyQuery(r.NotTags),
 	}
 	opts := search.QueryOptions{Filter: filter}
 	// Filters, decay, and the lexical gate resolve against the live-bundle
@@ -474,8 +543,7 @@ func (s *searchService) handle(w http.ResponseWriter, r *http.Request) {
 		// A model mismatch between the embedder and the on-disk index is a
 		// server-config problem, not a bad request: surface it as 503 with the
 		// store's own guidance rather than a misleading 200.
-		http.Error(w, err.Error(), http.StatusServiceUnavailable)
-		return
+		return nil, http.StatusServiceUnavailable, err
 	}
 
 	out := searchResponse{
@@ -488,7 +556,11 @@ func (s *searchService) handle(w http.ResponseWriter, r *http.Request) {
 	for _, rr := range res {
 		out.Results = append(out.Results, searchResult{Score: rr.Score, Path: rr.Path, Snippet: rr.Snippet})
 	}
-	writeJSON(w, out)
+	body, err := marshalBody(out)
+	if err != nil {
+		return nil, http.StatusInternalServerError, err
+	}
+	return body, http.StatusOK, nil
 }
 
 // lookupGateParam returns the raw value of the lexical-gate query param and

@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-package searchcli
+package search
 
 import (
 	"os"
@@ -21,7 +21,6 @@ import (
 	"testing"
 
 	"github.com/cwest/okfctl/internal/okfconfig"
-	"github.com/cwest/okfctl/internal/search"
 )
 
 // isolateConfig points okfconfig at a temp dir so these tests never read or
@@ -35,7 +34,7 @@ func isolateConfig(t *testing.T) string {
 
 func TestResolveModel2vec_ErrorWhenUnset(t *testing.T) {
 	isolateConfig(t)
-	_, err := resolveEmbedder("model2vec", "")
+	_, err := ResolveEmbedder("model2vec", "")
 	if err == nil {
 		t.Fatal("want an error when no model path is configured, got nil")
 	}
@@ -50,7 +49,7 @@ func TestResolveModel2vec_ErrorWhenUnset(t *testing.T) {
 func TestResolveModel2vec_ConfigFallback(t *testing.T) {
 	isolateConfig(t)
 	writeConfig(t, `{"model_path":"/nonexistent-model-dir"}`)
-	_, err := resolveEmbedder("model2vec", "")
+	_, err := ResolveEmbedder("model2vec", "")
 	if err == nil {
 		t.Fatal("want a load error for a bogus configured dir, got nil")
 	}
@@ -64,7 +63,7 @@ func TestResolveModel2vec_ConfigFallback(t *testing.T) {
 func TestResolveModel2vec_FlagWins(t *testing.T) {
 	isolateConfig(t)
 	writeConfig(t, `{"model_path":"/from-config"}`)
-	_, err := resolveEmbedder("model2vec", "/from-flag")
+	_, err := ResolveEmbedder("model2vec", "/from-flag")
 	if err == nil {
 		t.Fatal("want a load error for a bogus flag dir, got nil")
 	}
@@ -78,12 +77,12 @@ func TestResolveModel2vec_FlagWins(t *testing.T) {
 
 func TestResolveHash_UnaffectedByModelPath(t *testing.T) {
 	isolateConfig(t)
-	e, err := resolveEmbedder("hash", "")
+	e, err := ResolveEmbedder("hash", "")
 	if err != nil {
 		t.Fatalf("hash must stay the zero-config default: %v", err)
 	}
-	if _, ok := e.(*search.HashEmbedder); !ok {
-		t.Errorf("want *search.HashEmbedder, got %T", e)
+	if _, ok := e.(*HashEmbedder); !ok {
+		t.Errorf("want *HashEmbedder, got %T", e)
 	}
 }
 
@@ -93,12 +92,12 @@ func TestResolveModel2vec_LoadsEmbedder(t *testing.T) {
 		t.Skip("set OKFCTL_TEST_MODEL_DIR to a potion-base-8M dir to run this test")
 	}
 	isolateConfig(t)
-	e, err := resolveEmbedder("model2vec", dir)
+	e, err := ResolveEmbedder("model2vec", dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := e.(*search.Model2VecEmbedder); !ok {
-		t.Fatalf("want *search.Model2VecEmbedder, got %T", e)
+	if _, ok := e.(*Model2VecEmbedder); !ok {
+		t.Fatalf("want *Model2VecEmbedder, got %T", e)
 	}
 	if e.Dim() != 256 {
 		t.Errorf("Dim() = %d, want 256", e.Dim())

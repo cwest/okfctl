@@ -276,18 +276,37 @@ func indexHealthy(root string) bool {
 	return err == nil && !fi.IsDir()
 }
 
-// writeJSON marshals v as indented JSON with the standard content type. It
-// mirrors graph export's indented, deterministic serialization so the API's
-// bytes match the CLI's for the same resource.
-func writeJSON(w http.ResponseWriter, v any) {
+// StatsJSON returns the GET /api/v1/stats body for a loaded bundle, byte for
+// byte what the route writes. It is the one stats path: the route and the MCP
+// okf_stats tool both call it, so the two can't disagree (ADR 0009).
+func StatsJSON(b *okf.Bundle) ([]byte, error) {
+	return marshalBody(buildStats(b))
+}
+
+// marshalBody is the API's response encoding: indented JSON and a trailing
+// newline, the same deterministic serialization graph export uses.
+func marshalBody(v any) ([]byte, error) {
 	out, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return append(out, '\n'), nil
+}
+
+// writeJSON writes v as a JSON response body with the standard content type.
+func writeJSON(w http.ResponseWriter, v any) {
+	out, err := marshalBody(v)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	writeBody(w, out)
+}
+
+// writeBody writes an encoded JSON body with the standard content type.
+func writeBody(w http.ResponseWriter, body []byte) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	// Write errors here mean the client hung up mid-response; nothing to
 	// recover, and headers are already sent so http.Error is unavailable.
-	_, _ = w.Write(out)
-	_, _ = w.Write([]byte("\n"))
+	_, _ = w.Write(body)
 }
