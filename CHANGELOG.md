@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-20
+
 ### Added
 
 - `analyze`, `lint`, `search`, and `eval transparency` take
@@ -33,7 +35,7 @@ tagged release, goreleaser generates the release notes from the commit log
   the variable. (#143)
 - Every `lint` and `eval transparency` finding has a stable rule ID, such as
   `okf/link/broken` for `broken-link`. With `--format json`, each finding
-  carries it as `rule_id` next to `check`. All 23 rules are listed, one anchor
+  carries it as `rule_id` next to `check`. All 28 rules are listed, one anchor
   each, on a new rule reference page at okfctl.dev/reference/rules/, generated
   from the registry in the code. Rule IDs are a stability commitment: a rule
   is never renamed or removed outside a major release. `--json` output doesn't
@@ -96,6 +98,21 @@ tagged release, goreleaser generates the release notes from the commit log
   (#143)
 - The Machine-readable output guide has a Rule IDs section, and the curation
   health and trust evaluation guides point at the new rule reference. (#138)
+- The `okf-curation-health` skill's table of findings lists the five
+  `computation-*` rules with their fixes, and its CI section names
+  `--format json`, `rule_id`, `--strict-rules`, and `--format sarif`. The
+  envelope example in the Machine-readable output guide shows the version the
+  way a release build prints it (`0.16.0`, no leading `v`).
+- The install page shows install runs recorded against the published
+  v0.15.1. (#334)
+
+### Build
+
+- The release workflow's `cosign-installer` (4.1.4) and `download-syft`
+  (0.24.4) actions, CI's `setup-node` (7.2.0) and `codeql-action` (4.39.6),
+  and the site's `astro` (7.5.1), `@astrojs/starlight` (0.43.3), and `semver`
+  (7.8.6) were bumped. The `okfctl` binary doesn't change. (#313, #314,
+  #316, #325, #326, #335)
 
 ## [0.15.1] - 2026-12-14
 
@@ -1162,7 +1179,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/cwest/okfctl/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/cwest/okfctl/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/cwest/okfctl/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/cwest/okfctl/compare/v0.13.1...v0.14.0

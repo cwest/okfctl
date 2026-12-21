@@ -164,6 +164,11 @@ for it to be reported (the default is 3).
 | `timestamp-form` | a §5 timestamp (`generated.at`, `verified[].at`, `stale_after`, `sources[].last_modified`, `usage_window.from`/`to`) isn't an RFC 3339 date-time with an offset or a plain date; an unparseable `stale_after` reads as stale | add the offset (`2026-06-20T10:00:00Z`) or use a date |
 | `verified-event` | a `verified` event lacks `by` or `at`, so consumers ignore it (§5.2) | add the missing field, or delete the event |
 | `superseded-by` | `superseded_by` points at no concept, or sits on a concept whose `status` isn't `deprecated` (§5.4) | fix the target, or set `status: deprecated` |
+| `computation-runtime` | an `Attested Computation` has no `runtime`, which the type requires (§10) | add the `runtime` the computation runs on |
+| `computation-missing` | an `Attested Computation` gives a consumer nothing to run: it needs a `computation` file or a fenced code block under a `Computation` heading, and it has neither (§10) | point `computation` at the file, or put the code in a fenced block under a `Computation` heading |
+| `computation-file-and-fence` | an `Attested Computation` gives its computation both as a `computation` file and as a fenced block in its `Computation` section (§10) | keep one of the two |
+| `computation-path` | `computation` isn't a path, or it finds no file in the bundle (§10) | fix the path, or add the file |
+| `computation-parameter` | a `parameters` entry is missing its `name` or `type`, so consumers ignore it (§10) | add the missing key |
 | `footnote-definition` | a footnote label is defined more than once (labels match case-insensitively), or a definition has no text (§4.2) | keep one definition per label, holding the citation text |
 | `footnote-ref-repeat` | one footnote label appears twice in a run of adjacent references, like `[^2][^3][^3]` (labels match case-insensitively) | keep each label once in the run |
 | `status-lifecycle` | `status` holds a value §5.4 doesn't define, so the concept isn't treated as stable | use `draft`, `stable`, or `deprecated`; move an epistemic grade to `epistemic` |
@@ -216,7 +221,11 @@ Add `--strict` to make the findings fail the run, as in this pre-commit hook:
 For the complete CI gate, add `okfctl validate . --templates --strict` and
 `okfctl index check .` to it. They all run on a fresh clone with nothing but
 the `okfctl` binary installed. For machine output, run `okfctl lint --json`
-to get the findings as a JSON array sorted by path.
+to get the findings as a JSON array sorted by path. `okfctl lint --format json`
+wraps the same findings in a versioned envelope and gives each one a stable
+`rule_id`, such as `okf/link/broken`. To fail the run only on some rules, use
+`--strict-rules 'okf/link/*'`, a glob over rule IDs. `lint --format sarif`
+writes a SARIF 2.1.0 log for code scanning.
 
 ## Common Pitfalls
 
