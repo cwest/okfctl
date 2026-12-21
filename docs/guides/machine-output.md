@@ -16,7 +16,7 @@ The examples use the `mykb` bundle from the
   "okfctl": {
     "schema": "okfctl.dev/v1",
     "command": "lint",
-    "version": "v0.15.1"
+    "version": "0.16.0"
   },
   "status": "ok",
   "data": [
