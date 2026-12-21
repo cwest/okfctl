@@ -1,10 +1,11 @@
 # Machine-readable output: `--format json`
 
 Scripts, CI jobs, and agents should read okfctl's results as JSON, not scrape
-the report printed for people. Five commands return a result you can ask for
-as JSON: `analyze`, `lint`, `search`, `eval transparency`, and `node verify`.
-Give any of them `--format json` and it prints one JSON document on stdout, in
-the same shape every time, whether the command worked or failed.
+the report printed for people. Six commands return a result you can ask for
+as JSON: `analyze`, `lint`, `search`, `eval transparency`, `node verify`, and
+`bundle import`. Give any of them `--format json` and it prints one JSON
+document on stdout, in the same shape every time, whether the command worked
+or failed.
 
 ## The envelope
 
@@ -41,7 +42,8 @@ The examples use the `mykb` bundle from the
   list of findings, sorted by path and then check. For `search` it's the
   matching nodes. For `analyze` it's the whole report as one object. For
   `node verify` it's the event written (or planned) and what happened to each
-  node.
+  node. For `bundle import` it's the import report as one object (see the
+  [import guide](importing.md)).
 
 Read `status` first, then `data`. A script that only wants the findings can
 pull them out with `jq`:
@@ -223,6 +225,8 @@ the codes:
 | `bundle_not_found` | the bundle directory does not exist |
 | `bundle_unreadable` | the bundle exists but okfctl could not read it (permissions or I/O) |
 | `confirmation_required` | a guard refused a bulk write as a likely mistake; re-run with `--yes` to write it anyway |
+| `dest_inside_source` | the destination directory is inside the source directory, so import would write into the tree it reads |
+| `dest_not_empty` | the destination exists and is not an empty directory, so import would mix into or overwrite it |
 | `git_failed` | a git command okfctl ran to scope the result failed |
 | `internal` | an error okfctl has not classified; the message carries the detail |
 | `invalid_git_ref` | git cannot resolve the ref given, or the ref begins with a dash |
@@ -232,6 +236,7 @@ the codes:
 | `semantic_index_mismatch` | the semantic index was built with a different model and cannot be scored |
 | `semantic_index_missing` | a semantic option needs an index and none is on disk |
 | `semantic_index_unreadable` | the semantic index exists but could not be read |
+| `source_not_found` | the source directory to import does not exist or is not a directory |
 | `unknown_check` | a check named on the command line or in the bundle's `.okf` file does not exist |
 | `unknown_field` | the search field given is not one okfctl searches |
 | `unknown_format` | the `--format` value is not one the command emits |
@@ -282,6 +287,7 @@ the Go types the command prints, so it can't fall behind the code.
 $ okfctl schema list
 COMMAND            OUTPUT    DATA
 analyze            envelope  object: AnalyzeReport
+bundle import      envelope  object: ImportReport
 eval sample        export    array of NodeEvalScaffold
 eval transparency  envelope  array of EvalFinding
 graph export       export    object: Graph
@@ -317,12 +323,13 @@ document from the wrong command or a future `v2` fails.
 
 ## `--json`, the older form
 
-Before `--format json`, these commands took `--json`. It still works and still
+Before `--format json`, the first four commands took `--json`. It still works and still
 prints exactly what it always did: the bare `data` value with no envelope, and
 on failure, a sentence on stderr and nothing on stdout. It's hidden from
 `--help` now. Scripts that already read it don't need to change, and the
 agent skills okfctl ships still use it. New scripts should use
-`--format json`. You can't give both flags at once.
+`--format json`. You can't give both flags at once. `bundle import` came after
+`--format json` and has no `--json`.
 
 ```text
 $ okfctl lint --json mykb | jq length

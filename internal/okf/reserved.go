@@ -35,6 +35,12 @@ const (
 	logPlaceholder = "_No entries yet. Record changes with `okfctl log append`._\n"
 )
 
+// scaffoldIndex is the bundle-root index.md a new bundle starts with: the
+// okf_version declaration and a placeholder body. `bundle import` writes it
+// too, before rendering the real index over it, so both keep the frontmatter.
+const scaffoldIndex = "---\nokf_version: \"" + SpecVersion + "\"\n---\n\n" +
+	"# Knowledge Base\n\n_Progressive-disclosure entry point. Add \"start here\" links as nodes land._\n"
+
 // Scaffold writes a minimal conformant bundle into dir: a reserved index.md and
 // log.md. The result passes Validate with zero findings (it has no concept
 // nodes yet, so the type floor is vacuously satisfied).
@@ -50,9 +56,8 @@ func Scaffold(dir string) error {
 		return err
 	}
 	files := map[string]string{
-		"index.md": "---\nokf_version: \"" + SpecVersion + "\"\n---\n\n" +
-			"# Knowledge Base\n\n_Progressive-disclosure entry point. Add \"start here\" links as nodes land._\n",
-		"log.md": logHeader + logPlaceholder,
+		"index.md": scaffoldIndex,
+		"log.md":   logHeader + logPlaceholder,
 	}
 	for name, body := range files {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil { //nolint:gosec // G306: a scaffolded reserved file is shareable bundle content; 0o644 is intended

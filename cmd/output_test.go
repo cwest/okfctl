@@ -400,16 +400,20 @@ func TestOutput_StrictGateKeepsResultEnvelope(t *testing.T) {
 	}
 }
 
-// --format text|json and the hidden --json are on exactly the result
-// commands; the data exports (graph export, eval sample) keep their own
+// --format text|json is on exactly the result commands, and the hidden
+// legacy --json on exactly the ones that printed --json before the envelope
+// (a command added after it has no bare-payload readers, so it gets only
+// --format). The data exports (graph export, eval sample) keep their own
 // --format, a file format, and never emit an envelope.
 func TestOutput_EnvelopeCommandsAndDataExports(t *testing.T) {
+	// value: whether the command keeps the legacy --json
 	want := map[string]bool{
 		"okfctl analyze":           true,
 		"okfctl lint":              true,
 		"okfctl search":            true,
 		"okfctl eval transparency": true,
 		"okfctl node verify":       true,
+		"okfctl bundle import":     false,
 	}
 	got := map[string]bool{}
 	for _, c := range walkCommands(NewRootCmd()) {
@@ -418,8 +422,10 @@ func TestOutput_EnvelopeCommandsAndDataExports(t *testing.T) {
 		}
 		got[c.CommandPath()] = true
 		f := c.Flags().Lookup("json")
-		if f == nil || !f.Hidden {
+		if legacy := want[c.CommandPath()]; legacy && (f == nil || !f.Hidden) {
 			t.Errorf("%s: --json must exist and be hidden", c.CommandPath())
+		} else if !legacy && f != nil {
+			t.Errorf("%s: a command added after the envelope must not take --json", c.CommandPath())
 		}
 		if ff := c.Flags().Lookup("format"); ff == nil || ff.DefValue != formatText {
 			t.Errorf("%s: --format must default to text", c.CommandPath())
@@ -431,7 +437,7 @@ func TestOutput_EnvelopeCommandsAndDataExports(t *testing.T) {
 		}
 	}
 	for p := range got {
-		if !want[p] {
+		if _, ok := want[p]; !ok {
 			t.Errorf("%s is an envelope command but not in the expected set", p)
 		}
 	}

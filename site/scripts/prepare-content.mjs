@@ -183,6 +183,14 @@ export const pages = [
     sidebarLabel: "Authoring a bundle",
   },
   {
+    src: "guides/importing.md",
+    section: "Guides",
+    out: "guides/importing.md",
+    title: "Adopting an existing Markdown tree",
+    sidebarLabel: "Importing a Markdown tree",
+    description: "Turn a folder of Markdown notes into an OKF bundle with okfctl bundle import: plan it as a dry run, give each note a type with ordered rules, and write it with every body byte unchanged.",
+  },
+  {
     src: "guides/templates.md",
     section: "Guides",
     out: "guides/templates.md",
@@ -241,7 +249,7 @@ export const pages = [
     out: "guides/machine-output.md",
     title: "Machine-readable output: --format json",
     sidebarLabel: "Machine-readable output",
-    description: "Read okfctl's lint, analyze, search, eval transparency, and node verify results from a script as one versioned JSON envelope, with error codes to branch on when a command fails.",
+    description: "Read okfctl's lint, analyze, search, eval transparency, node verify, and bundle import results from a script as one versioned JSON envelope, with error codes to branch on when a command fails.",
   },
   {
     src: "guides/migrating.md",

@@ -101,6 +101,7 @@ const LIVE_SIDEBAR = {
   "Start here": ["install", "concepts"],
   Guides: [
     "guides/authoring",
+    "guides/importing",
     "guides/templates",
     "guides/index-and-freshness",
     "guides/inspect-and-repair",

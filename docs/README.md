@@ -13,6 +13,7 @@ team's type templates.
 Each guide works through one job:
 
 - [Start and author a bundle](guides/authoring.md)
+- [Turn a folder of Markdown notes you already have into a bundle with `bundle import`](guides/importing.md)
 - [Hold notes of one type to your team's rules with type templates](guides/templates.md)
 - [Update `index.md` and fix freshness drift](guides/index-and-freshness.md)
 - [List and read nodes, fix stale dates, and turn a folder's `index.md` into a node](guides/inspect-and-repair.md)

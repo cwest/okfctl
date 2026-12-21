@@ -45,6 +45,27 @@ tagged release, goreleaser generates the release notes from the commit log
 - A new error code, `confirmation_required`, for a bulk write a guard refused
   as a likely mistake (today `node verify`'s rubber-stamp guard).
 
+- `okfctl bundle import <source-dir> <dest-dir>` turns a plain Markdown tree
+  into a bundle in a new directory. It is a dry run unless you pass `--write`:
+  the dry run writes nothing, not even the destination, and prints a report
+  with a count per type rule, the files no rule types, the files skipped and
+  why, renamed reserved names, and the exact command that applies the plan.
+  Types come only from a file's own frontmatter, an ordered `--type-map`
+  (`pattern: Type` lines, first match wins), or `--default-type`. A file none
+  of them covers is listed, not imported. Existing frontmatter keys are kept
+  byte for byte; only `type`, `title` (the first `# ` heading, else the file
+  name), `created`, and `modified` are added when missing. Bodies are copied
+  byte for byte and links are not rewritten, so relative links keep resolving.
+  A source `index.md` or `log.md` is imported as `index-imported.md` or
+  `log-imported.md`. `--copy-assets` copies non-Markdown files. After
+  `--write` it validates the new bundle and prints the result. The source is
+  only read; a destination inside the source, or one that exists and is not
+  empty, is refused. `--format json` prints the report in the v1 envelope,
+  with the schema at okfctl.dev/schemas/v1/bundle-import.schema.json and
+  three new error codes: `source_not_found`, `dest_not_empty`, and
+  `dest_inside_source`. A new guide, "Adopting an existing Markdown tree",
+  walks through it. (#136)
+
 ### Changed
 
 - `node edit --set verified=...` still refuses, and the message now points at

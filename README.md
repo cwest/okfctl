@@ -82,6 +82,10 @@ OK: bundle conforms to the OKF spec floor
 
 ![okfctl quickstart: bundle init through validate and bundle info](docs/assets/quickstart.gif)
 
+Already have a folder of Markdown notes? `okfctl bundle import notes kb --default-type Note`
+plans turning it into a bundle and writes nothing until you add `--write`. The
+[import guide](docs/guides/importing.md) walks through it.
+
 okfctl is written in pure Go and runs offline. Only `connect` reaches the
 network, when it calls git to clone a remote bundle. Try
 `okfctl search "tannin" mykb` to find nodes by text and `okfctl graph export mykb`

@@ -81,6 +81,12 @@ func outputSchemas() []outputSchema {
 			payloads: []payload{{typ: reflect.TypeFor[okf.AnalyzeReport]()}},
 		},
 		{
+			command:  "bundle import",
+			kind:     kindEnvelope,
+			summary:  "The import report: counts per type rule, the files to import or imported, files with no type, skipped files and why, renamed reserved names, and, after --write, the validate result.",
+			payloads: []payload{{typ: reflect.TypeFor[okf.ImportReport]()}},
+		},
+		{
 			command:  "eval sample",
 			kind:     kindExport,
 			summary:  "The eval-set worksheet: one scaffold per sampled node, with blanks for a judge to fill.",
