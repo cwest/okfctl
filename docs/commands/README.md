@@ -1107,6 +1107,66 @@ Flags:
 ```
 
 
+### okfctl node verify
+
+Record that someone checked a node: append a verified event
+
+verify records a check. It appends one event, by and at, to the verified list of each node you name in the bundle `--bundle` names (the current directory by default). The .md suffix is optional. Earlier events stay as they were; verify only appends. A verified written as one mapping with no list dash, which the spec allows, becomes a list with the original event first.
+
+`--by` is required, and okfctl never fills it in from git or the environment. It is the actor who checked the content: `<scheme>:<id>`, such as human:alice, team:docs or process:nightly, or `<producer>/<version>` for a tool, such as my_agent/1.0. Other schemes are accepted. Only a human: actor makes a node human-reviewed. team:, process: and every other actor make it machine-confirmed, because they don't name the person who checked (OKF spec, "Actor convention" and "Trust tiers").
+
+at is the current time in your local offset. Set SOURCE_DATE_EPOCH to a Unix time and it is that instant in UTC instead, the same as created and modified from node new.
+
+verify doesn't change modified, created, generated, or the body. A check doesn't change the content. A check counts toward the trust tier only while it is at or after generated.at, so rewriting a node after it was verified drops its tier until someone verifies it again.
+
+One path writes at once. Two or more paths, or `--all` for every concept node, print the plan and write nothing until you add `--write`. A node the same actor verified less than 24 hours before is skipped and listed; `--force` verifies it again. `--write` refuses a run that would stamp 10 or more nodes and at least half the bundle's nodes: it exits 1 and says why, since one person rarely checks most of a bundle at once. Add `--yes` if they did.
+
+Each node written gets a "verified `<path>` by `<actor>`" line in log.md. index.md doesn't list verified, so it isn't rebuilt. A path that isn't a concept node, index.md and log.md included, exits 1 before anything is written.
+
+The guide at https://okfctl.dev/guides/trust-evaluation/ shows the trust tier before and after a check.
+
+```
+okfctl node verify <path>... --by <actor> [flags]
+```
+
+Example:
+
+<!-- transcript: exit 1 okfctl node verify tannin --bundle bench -->
+```
+$ okfctl bundle init bench
+Initialized OKF bundle in bench
+$ okfctl node new tannin --type Concept --bundle bench
+Created bench/tannin.md
+$ okfctl node new oak --type Concept --bundle bench
+Created bench/oak.md
+$ okfctl node verify tannin --bundle bench
+okfctl: --by is required: name who checked the content, such as --by human:alice (okfctl never guesses it)
+$ okfctl node verify tannin --by human:alice --bundle bench
+verified tannin.md
+1 node(s) verified by human:alice at <TIMESTAMP>
+$ grep -A1 '^verified:' bench/tannin.md
+verified:
+  - {by: "human:alice", at: "<TIMESTAMP>"}
+$ okfctl node verify --all --by human:alice --bundle bench
+would verify oak.md
+skip tannin.md: human:alice verified it at <TIMESTAMP>, less than 24 hours ago (--force verifies it again)
+1 node(s) would be verified by human:alice at <TIMESTAMP> (plan; nothing written, add --write to write it)
+```
+
+Flags:
+
+```
+      --all             verify every concept node in the bundle (prints a plan unless --write)
+      --bundle string   bundle directory to operate on (default ".")
+      --by string       actor who checked the content, such as human:alice (required; human: gives human-reviewed, any other actor machine-confirmed)
+      --force           verify again a node the same actor verified less than 24 hours ago
+      --format string   output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --write           write a multi-node run; without it two or more nodes only print the plan
+      --yes             write even when the run stamps 10 or more nodes and at least half the bundle
+```
+
+
 ## okfctl plugin
 
 Find and install `okfctl-<name>` plugins

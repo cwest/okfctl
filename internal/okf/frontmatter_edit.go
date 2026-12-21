@@ -97,3 +97,80 @@ func setScalar(mapping *yaml.Node, key, val string) {
 		&yaml.Node{Kind: yaml.ScalarNode, Value: val},
 	)
 }
+
+// AppendVerified returns raw with one verification event { by, at } appended
+// to its frontmatter `verified` list (OKF v0.3 section 5.2). It appends and
+// never replaces:
+//
+//   - verified absent, null, or an empty list (section 11.2 rule 1: the same
+//     as absent): a one-item block list is added after the existing keys.
+//   - verified a list: the event is added after the last item. A block list
+//     keeps its items' bytes and indentation; a one-line flow list gains the
+//     event before its closing bracket.
+//   - verified a bare mapping (section 5.2: "A producer MAY write one verifier
+//     as one { by, at } mapping without the list dash"): it becomes a two-item
+//     block list, the original event first, its text unchanged.
+//
+// Every other key (created, modified, generated, unknown keys) and the body
+// keep their bytes. That is a hard contract here: when the edit cannot be
+// written as a verified splice of just the verified entry, AppendVerified
+// returns an error rather than re-encoding the whole block.
+//
+// at is stamped with stampValue, the form created and modified use (RFC 3339
+// in at's own location). by and at are written double-quoted, as the spec's
+// examples are, so a `human:` actor stays a string.
+//
+// modified is not touched. A verification confirms the content; it does not
+// change it (section 5.2 keeps generated and verified apart, and section 5.3
+// judges an event current against generated.at, never modified).
+func AppendVerified(raw []byte, by Actor, at time.Time) ([]byte, error) {
+	if _, _, ok := splitFrontmatterRaw(raw); !ok {
+		return nil, errNoFrontmatterBlock
+	}
+	event := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map", Style: yaml.FlowStyle, Content: []*yaml.Node{
+		{Kind: yaml.ScalarNode, Value: "by"},
+		{Kind: yaml.ScalarNode, Tag: "!!str", Value: string(by), Style: yaml.DoubleQuotedStyle},
+		{Kind: yaml.ScalarNode, Value: "at"},
+		{Kind: yaml.ScalarNode, Tag: "!!str", Value: stampValue(at), Style: yaml.DoubleQuotedStyle},
+	}}
+	out, spliced, err := editFrontmatterSplice(raw, spliceOpts{listAppend: true}, func(root *yaml.Node) {
+		appendSequenceItem(root, "verified", event)
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !spliced {
+		return nil, errors.New("verified is written in a form okfctl cannot append to without rewriting other frontmatter; add the event in your editor")
+	}
+	return out, nil
+}
+
+// appendSequenceItem appends item to the list under key, preserving key order.
+// An absent key is added at the end. A null or empty value is absent (section
+// 11.2 rule 1) and becomes a one-item list; any other single value becomes the
+// first item of a two-item list (section 11.2 rule 2), so nothing is dropped.
+func appendSequenceItem(mapping *yaml.Node, key string, item *yaml.Node) {
+	for i := 0; i+1 < len(mapping.Content); i += 2 {
+		if mapping.Content[i].Value != key {
+			continue
+		}
+		v := mapping.Content[i+1]
+		if v.Kind == yaml.SequenceNode && len(v.Content) > 0 {
+			v.Content = append(v.Content, item)
+			return
+		}
+		seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+		nullish := v.Kind == yaml.SequenceNode ||
+			(v.Kind == yaml.ScalarNode && (v.Tag == "!!null" || v.Value == ""))
+		if !nullish {
+			seq.Content = []*yaml.Node{v}
+		}
+		seq.Content = append(seq.Content, item)
+		mapping.Content[i+1] = seq
+		return
+	}
+	mapping.Content = append(mapping.Content,
+		&yaml.Node{Kind: yaml.ScalarNode, Value: key},
+		&yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Content: []*yaml.Node{item}},
+	)
+}

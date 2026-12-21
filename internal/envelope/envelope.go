@@ -149,6 +149,7 @@ type Code string
 const (
 	CodeBundleNotFound          Code = "bundle_not_found"
 	CodeBundleUnreadable        Code = "bundle_unreadable"
+	CodeConfirmationRequired    Code = "confirmation_required"
 	CodeGitFailed               Code = "git_failed"
 	CodeInternal                Code = "internal"
 	CodeInvalidGitRef           Code = "invalid_git_ref"
@@ -173,6 +174,7 @@ type Entry struct {
 var registry = map[Code]string{
 	CodeBundleNotFound:          "the bundle directory does not exist",
 	CodeBundleUnreadable:        "the bundle exists but okfctl could not read it (permissions or I/O)",
+	CodeConfirmationRequired:    "a guard refused a bulk write as a likely mistake; re-run with --yes to write it anyway",
 	CodeGitFailed:               "a git command okfctl ran to scope the result failed",
 	CodeInternal:                "an error okfctl has not classified; the message carries the detail",
 	CodeInvalidGitRef:           "git cannot resolve the ref given, or the ref begins with a dash",

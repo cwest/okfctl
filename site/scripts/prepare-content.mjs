@@ -218,7 +218,7 @@ export const pages = [
     out: "guides/trust-evaluation.md",
     title: "Trust evaluation",
     sidebarLabel: "Trust evaluation",
-    description: "Check that every node carries a grade and a source a reader can follow, fail CI when one doesn't, and write a worksheet for checking the claims against their sources.",
+    description: "Check that every node carries a grade and a source a reader can follow, fail CI when one doesn't, record who checked a node with node verify, and write a worksheet for checking the claims against their sources.",
   },
   {
     src: "guides/search.md",
@@ -241,7 +241,7 @@ export const pages = [
     out: "guides/machine-output.md",
     title: "Machine-readable output: --format json",
     sidebarLabel: "Machine-readable output",
-    description: "Read okfctl's lint, analyze, search, and eval transparency results from a script as one versioned JSON envelope, with error codes to branch on when a command fails.",
+    description: "Read okfctl's lint, analyze, search, eval transparency, and node verify results from a script as one versioned JSON envelope, with error codes to branch on when a command fails.",
   },
   {
     src: "guides/migrating.md",

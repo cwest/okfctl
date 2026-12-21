@@ -99,7 +99,7 @@ var fieldSetRefused = map[string]string{
 	"created":      "created records when the node was made and never changes",
 	"modified":     "okfctl sets modified itself on every edit",
 	"generated":    "generated is a mapping (OKF spec, \"Trust: generated and verified\"); edit it in your editor",
-	"verified":     "verified is a list of mappings (OKF spec, \"Trust: generated and verified\"); edit it in your editor",
+	"verified":     "verified is a list of mappings (OKF spec, \"Trust: generated and verified\"); add an event with `okfctl node verify`, or edit it in your editor",
 	"usage_window": "usage_window is a mapping (OKF spec, \"Provenance: sources\"); edit it in your editor",
 	"parameters":   "parameters is a list of mappings (OKF spec, \"Contract fields\"); edit it in your editor",
 	"executor":     "executor is a mapping (OKF spec, \"Contract fields\"); edit it in your editor",

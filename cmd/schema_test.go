@@ -95,7 +95,7 @@ func TestSchema_RegistryIsSortedAndComplete(t *testing.T) {
 	if !sort.StringsAreSorted(got) {
 		t.Errorf("outputSchemas must be sorted by command: %v", got)
 	}
-	want := []string{"analyze", "eval sample", "eval transparency", "graph export", "lint", "search"}
+	want := []string{"analyze", "eval sample", "eval transparency", "graph export", "lint", "node verify", "search"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("schema commands = %v, want %v", got, want)
 	}
