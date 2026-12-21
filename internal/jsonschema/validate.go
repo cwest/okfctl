@@ -17,8 +17,9 @@
 // validator for the subset of keywords okfctl's schemas use. It has no
 // dependency outside the standard library.
 //
-// The validator checks conformance/case.schema.json and the machine-output
-// schemas offline from `go test ./...`. CI also runs a full JSON Schema
+// The validator checks conformance/case.schema.json, the machine-output
+// schemas, and okfctl's SARIF output against the vendored SARIF 2.1.0 schema
+// (draft-04) offline from `go test ./...`. CI also runs a full JSON Schema
 // validator over the same files; when the two disagree, the full validator
 // wins. ParseSchema rejects any keyword it does not implement, so a schema
 // change can never silently stop being checked.
@@ -27,10 +28,12 @@ package jsonschema
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"reflect"
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Schema is a parsed schema document, ready to validate values.
@@ -43,9 +46,17 @@ var supportedKeywords = map[string]bool{
 	"type": true, "required": true, "properties": true, "additionalProperties": true,
 	"items": true, "enum": true, "const": true, "pattern": true, "minItems": true,
 	"minProperties": true, "$ref": true, "anyOf": true, "oneOf": true,
+	// checked, for the draft-04 SARIF 2.1.0 schema (testdata/sarif)
+	"uniqueItems": true, "minimum": true, "maximum": true, "format": true,
 	// annotations and containers, no check of their own
 	"$schema": true, "$id": true, "$defs": true, "title": true, "description": true,
+	// the draft-04 spellings of $id and $defs, and default
+	"id": true, "definitions": true, "default": true,
 }
+
+// checkedFormats are the format values Validate checks. Any other format is a
+// parse error, for the same reason an unknown keyword is.
+var checkedFormats = map[string]bool{"uri": true, "uri-reference": true, "date-time": true}
 
 // ParseSchema parses a schema document and checks that it uses only the
 // supported keywords.
@@ -66,7 +77,7 @@ func checkKeywords(s map[string]any, at string) error {
 			return fmt.Errorf("%s: unsupported schema keyword %q", at, k)
 		}
 		switch k {
-		case "properties", "$defs":
+		case "properties", "$defs", "definitions":
 			m, _ := v.(map[string]any)
 			for name, sub := range m {
 				if sm, ok := sub.(map[string]any); ok {
@@ -89,6 +100,10 @@ func checkKeywords(s map[string]any, at string) error {
 						return err
 					}
 				}
+			}
+		case "format":
+			if f, _ := v.(string); !checkedFormats[f] {
+				return fmt.Errorf("%s: unsupported format %q", at, f)
 			}
 		}
 	}
@@ -210,10 +225,36 @@ func (s *Schema) validate(sch map[string]any, v any, at string, closed bool, err
 			}
 		}
 	}
+	if f, ok := sch["format"].(string); ok {
+		if str, isStr := v.(string); isStr {
+			if why := formatViolation(f, str); why != "" {
+				fail("%q is not %s", str, why)
+			}
+		}
+	}
+	if n, ok := v.(float64); ok {
+		if lim, ok := sch["minimum"].(float64); ok && n < lim {
+			fail("%v is less than the minimum %v", n, lim)
+		}
+		if lim, ok := sch["maximum"].(float64); ok && n > lim {
+			fail("%v is greater than the maximum %v", n, lim)
+		}
+	}
 	switch val := v.(type) {
 	case []any:
 		if n, ok := sch["minItems"].(float64); ok && float64(len(val)) < n {
 			fail("expected at least %d item(s), got %d", int(n), len(val))
+		}
+		if u, _ := sch["uniqueItems"].(bool); u {
+		unique:
+			for i := range val {
+				for j := i + 1; j < len(val); j++ {
+					if reflect.DeepEqual(val[i], val[j]) {
+						fail("items %d and %d are equal", i, j)
+						break unique
+					}
+				}
+			}
 		}
 		if items, ok := sch["items"].(map[string]any); ok {
 			for i, item := range val {
@@ -276,6 +317,35 @@ func (s *Schema) countMatches(list []any, v any, at string, closed bool) (int, [
 		why = append(why, fmt.Sprintf("[%d] %s", i, sub[0]))
 	}
 	return n, why
+}
+
+// uriForbidden are the characters RFC 3986 never allows unencoded in a URI.
+const uriForbidden = " \"<>\\^`{|}"
+
+// formatViolation checks str against a format and names what it should have
+// been, or returns "" when it conforms: "uri" is an absolute URI (RFC 3986,
+// with a scheme), "uri-reference" an absolute URI or a relative reference,
+// "date-time" an RFC 3339 date-time.
+func formatViolation(format, str string) string {
+	switch format {
+	case "uri", "uri-reference":
+		want := "a URI reference"
+		if format == "uri" {
+			want = "an absolute URI"
+		}
+		if strings.ContainsAny(str, uriForbidden) || strings.ContainsFunc(str, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+			return want
+		}
+		u, err := url.Parse(str)
+		if err != nil || (format == "uri" && !u.IsAbs()) {
+			return want
+		}
+	case "date-time":
+		if _, err := time.Parse(time.RFC3339Nano, str); err != nil {
+			return "an RFC 3339 date-time"
+		}
+	}
+	return ""
 }
 
 func hasType(v any, t string) bool {

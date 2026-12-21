@@ -16,6 +16,8 @@ package jsonschema
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -144,5 +146,71 @@ func TestSchema_ValidateClosedRejectsUndescribedMembers(t *testing.T) {
 	_ = json.Unmarshal([]byte(`{"status":"ok","data":[1]}`), &v)
 	if errs := s.ValidateClosed(v); len(errs) != 0 {
 		t.Fatalf("closed validation rejected a described document: %v", errs)
+	}
+}
+
+// draft04Schema uses the draft-04 keywords the SARIF 2.1.0 schema relies on
+// beyond the 2020-12 subset: id, definitions, default, uniqueItems, minimum,
+// maximum, and three formats.
+const draft04Schema = `{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "id": "https://example.test/s.json",
+  "type": "object",
+  "properties": {
+    "runs":  {"type": ["array", "null"], "uniqueItems": true, "items": {"$ref": "#/definitions/run"}},
+    "count": {"type": "integer", "minimum": 0, "maximum": 3, "default": 0},
+    "uri":   {"type": "string", "format": "uri"},
+    "ref":   {"type": "string", "format": "uri-reference"},
+    "at":    {"type": "string", "format": "date-time"}
+  },
+  "definitions": {"run": {"type": "string"}}
+}`
+
+func TestSchema_Draft04KeywordsAcceptValid(t *testing.T) {
+	for _, doc := range []string{
+		`{"runs":["a","b"],"count":3,"uri":"https://x.test/a","ref":"wine/oak.md","at":"2026-06-30T14:00:00Z"}`,
+		`{"runs":null,"count":0,"ref":"https://x.test/","at":"2026-06-30T14:00:00.5+02:00"}`,
+		`{"ref":"wine/old%20oak.md"}`,
+	} {
+		if errs := validateString(t, draft04Schema, doc); len(errs) != 0 {
+			t.Errorf("valid doc rejected: %s\n%v", doc, errs)
+		}
+	}
+}
+
+func TestSchema_Draft04KeywordsRejectEach(t *testing.T) {
+	for name, tc := range map[string]struct{ doc, want string }{
+		"uniqueItems":   {`{"runs":["a","a"]}`, `/runs: items 0 and 1 are equal`},
+		"definitions":   {`{"runs":[1]}`, `/runs/0: expected string`},
+		"minimum":       {`{"count":-1}`, `/count: -1 is less than the minimum 0`},
+		"maximum":       {`{"count":4}`, `/count: 4 is greater than the maximum 3`},
+		"format uri":    {`{"uri":"wine/oak.md"}`, `/uri: "wine/oak.md" is not an absolute URI`},
+		"format uriref": {`{"ref":"a b"}`, `/ref: "a b" is not a URI reference`},
+		"format date":   {`{"at":"2026-06-30 14:00"}`, `/at: "2026-06-30 14:00" is not an RFC 3339 date-time`},
+	} {
+		errs := strings.Join(validateString(t, draft04Schema, tc.doc), "\n")
+		if !strings.Contains(errs, tc.want) {
+			t.Errorf("%s: want error containing %q, got:\n%s", name, tc.want, errs)
+		}
+	}
+}
+
+// A format this validator does not check is a parse error, like an unknown
+// keyword: "email" must not pass every string unchecked.
+func TestSchema_UnsupportedFormatIsAnError(t *testing.T) {
+	if _, err := ParseSchema([]byte(`{"properties":{"a":{"type":"string","format":"email"}}}`)); err == nil {
+		t.Fatal("unsupported format email must be rejected")
+	}
+}
+
+// The vendored SARIF 2.1.0 schema parses: every keyword and format it uses is
+// one this validator checks or knows to be an annotation.
+func TestSchema_ParsesTheVendoredSARIFSchema(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "testdata", "sarif", "sarif-schema-2.1.0.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ParseSchema(raw); err != nil {
+		t.Fatalf("SARIF 2.1.0 schema: %v", err)
 	}
 }
