@@ -1,0 +1,418 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package cmd
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
+	"sync"
+
+	"github.com/cwest/okfctl/internal/apiserver"
+	"github.com/cwest/okfctl/internal/envelope"
+	"github.com/cwest/okfctl/internal/mcpstdio"
+	"github.com/cwest/okfctl/internal/okf"
+	"github.com/cwest/okfctl/internal/search"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	"github.com/spf13/cobra"
+)
+
+func newMCPCmd() *cobra.Command {
+	c := &cobra.Command{
+		Use:   "mcp",
+		Short: "Serve a bundle to MCP clients over stdio",
+		Long: "mcp holds okfctl's Model Context Protocol commands. serve runs a read-only " +
+			"MCP server over stdio for one bundle, so a client whose only extension point is " +
+			"MCP can search the bundle, read its link graph, see lint findings, and get " +
+			"corpus stats.",
+	}
+	c.AddCommand(newMCPServeCmd())
+	return c
+}
+
+func newMCPServeCmd() *cobra.Command {
+	var (
+		noIgnore     *bool
+		embedderName string
+		modelPath    string
+	)
+	c := &cobra.Command{
+		Use:   "serve [bundle-dir]",
+		Short: "Run a read-only MCP server over stdio for one bundle",
+		Long: "serve runs a Model Context Protocol server for the bundle in bundle-dir (the " +
+			"current directory when omitted). An MCP client starts it as a command and talks " +
+			"to it over stdin and stdout; stdout carries protocol messages only, and notes " +
+			"and logs go to stderr. Closing stdin stops it, with exit status 0.\n\n" +
+			"It offers these tools, each answering exactly what the matching command prints " +
+			"for the bundle as it is at the moment of the call:\n\n" +
+			"    okf_graph            okfctl graph export --format json\n" +
+			"    okf_lint             okfctl lint --format json\n" +
+			"    okf_search           okfctl search --format json, with query and field\n" +
+			"    okf_stats            GET /api/v1/stats from okfctl-api\n" +
+			"    okf_semantic_search  GET /api/v1/search from okfctl-api; only with --embedder\n\n" +
+			"okf_graph, okf_lint, and okf_search declare the JSON Schema okfctl schema show " +
+			"prints for their command. A failure the command would print as an error " +
+			"envelope comes back as a tool error carrying that envelope.\n\n" +
+			"okf_semantic_search reads the index okfctl-search index build writes, so " +
+			"--embedder must name the embedder that built it. Without --embedder the tool " +
+			"isn't offered.\n\n" +
+			"It never edits a file. It speaks MCP revision 2026-07-28 and the earlier " +
+			"revisions a client negotiates with initialize. The guide at " +
+			"https://okfctl.dev/guides/mcp/ shows how to connect a client.",
+		Example: "  # Serve the bundle in the current directory\n" +
+			"  okfctl mcp serve\n\n" +
+			"  # Serve a bundle elsewhere, with semantic search over its index\n" +
+			"  okfctl mcp serve --embedder hash ./mykb\n\n" +
+			"  # A client config entry: the command and its arguments\n" +
+			"  {\"command\": \"okfctl\", \"args\": [\"mcp\", \"serve\", \"/path/to/mykb\"]}",
+		Args: usageArgs(cobra.MaximumNArgs(1)),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			dir := "."
+			if len(args) == 1 {
+				dir = args[0]
+			}
+			if modelPath != "" && embedderName == "" {
+				return envelope.WithCode(envelope.CodeUsage, "", errors.New("--model-path selects the model for --embedder model2vec; give --embedder too"))
+			}
+			// The embedder resolves at startup, through the resolver okfctl-api
+			// and okfctl-search use, so a misconfigured one fails before the
+			// server answers anything.
+			var embedder search.Embedder
+			if embedderName != "" {
+				e, err := search.ResolveEmbedder(embedderName, modelPath)
+				if err != nil {
+					return envelope.WithCode(envelope.CodeUsage, "", err)
+				}
+				embedder = e
+			}
+			srv := newMCPServer(mcpConfig{
+				dir:      dir,
+				noIgnore: *noIgnore,
+				embedder: embedder,
+				stderr:   cmd.ErrOrStderr(),
+			})
+			return srv.Run(cmd.Context(), &mcpstdio.Transport{In: cmd.InOrStdin(), Out: cmd.OutOrStdout()})
+		},
+	}
+	noIgnore = addNoIgnoreFlag(c)
+	c.Flags().StringVar(&embedderName, "embedder", "", "offer okf_semantic_search, encoding queries with this embedder: hash or model2vec; it must be the one the index was built with")
+	c.Flags().StringVar(&modelPath, "model-path", "", "model2vec model directory (overrides the model_path config key)")
+	return c
+}
+
+// mcpConfig is what one server serves.
+type mcpConfig struct {
+	dir      string
+	noIgnore bool
+	embedder search.Embedder // nil: no okf_semantic_search
+	stderr   io.Writer
+}
+
+// mcpReadOnly is the annotation set every tool carries (ADR 0009 decision 4).
+// Clients must treat annotations as untrusted hints; the guarantee is that no
+// tool writes, which the tests check.
+func mcpReadOnly() *mcp.ToolAnnotations {
+	f := false
+	return &mcp.ToolAnnotations{ReadOnlyHint: true, DestructiveHint: &f, IdempotentHint: true, OpenWorldHint: &f}
+}
+
+// noArgs is the input schema of a tool that takes no arguments.
+func noArgs() map[string]any {
+	return map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}
+}
+
+// newMCPServer builds the server ADR 0009 records: explicit capabilities
+// {"tools": {}}, one tool per row of its table, tool calls served one at a
+// time so at most one bundle load runs at once.
+func newMCPServer(cfg mcpConfig) *mcp.Server {
+	s := mcp.NewServer(&mcp.Implementation{Name: "okfctl", Version: buildVersion()}, &mcp.ServerOptions{
+		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
+		Logger:       slog.New(slog.NewTextHandler(cfg.stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+	})
+	a := &mcpAdapter{cfg: cfg}
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:  "okf_graph",
+		Title: "Bundle link graph",
+		Description: "The bundle's link graph: every concept node with its path, title, type, " +
+			"top-level directory, and an orphan flag (nothing links to it), and every link " +
+			"between two concepts. Exactly what okfctl graph export --format json prints.",
+		InputSchema:  noArgs(),
+		OutputSchema: committedSchema("graph export"),
+		Annotations:  mcpReadOnly(),
+	}, a.graph)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:  "okf_lint",
+		Title: "Lint findings",
+		Description: "What a curator should look at in the bundle: orphans, unlinked " +
+			"mentions, broken links, hygiene, and the rest of okfctl lint's checks, each " +
+			"finding with its stable rule ID. Optional checks the bundle's .okf file turns " +
+			"on are included. Findings are advice, never a conformance failure. Exactly " +
+			"what okfctl lint --format json prints, in the okfctl.dev/v1 envelope.",
+		InputSchema:  noArgs(),
+		OutputSchema: committedSchema("lint"),
+		Annotations:  mcpReadOnly(),
+	}, a.lint)
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:  "okf_search",
+		Title: "Word search",
+		Description: "Find the nodes that contain a word or phrase, case-insensitively, in " +
+			"their title, tags, type, or body. Needs no model or index. Exactly what okfctl " +
+			"search --format json prints, in the okfctl.dev/v1 envelope.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"query": map[string]any{"type": "string", "description": "The text to find."},
+				"field": map[string]any{"type": "string", "default": "any",
+					"description": "Where to look: any, title, tag, type, or body."},
+			},
+			"required":             []string{"query"},
+			"additionalProperties": false,
+		},
+		OutputSchema: committedSchema("search"),
+		Annotations:  mcpReadOnly(),
+	}, a.search)
+
+	if cfg.embedder != nil {
+		// Listed only with an embedder, the condition under which
+		// apiserver.NewHandler registers /api/v1/search. The list is fixed for
+		// the life of the process.
+		a.searcher = apiserver.NewSearcher(cfg.dir, cfg.embedder)
+		strArray := func(d string) map[string]any {
+			return map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": d}
+		}
+		mcp.AddTool(s, &mcp.Tool{
+			Name:  "okf_semantic_search",
+			Title: "Semantic search",
+			Description: "Find the nodes closest in meaning to a query, using the index " +
+				"okfctl-search index build wrote. Each result has a score, a path, and a " +
+				"snippet. Exactly what okfctl-api returns for GET /api/v1/search with the " +
+				"same parameters, and the same defaults and range checks.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"query":         map[string]any{"type": "string", "description": "What to search for."},
+					"k":             map[string]any{"type": "integer", "description": "The most results to return. Default 5."},
+					"half_life":     map[string]any{"type": "number", "description": "Recency half-life in days; older nodes score lower. Default 0, no decay."},
+					"decay_floor":   map[string]any{"type": "number", "description": "The least a node's recency can scale its score, from 0 to 1. Default 0.25."},
+					"min_relevance": map[string]any{"type": "number", "description": "Drop nodes whose similarity is below this before recency applies. Default 0."},
+					"lexical_gate":  map[string]any{"type": "boolean", "description": "Keep only nodes that also contain the query's words. Default false."},
+					"path":          strArray("Keep nodes under any of these path prefixes."),
+					"type":          strArray("Keep nodes of any of these types."),
+					"tag":           strArray("Keep nodes with any of these tags."),
+					"not_path":      strArray("Drop nodes under any of these path prefixes."),
+					"not_type":      strArray("Drop nodes of any of these types."),
+					"not_tag":       strArray("Drop nodes with any of these tags."),
+				},
+				"required":             []string{"query"},
+				"additionalProperties": false,
+			},
+			Annotations: mcpReadOnly(),
+		}, a.semanticSearch)
+	}
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name:  "okf_stats",
+		Title: "Corpus stats",
+		Description: "A summary of the bundle: node, link, and orphan counts, the types, " +
+			"top-level directories, status values, and epistemic grades in use, and the " +
+			"bundle's declared okf_version. Exactly what okfctl-api returns for GET " +
+			"/api/v1/stats.",
+		InputSchema: noArgs(),
+		Annotations: mcpReadOnly(),
+	}, a.stats)
+
+	return s
+}
+
+// committedSchema is the JSON Schema `okfctl schema show <command>` prints,
+// the bytes committed under site/public/schemas/v1/. MCP adds no output
+// contract of its own (ADR 0009 decision 5).
+func committedSchema(command string) json.RawMessage {
+	b, err := GenerateSchema(command)
+	if err != nil {
+		panic(fmt.Sprintf("no committed schema for %s: %v", command, err))
+	}
+	return json.RawMessage(b)
+}
+
+// mcpAdapter answers tool calls. It holds no query logic: each tool runs the
+// command or calls the /api/v1 function its ADR 0009 row names.
+type mcpAdapter struct {
+	cfg      mcpConfig
+	mu       sync.Mutex // one tool call at a time
+	searcher *apiserver.Searcher
+}
+
+type mcpNoArgs struct{}
+
+type mcpSearchArgs struct {
+	Query string `json:"query"`
+	Field string `json:"field"`
+}
+
+type mcpSemanticArgs struct {
+	Query        string   `json:"query"`
+	K            *int     `json:"k"`
+	HalfLife     *float64 `json:"half_life"`
+	DecayFloor   *float64 `json:"decay_floor"`
+	MinRelevance *float64 `json:"min_relevance"`
+	LexicalGate  bool     `json:"lexical_gate"`
+	Path         []string `json:"path"`
+	Type         []string `json:"type"`
+	Tag          []string `json:"tag"`
+	NotPath      []string `json:"not_path"`
+	NotType      []string `json:"not_type"`
+	NotTag       []string `json:"not_tag"`
+}
+
+func (a *mcpAdapter) graph(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
+	return a.runCommand("graph", "export", "--format", "json")
+}
+
+func (a *mcpAdapter) lint(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
+	return a.runCommand("lint", "--format", "json")
+}
+
+func (a *mcpAdapter) search(_ context.Context, _ *mcp.CallToolRequest, in mcpSearchArgs) (*mcp.CallToolResult, any, error) {
+	field := in.Field
+	if field == "" {
+		field = "any"
+	}
+	// The query is a positional after --, so a query that looks like a flag
+	// stays a query.
+	return a.runCommand("search", "--format", "json", "--field="+field, "--", in.Query)
+}
+
+func (a *mcpAdapter) stats(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	b, err := okf.Load(a.cfg.dir, loadOptions(a.cfg.noIgnore)...)
+	if err != nil {
+		return mcpToolError(fmt.Sprintf("load bundle: %v", err), nil), nil, nil
+	}
+	mcpLoadNotes(a.cfg.stderr, b)
+	body, err := apiserver.StatsJSON(b)
+	if err != nil {
+		return mcpToolError(err.Error(), nil), nil, nil
+	}
+	return mcpResult(body), json.RawMessage(body), nil
+}
+
+func (a *mcpAdapter) semanticSearch(_ context.Context, _ *mcp.CallToolRequest, in mcpSemanticArgs) (*mcp.CallToolResult, any, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	r := apiserver.NewSearchRequest(in.Query)
+	if in.K != nil {
+		r.K = *in.K
+	}
+	if in.HalfLife != nil {
+		r.HalfLife = *in.HalfLife
+	}
+	if in.DecayFloor != nil {
+		r.DecayFloor = *in.DecayFloor
+	}
+	if in.MinRelevance != nil {
+		r.MinRelevance = *in.MinRelevance
+	}
+	r.LexicalGate = in.LexicalGate
+	r.PathPrefixes, r.Types, r.Tags = in.Path, in.Type, in.Tag
+	r.NotPathPrefixes, r.NotTypes, r.NotTags = in.NotPath, in.NotType, in.NotTag
+	body, err := a.searcher.Search(r)
+	if err != nil {
+		return mcpToolError(err.Error(), nil), nil, nil
+	}
+	return mcpResult(body), json.RawMessage(body), nil
+}
+
+// runCommand runs an okfctl command against the served bundle in-process,
+// through runRoot, the seam main uses, and returns what it prints. Running
+// the command itself, rather than a copy of its pipeline, is what keeps a
+// tool from disagreeing with the CLI: the tool reaches the same functions
+// with the same defaults, and a failure becomes the same error envelope. The
+// bundle directory goes after --, so no path can read as a flag.
+func (a *mcpAdapter) runCommand(args ...string) (*mcp.CallToolResult, any, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	// Flags go before the --; the positionals (a search query, then the
+	// bundle directory) after it, so neither can read as a flag.
+	flags, positionals := args, []string(nil)
+	for i, arg := range args {
+		if arg == "--" {
+			flags, positionals = args[:i:i], args[i+1:]
+			break
+		}
+	}
+	if a.cfg.noIgnore {
+		flags = append(flags, "--no-ignore")
+	}
+	args = append(append(append(flags, "--"), positionals...), a.cfg.dir)
+
+	root := NewRootCmd()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(a.cfg.stderr)
+	root.SetIn(strings.NewReader(""))
+	err := runRoot(root, args)
+	body := out.Bytes()
+	switch {
+	case err == nil:
+		return mcpResult(body), json.RawMessage(body), nil
+	case ErrorReported(err):
+		// The command printed an error envelope: hand it over as is.
+		return mcpToolError(string(body), json.RawMessage(body)), nil, nil
+	default:
+		// A data export prints no envelope; its failure is the message the
+		// CLI prints.
+		return mcpToolError(err.Error(), nil), nil, nil
+	}
+}
+
+// mcpResult is a successful tool result: the command's exact output as the
+// text block. The SDK sets structuredContent from the same bytes.
+func mcpResult(body []byte) *mcp.CallToolResult {
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(body)}}}
+}
+
+// mcpToolError is a tool execution error (isError), with the error envelope
+// as structuredContent when the command printed one.
+func mcpToolError(text string, structured json.RawMessage) *mcp.CallToolResult {
+	r := &mcp.CallToolResult{IsError: true, Content: []mcp.Content{&mcp.TextContent{Text: text}}}
+	if structured != nil {
+		r.StructuredContent = structured
+	}
+	return r
+}
+
+// mcpLoadNotes prints the notes loadBundleForCmd prints, to stderr, so
+// okf_stats tells the operator about skipped directories as the commands do.
+func mcpLoadNotes(w io.Writer, b *okf.Bundle) {
+	if len(b.SkippedDirs) > 0 {
+		fmt.Fprintf(w, "note: skipped %d vendored/derived director%s (%s); pass --no-ignore to include them\n",
+			len(b.SkippedDirs), plural(len(b.SkippedDirs), "y", "ies"), strings.Join(b.SkippedDirs, ", "))
+	}
+	if len(b.EscapedSymlinks) > 0 {
+		fmt.Fprintf(w, "note: did not read %d symlink%s that resolve%s outside the bundle root (%s)\n",
+			len(b.EscapedSymlinks), plural(len(b.EscapedSymlinks), "", "s"),
+			plural(len(b.EscapedSymlinks), "s", ""), strings.Join(b.EscapedSymlinks, ", "))
+	}
+}
