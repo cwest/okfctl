@@ -112,31 +112,42 @@ func (c *Conn) waitDrained() {
 	}
 }
 
-// Write sends one message as one line. A response retires its call, and the
-// response to a call the peer cancelled is not sent (the cancellation
-// sections of every MCP revision say the receiver sends none).
+// Write sends one message as one line. A response retires its call once Write
+// returns, after its line has reached Out or the write has failed, so EOF is
+// never reported while the reply is still in flight. The response to a call
+// the peer cancelled is not sent (the cancellation sections of every MCP
+// revision say the receiver sends none).
 func (c *Conn) Write(ctx context.Context, msg jsonrpc.Message) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
 	if resp, ok := msg.(*jsonrpc.Response); ok {
+		defer c.retire(resp.ID)
 		c.mu.Lock()
 		drop := c.dropped[resp.ID]
 		delete(c.dropped, resp.ID)
-		delete(c.pending, resp.ID)
-		if len(c.pending) == 0 {
-			c.drained.Broadcast()
-		}
 		c.mu.Unlock()
 		if drop {
 			return nil
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	data, err := jsonrpc.EncodeMessage(msg)
 	if err != nil {
 		return fmt.Errorf("encoding message: %w", err)
 	}
 	return c.writeLine(data)
+}
+
+// retire marks the call with this ID answered and wakes a Read waiting to
+// report EOF once none is left.
+func (c *Conn) retire(id jsonrpc.ID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(c.pending, id)
+	delete(c.dropped, id) // a cancel that arrived while the line was in flight
+	if len(c.pending) == 0 {
+		c.drained.Broadcast()
+	}
 }
 
 // DropResponse implements the SDK's response dropper: the peer cancelled the

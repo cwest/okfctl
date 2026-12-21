@@ -332,3 +332,102 @@ func TestConn_WriteIsOneLine(t *testing.T) {
 		t.Fatalf("line is not JSON: %v", err)
 	}
 }
+
+// blockingWriter holds every Write until release is closed, standing in for
+// a stdout whose reader is slow to drain the pipe.
+type blockingWriter struct {
+	started chan struct{}
+	release chan struct{}
+	once    sync.Once
+	buf     syncBuffer
+}
+
+func (b *blockingWriter) Write(p []byte) (int, error) {
+	b.once.Do(func() { close(b.started) })
+	<-b.release
+	return b.buf.Write(p)
+}
+
+// EOF is held until the last response has reached stdout, not merely until
+// Write has begun: with a writer that blocks, Read must not report EOF (and
+// let mcp serve exit) while the response bytes are still in flight.
+func TestConn_EOFWaitsForBlockedResponseWrite(t *testing.T) {
+	pr, pw := io.Pipe()
+	out := &blockingWriter{started: make(chan struct{}), release: make(chan struct{})}
+	conn, err := (&Transport{In: pr, Out: out}).Connect(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := conn.(*Conn)
+	t.Cleanup(func() { _ = c.Close() })
+	go func() {
+		_, _ = io.WriteString(pw, `{"jsonrpc":"2.0","id":7,"method":"tools/list"}`+"\n")
+		_ = pw.Close()
+	}()
+	msg, err := readWithin(t, c)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	req := msg.(*jsonrpc.Request)
+
+	written := make(chan error, 1)
+	go func() {
+		written <- c.Write(context.Background(), &jsonrpc.Response{ID: req.ID, Result: json.RawMessage(`{}`)})
+	}()
+	<-out.started
+
+	eof := make(chan error, 1)
+	go func() {
+		_, err := c.Read(context.Background())
+		eof <- err
+	}()
+	select {
+	case err := <-eof:
+		t.Fatalf("Read returned %v while the response write was still blocked (%d lines on stdout)", err, len(out.buf.lines()))
+	case <-time.After(100 * time.Millisecond):
+	}
+
+	close(out.release)
+	if err := <-written; err != nil {
+		t.Fatalf("Write: %v", err)
+	}
+	select {
+	case err := <-eof:
+		if !errors.Is(err, io.EOF) {
+			t.Fatalf("Read after drain = %v, want io.EOF", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Read did not report EOF after the response was written")
+	}
+	if lines := out.buf.lines(); len(lines) != 1 || !strings.Contains(lines[0], `"id":7`) {
+		t.Fatalf("stdout = %q, want the one response for id 7", lines)
+	}
+}
+
+// A response whose Write is abandoned because its context is done still
+// retires its call: otherwise the call stays pending forever and EOF on stdin
+// never ends the session.
+func TestConn_CancelledWriteRetiresCall(t *testing.T) {
+	c, in, out := pipeConn(t)
+	go func() {
+		_, _ = io.WriteString(in, `{"jsonrpc":"2.0","id":8,"method":"tools/list"}`+"\n")
+		_ = in.Close()
+	}()
+	msg, err := readWithin(t, c)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	req := msg.(*jsonrpc.Request)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := c.Write(ctx, &jsonrpc.Response{ID: req.ID, Result: json.RawMessage(`{}`)}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Write with a cancelled context = %v, want context.Canceled", err)
+	}
+	if _, err := readWithin(t, c); !errors.Is(err, io.EOF) {
+		t.Fatalf("Read = %v, want io.EOF once the abandoned call is retired", err)
+	}
+	if lines := out.lines(); len(lines) != 0 {
+		t.Fatalf("stdout = %q, want nothing for the abandoned write", lines)
+	}
+}
