@@ -144,6 +144,48 @@ won't drop a code. A release can add a code, or a new field inside a command's
 `data`, so ignore fields you don't use. A change that would break a reader
 ships as `okfctl.dev/v2`, and the release notes say so.
 
+## Reading the shape: `okfctl schema`
+
+Every JSON shape okfctl prints has a JSON Schema (draft 2020-12), built from
+the Go types the command prints, so it can't fall behind the code.
+`okfctl schema list` names each command that prints JSON:
+
+```text
+$ okfctl schema list
+COMMAND            OUTPUT    DATA
+analyze            envelope  object: AnalyzeReport
+eval sample        export    array of NodeEvalScaffold
+eval transparency  envelope  array of EvalFinding
+graph export       export    object: Graph
+lint               envelope  array of LintFinding
+search             envelope  array of SearchResult; with --neighbors, array of NeighborResult
+```
+
+`envelope` means the command prints the document above under `--format json`.
+`export` means it writes a bare JSON file with no envelope (see the last
+section). `okfctl schema show <command>` prints one command's schema, and
+`okfctl schema show --all` prints one document that holds them all:
+
+```text
+$ okfctl schema show lint | jq -r '."$id", (.oneOf | length)'
+https://okfctl.dev/schemas/v1/lint.schema.json
+2
+```
+
+The two `oneOf` branches are the `ok` document and the `error` document. Each
+schema is published at its `$id`, so a validator can fetch it by URL. With
+[check-jsonschema](https://check-jsonschema.readthedocs.io/):
+
+```sh
+okfctl lint --format json mykb > out.json
+check-jsonschema --schemafile https://okfctl.dev/schemas/v1/lint.schema.json out.json
+```
+
+The schemas leave objects open: a member the schema doesn't list is allowed,
+because a later release can add one inside `data`. They do pin
+`okfctl.schema` to `okfctl.dev/v1` and `okfctl.command` to the command, so a
+document from the wrong command or a future `v2` fails.
+
 ## `--json`, the older form
 
 Before `--format json`, these commands took `--json`. It still works and still
@@ -165,6 +207,8 @@ Two other commands take `--format`, and there it means a file format:
 tool ([link graph guide](graph.md)), and `eval sample --format json|md` writes
 a worksheet ([trust evaluation guide](trust-evaluation.md)). That output is
 data you asked to export, so it never comes wrapped in the envelope.
+`okfctl schema show graph export` and `okfctl schema show eval sample` print
+the shape of those files.
 
 Why okfctl works this way is written down in
 [ADR 0007](../adr/0007-machine-output-contract.md).

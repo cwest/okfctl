@@ -433,3 +433,33 @@ func TestSchema_RealCorpusOutputValidates(t *testing.T) {
 		})
 	}
 }
+
+// The fixture CI feeds the full JSON Schema validator as its negative control
+// must fail here too, so the two validators cannot drift apart.
+func TestSchema_CINegativeControlFixtureIsRejected(t *testing.T) {
+	raw, err := os.ReadFile(filepath.Join("testdata", "invalid-lint-envelope.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	errs := parseGenerated(t, "lint").Validate(decodeAny(t, string(raw)))
+	if len(errs) == 0 {
+		t.Fatal("testdata/invalid-lint-envelope.json passed the lint schema")
+	}
+	// The fixture breaks four rules at once. Each one alone must still be
+	// rejected, so the fixture is not passing on a single lucky violation.
+	valid := `{"okfctl":{"schema":"okfctl.dev/v1","command":"lint","version":"dev"},"status":"ok",` +
+		`"data":[{"check":"orphan","rule_id":"okf/graph/orphan","path":"a.md","message":"m"}]}`
+	if errs := parseGenerated(t, "lint").Validate(decodeAny(t, valid)); len(errs) != 0 {
+		t.Fatalf("the repaired fixture must pass: %v", errs)
+	}
+	for name, broken := range map[string]string{
+		"schema v2":       strings.Replace(valid, "okfctl.dev/v1", "okfctl.dev/v2", 1),
+		"command analyze": strings.Replace(valid, `"command":"lint"`, `"command":"analyze"`, 1),
+		"path not string": strings.Replace(valid, `"path":"a.md"`, `"path":7`, 1),
+		"no message":      strings.Replace(valid, `,"message":"m"`, ``, 1),
+	} {
+		if errs := parseGenerated(t, "lint").Validate(decodeAny(t, broken)); len(errs) == 0 {
+			t.Errorf("%s alone was accepted: %s", name, broken)
+		}
+	}
+}

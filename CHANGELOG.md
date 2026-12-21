@@ -50,6 +50,13 @@ tagged release, goreleaser generates the release notes from the commit log
   missing `executor`, `attester`, or `parameters` is never a finding, and
   okfctl never reads or runs the computation. `validate` output doesn't
   change: the spec keeps such a bundle conformant. (#142)
+- `okfctl schema list` names each command that prints JSON and the shape it
+  prints. `okfctl schema show <command>` prints that command's JSON Schema
+  (draft 2020-12), and `--all` prints one document holding every schema. The
+  schemas are generated from the Go types each command prints, cover the ok
+  and error envelopes and the `graph export` and `eval sample` files, and are
+  published at `https://okfctl.dev/schemas/v1/<command>.schema.json`. CI fails
+  when a committed schema falls behind the code. (#139)
 
 ### Changed
 
