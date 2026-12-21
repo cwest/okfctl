@@ -35,7 +35,7 @@ tagged release, goreleaser generates the release notes from the commit log
   the variable. (#143)
 - Every `lint` and `eval transparency` finding has a stable rule ID, such as
   `okf/link/broken` for `broken-link`. With `--format json`, each finding
-  carries it as `rule_id` next to `check`. All 23 rules are listed, one anchor
+  carries it as `rule_id` next to `check`. All 28 rules are listed, one anchor
   each, on a new rule reference page at okfctl.dev/reference/rules/, generated
   from the registry in the code. Rule IDs are a stability commitment: a rule
   is never renamed or removed outside a major release. `--json` output doesn't
