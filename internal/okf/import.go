@@ -834,13 +834,13 @@ func ValidateImported(dest string, noIgnore bool) ImportValidation {
 		return v
 	}
 	for _, f := range Validate(b) {
-		v.Findings = append(v.Findings, ImportIssue{Path: f.Path, Message: f.Message})
+		v.Findings = append(v.Findings, ImportIssue(f))
 	}
 	for _, p := range b.EscapedSymlinks {
 		v.Warnings = append(v.Warnings, ImportIssue{Path: p, Message: EscapedSymlinkMessage})
 	}
 	for _, w := range ValidateWarnings(b) {
-		v.Warnings = append(v.Warnings, ImportIssue{Path: w.Path, Message: w.Message})
+		v.Warnings = append(v.Warnings, ImportIssue(w))
 	}
 	v.OK = len(v.Findings) == 0
 	return v
