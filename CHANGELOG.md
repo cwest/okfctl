@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-21
+
 ### Added
 
 - `graph export --format graphml` writes the link graph as GraphML 1.0, for
@@ -18,18 +20,18 @@ tagged release, goreleaser generates the release notes from the commit log
   path that carries every field the JSON form has (path, title, type,
   neighborhood, orphan), each declared as a `<key>`; each link is an `<edge>`
   with its own id, so duplicate links stay distinct. Output is sorted like the
-  JSON and byte-identical across runs, and every value is XML-escaped.
+  JSON and byte-identical across runs, and every value is XML-escaped. (#144)
 - `graph export --format html` writes one self-contained page: the visualizer
   `serve` draws, with the graph JSON written inside it. It opens from disk or
   any host path, and it loads everything from itself. The JSON is the same
   bytes `graph export` prints, with `<`, `>`, and `&` escaped so a title can't
-  break out of the page's script.
+  break out of the page's script. (#144)
 - `graph site [bundle-dir] --out <dir>` writes the `serve` view as a static
   site: `index.html` (the `--format html` page), `graph.json` (the bytes `serve`
   sends at `/graph.json`), and a `.okfctl-site` marker. It refuses an `--out`
   inside the bundle (symlinks resolved) and a non-empty directory without the
   marker; over an earlier export it rewrites its three files and leaves
-  anything else alone. The link graph guide shows publishing it.
+  anything else alone. The link graph guide shows publishing it. (#145)
 - The unknown-format error from `graph export` now lists all four formats.
   `serve`, `--format json`, and `--format dot` are byte-identical to v0.17.0.
 - `okfctl mcp serve [bundle-dir]` runs a read-only Model Context Protocol
@@ -46,6 +48,7 @@ tagged release, goreleaser generates the release notes from the commit log
   closing stdin exits 0 after the last reply is written. The guide
   [Connecting an MCP client](docs/guides/mcp.md) shows a real session. Built
   on the official Go SDK, `github.com/modelcontextprotocol/go-sdk` v1.9.1.
+  (#135)
 - A Go API: `github.com/cwest/okfctl/pkg/okf` lets a Go program load a bundle
   and run `Validate`, `ValidateWarnings`, `Lint`, `Analyze`, `BuildGraph`,
   `Search`, and `Neighborhood` with the code the matching okfctl commands run,
@@ -58,7 +61,7 @@ tagged release, goreleaser generates the release notes from the commit log
   marks it deprecated. `pkg/okf/api.txt` lists every exported name and field,
   and a test fails when the package and the file differ. The
   [Go guide](docs/guides/go-api.md) has a working example. CLI output doesn't
-  change.
+  change. (#137)
 
 ### Changed
 
@@ -78,6 +81,7 @@ tagged release, goreleaser generates the release notes from the commit log
   destination was resolved in full. Both sides now compare in the same
   resolved form, whether the destination is missing or an empty directory.
   `graph site --out` already resolved both paths this way and is unchanged.
+  (#355)
 
 ### Documentation
 
@@ -85,7 +89,13 @@ tagged release, goreleaser generates the release notes from the commit log
   `okfctl mcp serve`, on the official Go SDK, with five tools that call the
   functions the CLI and `/api/v1` already call and return the v1 envelope.
   It targets MCP revision 2026-07-28 and records the alternatives it
-  rejected. The server itself lands separately. (#135)
+  rejected. The server ships in this release as `okfctl mcp serve`, above.
+  (#135)
+- ADR 0010 sets what a release may change in the `pkg/okf` Go API: nothing
+  in a patch release, additions in a minor one, and a removal only after a
+  release that marks it deprecated. (#137)
+- The install page shows install runs recorded against the published
+  v0.17.0. (#349)
 
 ## [0.17.0] - 2026-12-21
 
@@ -1323,7 +1333,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/cwest/okfctl/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/cwest/okfctl/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/cwest/okfctl/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/cwest/okfctl/compare/v0.15.0...v0.15.1
