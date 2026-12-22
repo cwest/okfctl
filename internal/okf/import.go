@@ -281,11 +281,11 @@ func PlanImport(source, dest string, opts ImportOptions) (*ImportPlan, error) {
 	if !srcInfo.IsDir() {
 		return nil, fmt.Errorf("%w: %s is not a directory", ErrSourceNotFound, source)
 	}
-	srcReal, err := filepath.EvalSymlinks(source)
+	// Make source absolute before resolving it, as dest is: EvalSymlinks on a
+	// relative path never sees a symlink in the working directory, so the
+	// two sides would not compare in the same resolved form.
+	srcReal, err := resolvedRoot(source)
 	if err != nil {
-		return nil, err
-	}
-	if srcReal, err = filepath.Abs(srcReal); err != nil {
 		return nil, err
 	}
 	destAbs, err := filepath.Abs(dest)

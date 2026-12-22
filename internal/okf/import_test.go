@@ -679,6 +679,67 @@ func TestImport_PathRefusals(t *testing.T) {
 	}
 }
 
+// symlinkedCwd makes a work directory reached only through a symlink and
+// chdirs into it through the link, so os.Getwd (and filepath.Abs) report the
+// unresolved path, as a shell does under macOS's /tmp -> /private/tmp.
+func symlinkedCwd(t *testing.T) string {
+	t.Helper()
+	real := t.TempDir()
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(link)
+	return link
+}
+
+// A relative dest inside a relative source is refused when the working
+// directory is reached through a symlink: both sides must compare in the same
+// resolved form, whether dest is missing or an existing empty directory.
+func TestImport_DestInsideSourceUnderSymlinkedCwd(t *testing.T) {
+	symlinkedCwd(t)
+	writeImportTree(t, "notes", map[string]string{"a.md": "---\ntitle: A\n---\nhi\n"})
+
+	if _, err := PlanImport("notes", "notes/kb", ImportOptions{DefaultType: "Note"}); !errors.Is(err, ErrDestInsideSource) {
+		t.Errorf("missing dest inside source: err = %v, want ErrDestInsideSource", err)
+	}
+	if _, err := PlanImport("notes", "notes", ImportOptions{DefaultType: "Note"}); !errors.Is(err, ErrDestInsideSource) {
+		t.Errorf("dest == source: err = %v, want ErrDestInsideSource", err)
+	}
+	if err := os.Mkdir(filepath.Join("notes", "kb"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	before := fullTreeHash(t, "notes")
+	if _, err := PlanImport("notes", "notes/kb", ImportOptions{DefaultType: "Note"}); !errors.Is(err, ErrDestInsideSource) {
+		t.Errorf("existing empty dest inside source: err = %v, want ErrDestInsideSource", err)
+	}
+	if after := fullTreeHash(t, "notes"); after != before {
+		t.Fatal("a refused import changed the source")
+	}
+}
+
+// Negative control: a sibling dest under the same symlinked working directory
+// still plans and imports normally.
+func TestImport_SiblingDestUnderSymlinkedCwd(t *testing.T) {
+	pinImportClock(t)
+	symlinkedCwd(t)
+	writeImportTree(t, "notes", map[string]string{"a.md": "---\ntitle: A\n---\nhi\n"})
+	before := fullTreeHash(t, "notes")
+
+	plan := applyImport(t, "notes", "kb", ImportOptions{DefaultType: "Note"})
+	if !plan.Report.Written {
+		t.Error("import did not report written")
+	}
+	for _, f := range []string{"a.md", "index.md", "log.md"} {
+		if _, err := os.Stat(filepath.Join("kb", f)); err != nil {
+			t.Errorf("kb/%s: %v", f, err)
+		}
+	}
+	if after := fullTreeHash(t, "notes"); after != before {
+		t.Fatal("import changed the source")
+	}
+}
+
 // Two runs under one pinned clock write byte-identical trees.
 func TestImport_Deterministic(t *testing.T) {
 	pinImportClock(t)
@@ -720,6 +781,37 @@ func TestImport_RollbackOnFailure(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(parent); len(entries) != 0 {
 		t.Fatalf("rollback left %v under dest's parent", entries)
+	}
+}
+
+// PathWithin compares a relative root and p in the same resolved form when
+// the working directory is reached through a symlink (graph site --out).
+func TestPathWithin_SymlinkedCwd(t *testing.T) {
+	symlinkedCwd(t)
+	if err := os.MkdirAll(filepath.Join("bundle", "wine"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir("_site", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		p    string
+		want bool
+	}{
+		{"bundle", true},
+		{"bundle/_site", true},
+		{"bundle/wine", true},
+		{"_site", false},
+		{"_site/deeper", false},
+		{"bundle-sibling", false},
+	} {
+		got, err := PathWithin("bundle", tc.p)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.p, err)
+		}
+		if got != tc.want {
+			t.Errorf("PathWithin(bundle, %s) = %v, want %v", tc.p, got, tc.want)
+		}
 	}
 }
 

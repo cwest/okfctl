@@ -55,6 +55,17 @@ tagged release, goreleaser generates the release notes from the commit log
   `okf_semantic_search`; every response, status, and error message is
   byte-identical to v0.17.0.
 
+### Fixed
+
+- `bundle import` refuses a destination inside the source when the working
+  directory is reached through a symlink, such as `/tmp` on macOS. Before,
+  `okfctl bundle import notes notes/kb --write` run there wrote the bundle
+  into the tree it read, because the source path was resolved before it was
+  made absolute and so kept the unresolved working directory, while the
+  destination was resolved in full. Both sides now compare in the same
+  resolved form, whether the destination is missing or an empty directory.
+  `graph site --out` already resolved both paths this way and is unchanged.
+
 ### Documentation
 
 - ADR 0009 decides that okfctl ships a read-only MCP server over stdio,
