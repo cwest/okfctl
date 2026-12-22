@@ -777,6 +777,59 @@ $ okfctl log show diary
 ```
 
 
+## okfctl mcp
+
+Serve a bundle to MCP clients over stdio
+
+mcp holds okfctl's Model Context Protocol commands. serve runs a read-only MCP server over stdio for one bundle, so a client whose only extension point is MCP can search the bundle, read its link graph, see lint findings, and get corpus stats.
+
+
+### okfctl mcp serve
+
+Run a read-only MCP server over stdio for one bundle
+
+serve runs a Model Context Protocol server for the bundle in bundle-dir (the current directory when omitted). An MCP client starts it as a command and talks to it over stdin and stdout; stdout carries protocol messages only, and notes and logs go to stderr. Closing stdin stops it, with exit status 0.
+
+It offers these tools, each answering exactly what the matching command prints for the bundle as it is at the moment of the call:
+
+    okf_graph            okfctl graph export --format json
+    okf_lint             okfctl lint --format json
+    okf_search           okfctl search --format json, with query and field
+    okf_stats            GET /api/v1/stats from okfctl-api
+    okf_semantic_search  GET /api/v1/search from okfctl-api; only with --embedder
+
+okf_graph, okf_lint, and okf_search declare the JSON Schema okfctl schema show prints for their command. A failure the command would print as an error envelope comes back as a tool error carrying that envelope.
+
+okf_semantic_search reads the index okfctl-search index build writes, so `--embedder` must name the embedder that built it. Without `--embedder` the tool isn't offered.
+
+It never edits a file. It speaks MCP revision 2026-07-28 and the earlier revisions a client negotiates with initialize. The guide at https://okfctl.dev/guides/mcp/ shows how to connect a client.
+
+```
+okfctl mcp serve [bundle-dir] [flags]
+```
+
+Example:
+
+```
+# Serve the bundle in the current directory
+okfctl mcp serve
+
+# Serve a bundle elsewhere, with semantic search over its index
+okfctl mcp serve --embedder hash ./mykb
+
+# A client config entry: the command and its arguments
+{"command": "okfctl", "args": ["mcp", "serve", "/path/to/mykb"]}
+```
+
+Flags:
+
+```
+      --embedder string     offer okf_semantic_search, encoding queries with this embedder: hash or model2vec; it must be the one the index was built with
+      --model-path string   model2vec model directory (overrides the model_path config key)
+      --no-ignore           walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+```
+
+
 ## okfctl migrate
 
 Upgrade a v0.1 or v0.2 bundle to OKF v0.3: plan, preview, apply

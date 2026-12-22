@@ -183,6 +183,7 @@ To explore what you've made:
 | [`search`](docs/commands/README.md#okfctl-search) | Find nodes by text, in one bundle or several at once, or by how close they sit in the link graph. |
 | [`graph`](docs/commands/README.md#okfctl-graph) | Export the link graph as JSON, Graphviz `dot`, GraphML, or one self-contained HTML page (`export`), or write the `serve` page as a static site (`site`). |
 | [`serve`](docs/commands/README.md#okfctl-serve) | Browse the bundle as an interactive graph in your browser. |
+| [`mcp`](docs/commands/README.md#okfctl-mcp) | Serve the bundle to an MCP client over stdio, read-only (`serve`). |
 
 Everything else:
 
@@ -232,6 +233,17 @@ The manifest has no version field. The release tag is the version, and
 
 The [agent skills guide](docs/guides/agent-skills.md) lists the four, with an
 example of an agent using one to check a bundle.
+
+### Connect an MCP client
+
+A client whose only way to reach a tool is the
+[Model Context Protocol](https://modelcontextprotocol.io) can start
+`okfctl mcp serve <bundle-dir>` as a command and talk to it over stdio. It's a
+read-only server: its tools search the bundle, read the link graph, list lint
+findings with rule IDs, and report corpus stats, each answering exactly what
+the matching okfctl command prints. Add `--embedder` to offer semantic search
+over the index `okfctl-search` builds. The [MCP guide](docs/guides/mcp.md)
+shows a client config entry and a real session.
 
 ## Learn more
 

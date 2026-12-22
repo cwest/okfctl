@@ -31,42 +31,13 @@ import (
 
 	"github.com/cwest/okfctl/internal/clock"
 	"github.com/cwest/okfctl/internal/okf"
-	"github.com/cwest/okfctl/internal/okfconfig"
 	"github.com/cwest/okfctl/internal/search"
 	"github.com/spf13/cobra"
 )
 
-// resolveEmbedder returns the embedder named by --embedder. "hash" is the
-// zero-config offline default; "model2vec" loads a real static model from a
-// local directory resolved flag-first, then config (`okfctl config set
-// model_path`). okfctl never downloads a model at runtime, so an unset path is
-// a clear, actionable error rather than a silent fallback to hash — a query
-// answered by the wrong embedder is worse than one that refuses to run.
-func resolveEmbedder(name, modelPath string) (search.Embedder, error) {
-	switch name {
-	case "hash":
-		return search.NewHashEmbedder(), nil
-	case "model2vec":
-		dir := modelPath
-		if dir == "" {
-			cfg, err := okfconfig.Load()
-			if err != nil {
-				return nil, fmt.Errorf("reading okfctl config: %w", err)
-			}
-			dir = cfg["model_path"]
-		}
-		if dir == "" {
-			return nil, fmt.Errorf("--embedder model2vec needs a local model directory: run `okfctl config set model_path <dir>` or pass --model-path <dir>")
-		}
-		e, err := search.LoadModel2VecEmbedder(dir)
-		if err != nil {
-			return nil, fmt.Errorf("loading model2vec model from %s: %w", dir, err)
-		}
-		return e, nil
-	default:
-		return nil, fmt.Errorf("unknown embedder %q (available: hash, model2vec)", name)
-	}
-}
+// resolveEmbedder is search.ResolveEmbedder, the resolver okfctl-search shares
+// with okfctl-api and okfctl mcp serve.
+var resolveEmbedder = search.ResolveEmbedder
 
 func indexPath(bundleDir string) string {
 	return filepath.Join(bundleDir, ".okfctl", "index.db")

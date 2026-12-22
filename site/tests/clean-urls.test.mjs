@@ -51,6 +51,7 @@ const CLEAN_ROUTES = [
   "guides/remote-sources",
   "guides/plugins",
   "guides/agent-skills",
+  "guides/mcp",
   "reference/commands",
   "reference/okfctl-search",
   "reference/rules",

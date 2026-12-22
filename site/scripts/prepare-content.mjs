@@ -289,6 +289,14 @@ export const pages = [
     description: "Install okfctl's four agent skills in any Agent Plugins client so an AI agent authors, checks, migrates, and searches OKF bundles with the right okfctl commands.",
   },
   {
+    src: "guides/mcp.md",
+    section: "Guides",
+    out: "guides/mcp.md",
+    title: "Connecting an MCP client",
+    sidebarLabel: "MCP server",
+    description: "Run okfctl mcp serve so an MCP client can search an OKF bundle, read its link graph, see lint findings, and get stats, each answer exactly what the okfctl command prints.",
+  },
+  {
     // THE anti-drift page. Consumed verbatim from the CI-proven generated file.
     src: "commands/README.md",
     section: "Reference",
