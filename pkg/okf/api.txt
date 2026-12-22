@@ -1,0 +1,186 @@
+package okf // import "github.com/cwest/okfctl/pkg/okf"
+
+const FieldAny SearchField = ""
+const FieldBody SearchField = "body"
+const FieldTag SearchField = "tag"
+const FieldTitle SearchField = "title"
+const FieldType SearchField = "type"
+
+func Analyze(b *Bundle, opts AnalyzeOptions) AnalyzeReport
+func BuildGraph(b *Bundle) Graph
+func DefaultAnalyzeOptions() AnalyzeOptions
+func Lint(b *Bundle, opts LintOptions) []LintFinding
+func Load(root string, opts ...LoadOption) (*Bundle, error)
+func Neighborhood(b *Bundle, start string, depth int) (results []NeighborResult, ok bool)
+func OptionalLintChecks() []string
+func Search(b *Bundle, query string, field SearchField) []SearchResult
+func Validate(b *Bundle) []Finding
+func ValidateWarnings(b *Bundle) []Finding
+func WithNoIgnore() LoadOption
+
+type AgingNode = github.com/cwest/okfctl/internal/okf.AgingNode
+	struct
+	field Path string `json:"path"`
+	field AgeDays *int `json:"age_days"`
+	field Basis string `json:"basis"`
+type AnalyzeNodeRef = github.com/cwest/okfctl/internal/okf.AnalyzeNodeRef
+	struct
+	field Path string `json:"path"`
+type AnalyzeOptions = github.com/cwest/okfctl/internal/okf.AnalyzeOptions
+	struct
+	field AgingDays int
+	field TimeSensitiveFraction float64
+	field ThinLines int
+	field ClusterMin int
+	field CoverageThreshold int
+type AnalyzeReport = github.com/cwest/okfctl/internal/okf.AnalyzeReport
+	struct
+	field Summary AnalyzeSummary `json:"summary"`
+	field Coverage CoverageReport `json:"coverage_gaps"`
+	field Epistemic EpistemicReport `json:"epistemic"`
+	field Lifecycle LifecycleReport `json:"lifecycle"`
+	field Freshness FreshnessReport `json:"freshness"`
+	field Connectivity ConnectivityReport `json:"connectivity"`
+	field Clusters []ClusterFinding `json:"clusters"`
+	field Structure StructureReport `json:"structure"`
+type AnalyzeSummary = github.com/cwest/okfctl/internal/okf.AnalyzeSummary
+	struct
+	field Nodes int `json:"nodes"`
+	field TotalInternalLinks int `json:"total_internal_links"`
+	field AgingThresholdDays int `json:"aging_threshold_days"`
+	field StaleThresholdDays int `json:"stale_threshold_days"`
+type Bundle
+	struct
+	method (*Bundle) DeclaredOkfVersion() string
+	method (*Bundle) EscapedSymlinks() []string
+	method (*Bundle) OkfVersion() string
+	method (*Bundle) Root() string
+	method (*Bundle) SkippedDirs() []string
+type ClusterFinding = github.com/cwest/okfctl/internal/okf.ClusterFinding
+	struct
+	field Tag string `json:"tag"`
+	field Nodes []string `json:"nodes"`
+type ConnectivityReport = github.com/cwest/okfctl/internal/okf.ConnectivityReport
+	struct
+	field Orphans []AnalyzeNodeRef `json:"orphans"`
+	field WeaklyLinked []WeaklyLinked `json:"weakly_linked"`
+type CoverageReport = github.com/cwest/okfctl/internal/okf.CoverageReport
+	struct
+	field DanglingLinks []DanglingLink `json:"dangling_links"`
+	field ThinNodes []ThinNode `json:"thin_nodes"`
+	field Uncited []AnalyzeNodeRef `json:"uncited"`
+	field SingleCitation []AnalyzeNodeRef `json:"single_citation"`
+	field KnownGaps []string `json:"known_gaps"`
+type DanglingLink = github.com/cwest/okfctl/internal/okf.DanglingLink
+	struct
+	field From string `json:"from"`
+	field Target string `json:"target"`
+	field Field string `json:"field,omitempty"`
+type DuplicateGroup = github.com/cwest/okfctl/internal/okf.DuplicateGroup
+	struct
+	field Members []string `json:"members"`
+type EpistemicCount = github.com/cwest/okfctl/internal/okf.EpistemicCount
+	struct
+	field Value string `json:"value"`
+	field Count int `json:"count"`
+type EpistemicReport = github.com/cwest/okfctl/internal/okf.EpistemicReport
+	struct
+	field Distribution []EpistemicCount `json:"distribution"`
+	field Untagged int `json:"untagged"`
+type Finding = github.com/cwest/okfctl/internal/okf.Finding
+	struct
+	field Path string
+	field Message string
+type FreshnessReport = github.com/cwest/okfctl/internal/okf.FreshnessReport
+	struct
+	field StaleAfter []StaleAfterNode `json:"stale_after"`
+	field Aging []AgingNode `json:"aging"`
+	field Stale []AgingNode `json:"stale"`
+	field TimeSensitive []TimeSensitiveNode `json:"time_sensitive"`
+type Graph = github.com/cwest/okfctl/internal/okf.Graph
+	struct
+	field Nodes []GraphNode `json:"nodes"`
+	field Edges []GraphEdge `json:"edges"`
+type GraphEdge = github.com/cwest/okfctl/internal/okf.GraphEdge
+	struct
+	field From string `json:"from"`
+	field To string `json:"to"`
+type GraphNode = github.com/cwest/okfctl/internal/okf.GraphNode
+	struct
+	field Path string `json:"path"`
+	field Title string `json:"title"`
+	field Type string `json:"type"`
+	field Neighborhood string `json:"neighborhood"`
+	field Orphan bool `json:"orphan"`
+type LifecycleNode = github.com/cwest/okfctl/internal/okf.LifecycleNode
+	struct
+	field Path string `json:"path"`
+	field Status string `json:"status"`
+	field Known bool `json:"known"`
+	field SupersededBy string `json:"superseded_by,omitempty"`
+type LifecycleReport = github.com/cwest/okfctl/internal/okf.LifecycleReport
+	struct
+	field Distribution []StatusCount `json:"distribution"`
+	field NotCurrent []LifecycleNode `json:"not_current"`
+type LintFinding = github.com/cwest/okfctl/internal/okf.LintFinding
+	struct
+	field Check string `json:"check"`
+	field RuleID string `json:"-"`
+	field Path string `json:"path"`
+	field Message string `json:"message"`
+	field From string `json:"from,omitempty"`
+	field To string `json:"to,omitempty"`
+type LintOptions = github.com/cwest/okfctl/internal/okf.LintOptions
+	struct
+	field CoverageThreshold int
+	field Checks []string
+type LoadOption = github.com/cwest/okfctl/internal/okf.LoadOption
+	func(*loadConfig)
+type NeighborResult = github.com/cwest/okfctl/internal/okf.NeighborResult
+	struct
+	field Path string `json:"path"`
+	field Title string `json:"title"`
+	field Type string `json:"type"`
+	field Neighborhood string `json:"neighborhood"`
+	field Depth int `json:"depth"`
+type SearchField = github.com/cwest/okfctl/internal/okf.SearchField
+	string
+type SearchResult = github.com/cwest/okfctl/internal/okf.SearchResult
+	struct
+	field Path string `json:"path"`
+	field Title string `json:"title"`
+	field Type string `json:"type"`
+	field Neighborhood string `json:"neighborhood"`
+	field MatchedOn []string `json:"matched_on"`
+type SlugPair = github.com/cwest/okfctl/internal/okf.SlugPair
+	struct
+	field A string `json:"a"`
+	field B string `json:"b"`
+type StaleAfterNode = github.com/cwest/okfctl/internal/okf.StaleAfterNode
+	struct
+	field Path string `json:"path"`
+	field StaleAfter string `json:"stale_after"`
+	field Malformed bool `json:"malformed"`
+type StatusCount = github.com/cwest/okfctl/internal/okf.StatusCount
+	struct
+	field Value string `json:"value"`
+	field Count int `json:"count"`
+	field Known bool `json:"known"`
+type StructureReport = github.com/cwest/okfctl/internal/okf.StructureReport
+	struct
+	field DuplicateTitles []DuplicateGroup `json:"duplicate_titles"`
+	field NearDuplicateSlugs []SlugPair `json:"near_duplicate_slugs"`
+type ThinNode = github.com/cwest/okfctl/internal/okf.ThinNode
+	struct
+	field Path string `json:"path"`
+	field BodyLines int `json:"body_lines"`
+type TimeSensitiveNode = github.com/cwest/okfctl/internal/okf.TimeSensitiveNode
+	struct
+	field Path string `json:"path"`
+	field AgeDays *int `json:"age_days"`
+	field Markers []string `json:"markers"`
+type WeaklyLinked = github.com/cwest/okfctl/internal/okf.WeaklyLinked
+	struct
+	field Path string `json:"path"`
+	field In int `json:"in"`
+	field Out int `json:"out"`

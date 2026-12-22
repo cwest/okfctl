@@ -110,6 +110,7 @@ const LIVE_SIDEBAR = {
     "guides/search",
     "guides/graph",
     "guides/machine-output",
+    "guides/go-api",
     "guides/migrating",
     "guides/versions",
     "guides/remote-sources",

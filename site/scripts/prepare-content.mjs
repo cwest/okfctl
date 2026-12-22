@@ -252,6 +252,14 @@ export const pages = [
     description: "Read okfctl's lint, analyze, search, eval transparency, node verify, and bundle import results from a script as one versioned JSON envelope, with error codes to branch on when a command fails.",
   },
   {
+    src: "guides/go-api.md",
+    section: "Guides",
+    out: "guides/go-api.md",
+    title: "Using okfctl from Go",
+    sidebarLabel: "Go API",
+    description: "Import github.com/cwest/okfctl/pkg/okf to load, validate, lint, analyze, graph, and search an OKF bundle from a Go program with the code okfctl runs, and see what each release may change.",
+  },
+  {
     src: "guides/migrating.md",
     section: "Guides",
     out: "guides/migrating.md",

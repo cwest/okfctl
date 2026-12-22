@@ -18,7 +18,8 @@
 // rule reference, docs/commands/rules.md, from the registry in internal/okf.
 // It also regenerates the JSON Schemas for okfctl's JSON output under
 // site/public/schemas/v1/, from the Go types each command prints
-// (refdocs.TestSchemas_NoDrift guards them). The list of binaries is
+// (refdocs.TestSchemas_NoDrift guards them), and pkg/okf/api.txt, the public
+// Go API listing (pkg/okf TestAPISurface_NoDrift guards it, ADR 0010). The list of binaries is
 // read from .goreleaser.yaml (builds[].binary), so a new bundled plugin gets a
 // reference the first time gendocs runs after it is added to the release. Each
 // committed file is validated against a fresh render by
@@ -41,6 +42,7 @@ import (
 	"runtime"
 	"sort"
 
+	"github.com/cwest/okfctl/internal/apisurface"
 	"github.com/cwest/okfctl/internal/refdocs"
 )
 
@@ -74,6 +76,18 @@ func main() {
 		fail(err)
 	}
 	fmt.Println("wrote", rules)
+	api, leaks, err := apisurface.Package(apisurface.FacadePath, apisurface.InnerPath, root)
+	if err != nil {
+		fail(err)
+	}
+	if len(leaks) != 0 {
+		fail(fmt.Errorf("pkg/okf reaches internal/okf types it gives no alias: %v (ADR 0010)", leaks))
+	}
+	apiOut := filepath.Join(root, apisurface.FacadeFile)
+	if err := os.WriteFile(apiOut, []byte(api), 0o644); err != nil { //nolint:gosec // G306: shareable generated API listing
+		fail(err)
+	}
+	fmt.Println("wrote", apiOut)
 	schemas, err := refdocs.SchemaFiles()
 	if err != nil {
 		fail(err)

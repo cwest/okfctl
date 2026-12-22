@@ -47,6 +47,7 @@ const CLEAN_ROUTES = [
   "guides/search",
   "guides/graph",
   "guides/machine-output",
+  "guides/go-api",
   "guides/migrating",
   "guides/remote-sources",
   "guides/plugins",

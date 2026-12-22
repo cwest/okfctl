@@ -46,6 +46,19 @@ tagged release, goreleaser generates the release notes from the commit log
   closing stdin exits 0 after the last reply is written. The guide
   [Connecting an MCP client](docs/guides/mcp.md) shows a real session. Built
   on the official Go SDK, `github.com/modelcontextprotocol/go-sdk` v1.9.1.
+- A Go API: `github.com/cwest/okfctl/pkg/okf` lets a Go program load a bundle
+  and run `Validate`, `ValidateWarnings`, `Lint`, `Analyze`, `BuildGraph`,
+  `Search`, and `Neighborhood` with the code the matching okfctl commands run,
+  and get their results as Go values instead of parsing output. The package
+  only reads; nothing in it writes to a bundle. The result types carry the
+  JSON tags the commands print, so a marshaled `Graph` is the bytes
+  `graph export --format json` writes. [ADR 0010](docs/adr/0010-public-go-api.md)
+  sets what a release may change: a patch release changes nothing, a minor
+  release may add, and a removal or change comes only after one release that
+  marks it deprecated. `pkg/okf/api.txt` lists every exported name and field,
+  and a test fails when the package and the file differ. The
+  [Go guide](docs/guides/go-api.md) has a working example. CLI output doesn't
+  change.
 
 ### Changed
 
