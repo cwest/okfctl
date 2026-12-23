@@ -54,7 +54,7 @@ Flags:
       --cluster-min int                 min nodes sharing a tag to flag a synthesis cluster (default 3)
       --coverage-threshold int          min distinct nodes mentioning a term to report a coverage gap (default 3)
       --format string                   output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
-      --no-ignore                       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --no-ignore[=true|false]          walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --thin-lines int                  body line count below which a node is thin (default 15)
       --time-sensitive-fraction float   flag a time-sensitive node once its age >= fraction*aging-days (default 0.5); undated marked nodes are always flagged
 ```
@@ -131,12 +131,12 @@ Next:
 Flags:
 
 ```
-      --copy-assets           also copy non-Markdown files, such as images, keeping their paths
-      --default-type string   type for a file no rule matches (no default: such a file is listed, not imported)
-      --format string         output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
-      --no-ignore             also import vendored and build directories (node_modules, venv, dist, ...) skipped by default; hidden directories are never imported
-      --type-map file         YAML file of ordered pattern: Type rules; the first pattern matching a file's path gives its type
-      --write                 write the bundle (without it, import is a dry run that writes nothing)
+      --copy-assets[=true|false]   also copy non-Markdown files, such as images, keeping their paths
+      --default-type string        type for a file no rule matches (no default: such a file is listed, not imported)
+      --format string              output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --no-ignore[=true|false]     also import vendored and build directories (node_modules, venv, dist, ...) skipped by default; hidden directories are never imported
+      --type-map file              YAML file of ordered pattern: Type rules; the first pattern matching a file's path gives its type
+      --write[=true|false]         write the bundle (without it, import is a dry run that writes nothing)
 ```
 
 
@@ -356,11 +356,11 @@ okfctl eval sample --changed-since origin/main ./mykb
 Flags:
 
 ```
-      --changed-since string   sample only nodes changed since this git ref (e.g. origin/main)
-      --format string          output format: json (machine eval-set) or md (human worksheet) (default "json")
-      --no-ignore              walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --sample int             size of a deterministic random sample (ignored when --changed-since is set)
-      --seed int               seed for reproducible --sample selection (default: a fixed seed)
+      --changed-since string     sample only nodes changed since this git ref (e.g. origin/main)
+      --format string            output format: json (machine eval-set) or md (human worksheet) (default "json")
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --sample int               size of a deterministic random sample (ignored when --changed-since is set)
+      --seed int                 seed for reproducible --sample selection (default: a fixed seed)
 ```
 
 
@@ -406,8 +406,8 @@ Flags:
 ```
       --format string                output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
       --grade-vocabulary-floor int   min nodes carrying a grade value for it to count as corpus vocabulary (default 2)
-      --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --strict                       exit non-zero if there are any findings (default: advisory, exit 0)
+      --no-ignore[=true|false]       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --strict[=true|false]          exit non-zero if there are any findings (default: advisory, exit 0)
 ```
 
 
@@ -452,8 +452,8 @@ okfctl graph export --format html ./mykb > graph.html
 Flags:
 
 ```
-      --format string   output format: json, dot, graphml, or html (default "json")
-      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --format string            output format: json, dot, graphml, or html (default "json")
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -491,8 +491,8 @@ open /tmp/mykb-site/index.html
 Flags:
 
 ```
-      --no-ignore    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --out string   directory to write the site to (required)
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --out string               directory to write the site to (required)
 ```
 
 
@@ -548,11 +548,11 @@ okf_version: "0.3"
 Flags:
 
 ```
-      --no-ignore                walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --no-shape                 omit the subdirectory shape suffix (concept count, types, shared tags, subtree total)
-      --overwrite-hand-written   also rewrite (or remove) index.md files okfctl did not generate; the bundle-root frontmatter and H1 are still kept
-      --shape-tag-max int        cap the shared-tag list at this many tags (most-shared-first, ellipsis on truncation) (default 12)
-      --shape-tag-min int        a shared tag prints only when at least this many of a directory's own concepts carry it (default 2)
+      --no-ignore[=true|false]                walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --no-shape[=true|false]                 omit the subdirectory shape suffix (concept count, types, shared tags, subtree total)
+      --overwrite-hand-written[=true|false]   also rewrite (or remove) index.md files okfctl did not generate; the bundle-root frontmatter and H1 are still kept
+      --shape-tag-max int                     cap the shared-tag list at this many tags (most-shared-first, ellipsis on truncation) (default 12)
+      --shape-tag-min int                     a shared tag prints only when at least this many of a directory's own concepts carry it (default 2)
 ```
 
 
@@ -591,10 +591,10 @@ OK: index.md is current
 Flags:
 
 ```
-      --no-ignore           walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --no-shape            omit the subdirectory shape suffix (concept count, types, shared tags, subtree total)
-      --shape-tag-max int   cap the shared-tag list at this many tags (most-shared-first, ellipsis on truncation) (default 12)
-      --shape-tag-min int   a shared tag prints only when at least this many of a directory's own concepts carry it (default 2)
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --no-shape[=true|false]    omit the subdirectory shape suffix (concept count, types, shared tags, subtree total)
+      --shape-tag-max int        cap the shared-tag list at this many tags (most-shared-first, ellipsis on truncation) (default 12)
+      --shape-tag-min int        a shared tag prints only when at least this many of a directory's own concepts carry it (default 2)
 ```
 
 
@@ -695,11 +695,11 @@ Flags:
       --ignore-rules stringArray     drop findings whose rule ID matches this glob from every output format (repeatable; same glob syntax as --strict-rules)
       --isolation-floor float        score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)
       --min-backlinks int            with --since, flag each node added since the ref that fewer than N other nodes link to
-      --no-ignore                    walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --semantic                     also run similarity checks against the index built by 'okfctl-search index build'
+      --no-ignore[=true|false]       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --semantic[=true|false]        also run similarity checks against the index built by 'okfctl-search index build'
       --similarity-threshold float   cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)
       --since string                 report only findings on nodes added or modified since this git ref (e.g. origin/main)
-      --strict                       exit non-zero if there are any findings (default: advisory, exit 0)
+      --strict[=true|false]          exit non-zero if there are any findings (default: advisory, exit 0)
       --strict-rules stringArray     exit non-zero if any finding's rule ID matches this glob, such as okf/link/* (repeatable; * stays within one segment, ** crosses /)
 ```
 
@@ -824,9 +824,9 @@ okfctl mcp serve --embedder hash ./mykb
 Flags:
 
 ```
-      --embedder string     offer okf_semantic_search, encoding queries with this embedder: hash or model2vec; it must be the one the index was built with
-      --model-path string   model2vec model directory (overrides the model_path config key)
-      --no-ignore           walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --embedder string          offer okf_semantic_search, encoding queries with this embedder: hash or model2vec; it must be the one the index was built with
+      --model-path string        model2vec model directory (overrides the model_path config key)
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -865,12 +865,12 @@ okfctl migrate ./mykb --plan migrate-plan.json --resolve migrate-plan.json
 Flags:
 
 ```
-      --apply                 phase 2: read the plan and apply it (default is phase 1: plan only)
-      --dry-run               with --apply: write nothing; print the diff the real apply would write
-      --force-declare         phase 1: declare v0.3 even while prose-citation or missing-actor items remain (okfctl then stops reading them the v0.2 way)
-      --generated-by string   actor (who or what made the change) recorded as generated.by for each timestamp rename
-      --plan string           migration plan file (written in phase 1, read in phase 2) (default "migrate-plan.json")
-      --resolve string        phase 1: plan file whose prose-citation items carry a resource (and optional title) to convert those entries with; may be the --plan file itself
+      --apply[=true|false]           phase 2: read the plan and apply it (default is phase 1: plan only)
+      --dry-run[=true|false]         with --apply: write nothing; print the diff the real apply would write
+      --force-declare[=true|false]   phase 1: declare v0.3 even while prose-citation or missing-actor items remain (okfctl then stops reading them the v0.2 way)
+      --generated-by string          actor (who or what made the change) recorded as generated.by for each timestamp rename
+      --plan string                  migration plan file (written in phase 1, read in phase 2) (default "migrate-plan.json")
+      --resolve string               phase 1: plan file whose prose-citation items carry a resource (and optional title) to convert those entries with; may be the --plan file itself
 ```
 
 
@@ -934,11 +934,11 @@ type: Concept
 Flags:
 
 ```
-      --body-file string     replace the body with this file's content (- reads standard input); no editor runs
-      --bundle string        bundle directory to operate on (default ".")
-      --no-ignore            walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --set stringArray      set a frontmatter field, key=value (repeatable); no editor runs
-      --source stringArray   add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable); no editor runs
+      --body-file string         replace the body with this file's content (- reads standard input); no editor runs
+      --bundle string            bundle directory to operate on (default ".")
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --set stringArray          set a frontmatter field, key=value (repeatable); no editor runs
+      --source stringArray       add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable); no editor runs
 ```
 
 
@@ -1018,9 +1018,9 @@ Oak barrels add [tannin](tannins.md).
 Flags:
 
 ```
-      --bundle string   bundle directory to operate on (default ".")
-      --dry-run         print the plan without touching disk
-      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --bundle string            bundle directory to operate on (default ".")
+      --dry-run[=true|false]     print the plan without touching disk
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -1088,14 +1088,14 @@ sources:
 Flags:
 
 ```
-      --body-file string        use this file's content as the body (- reads standard input)
-      --bundle string           bundle directory to operate on (default ".")
-      --no-ignore               walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --set stringArray         set a frontmatter field, key=value (repeatable); tags and aliases take a list
-      --source stringArray      add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable)
-      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key
-      --title string            title for the new node (omitted from frontmatter when empty)
-      --type string             type to assign the new node (required; any non-empty value)
+      --body-file string         use this file's content as the body (- reads standard input)
+      --bundle string            bundle directory to operate on (default ".")
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --set stringArray          set a frontmatter field, key=value (repeatable); tags and aliases take a list
+      --source stringArray       add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable)
+      --templates-from string    resolve type templates from this bundle directory, overriding the .okf templates key
+      --title string             title for the new node (omitted from frontmatter when empty)
+      --type string              type to assign the new node (required; any non-empty value)
 ```
 
 
@@ -1143,9 +1143,9 @@ OK: bundle conforms to the OKF spec floor
 Flags:
 
 ```
-      --dry-run       list what would change and exit 0 without writing
-      --name string   basename for every promoted concept file (default: the directory name)
-      --no-ignore     walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --dry-run[=true|false]     list what would change and exit 0 without writing
+      --name string              basename for every promoted concept file (default: the directory name)
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -1190,9 +1190,9 @@ OK: bundle conforms to the OKF spec floor
 Flags:
 
 ```
-      --dry-run     list what would change and exit 0 without writing
-      --no-ignore   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --yes         refresh even when a single commit dominates the plan (overrides the bulk-commit guard)
+      --dry-run[=true|false]     list what would change and exit 0 without writing
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --yes[=true|false]         refresh even when a single commit dominates the plan (overrides the bulk-commit guard)
 ```
 
 
@@ -1233,9 +1233,9 @@ Removed oak.md
 Flags:
 
 ```
-      --bundle string   bundle directory to operate on (default ".")
-      --dry-run         print the plan without touching disk
-      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --bundle string            bundle directory to operate on (default ".")
+      --dry-run[=true|false]     print the plan without touching disk
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -1329,14 +1329,14 @@ skip tannin.md: human:alice verified it at <TIMESTAMP>, less than 24 hours ago (
 Flags:
 
 ```
-      --all             verify every concept node in the bundle (prints a plan unless --write)
-      --bundle string   bundle directory to operate on (default ".")
-      --by string       actor who checked the content, such as human:alice (required; human: gives human-reviewed, any other actor machine-confirmed)
-      --force           verify again a node the same actor verified less than 24 hours ago
-      --format string   output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
-      --no-ignore       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --write           write a multi-node run; without it two or more nodes only print the plan
-      --yes             write even when the run stamps 10 or more nodes and at least half the bundle
+      --all[=true|false]         verify every concept node in the bundle (prints a plan unless --write)
+      --bundle string            bundle directory to operate on (default ".")
+      --by string                actor who checked the content, such as human:alice (required; human: gives human-reviewed, any other actor machine-confirmed)
+      --force[=true|false]       verify again a node the same actor verified less than 24 hours ago
+      --format string            output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --write[=true|false]       write a multi-node run; without it two or more nodes only print the plan
+      --yes[=true|false]         write even when the run stamps 10 or more nodes and at least half the bundle
 ```
 
 
@@ -1539,7 +1539,7 @@ okfctl schema show --all
 Flags:
 
 ```
-      --all   print every command's schema as one document
+      --all[=true|false]   print every command's schema as one document
 ```
 
 
@@ -1583,11 +1583,11 @@ okfctl search --format json revenue ./mykb
 Flags:
 
 ```
-      --depth int          neighborhood traversal depth (hops) (default 1)
-      --field string       lexical match fields: any|title|tag|type|body (default "any")
-      --format string      output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
-      --neighbors string   graph mode: node path to traverse from
-      --no-ignore          walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --depth int                neighborhood traversal depth (hops) (default 1)
+      --field string             lexical match fields: any|title|tag|type|body (default "any")
+      --format string            output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --neighbors string         graph mode: node path to traverse from
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 
@@ -1732,10 +1732,10 @@ okfctl validate --templates --templates-from ../okf-type-templates ./mykb
 Flags:
 
 ```
-      --no-ignore               walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --strict                  exit non-zero on any drift (git drift and, with --templates, template drift); default: advisory, exit 0
-      --templates               also run the opt-in type-template overlay, reporting drift as warnings
-      --templates-from string   resolve type templates from this bundle directory, overriding the .okf templates key
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --strict[=true|false]      exit non-zero on any drift (git drift and, with --templates, template drift); default: advisory, exit 0
+      --templates[=true|false]   also run the opt-in type-template overlay, reporting drift as warnings
+      --templates-from string    resolve type templates from this bundle directory, overriding the .okf templates key
 ```
 
 
