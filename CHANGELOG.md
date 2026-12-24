@@ -50,6 +50,17 @@ tagged release, goreleaser generates the release notes from the commit log
   32 KB, a p90 of 51 KB, and a maximum of 73 KB, with none over 100 KB. Calls
   without the new arguments answer as before. ADR 0009 records the
   amendment. (#359)
+- `node show` takes `--limit N` and `--offset O` to print a large node's body a
+  part at a time, and `okf_node` takes `limit` and `offset`, passed as those
+  flags. The frontmatter always prints whole, and a cut never splits a UTF-8
+  character. With either flag, `--format json` adds `body_bytes`, `truncated`,
+  and, when more remains, `next_offset`; in text a note on stderr names the
+  next offset. Neither has a default, so output without them is unchanged. On
+  the real corpus, the 772,109-byte `ecosystem-watch/release-watch.md` returned
+  a 1,584,467-byte `okf_node` reply. With `limit` 20000 it reads in 38 replies
+  of at most 81,126 bytes, and the parts join back into the body byte for byte.
+  `limit` bounds the body only: the reply still carries the whole frontmatter
+  twice, which is 15,951 bytes of JSON on that node.
 
 ### Changed
 

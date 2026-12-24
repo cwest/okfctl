@@ -120,6 +120,24 @@
         },
         "body": {
           "type": "string"
+        },
+        "body_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "truncated": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "next_offset": {
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [

@@ -93,6 +93,20 @@ $ okfctl node show wine/tannin --bundle cellar --format json | jq -c '.data | [.
 ["wine/tannin.md","Concept","Tannin","# Tannin\n\nThe drying grip in red wine.\n"]
 ```
 
+A long node can be read a part at a time. `--limit` caps the body at that many
+bytes, and `--offset` says where to start. The path, type, and frontmatter
+always print whole. In JSON, `data` also says how big the body is and where
+the next part starts:
+
+```text
+$ okfctl node show wine/tannin --bundle cellar --format json --limit 9 | jq -c '.data | [.body, .body_bytes, .truncated, .next_offset]'
+["# Tannin\n",39,true,9]
+$ okfctl node show wine/tannin --bundle cellar --format json --offset 9 | jq -c '.data | [.body, .truncated]'
+["\nThe drying grip in red wine.\n",false]
+```
+
+Without either flag, `show` prints the whole body, as it always has.
+
 `show` reads only inside the bundle, as the spec says a reader must. A path
 that starts with `/`, climbs out with `..`, or goes through a symlink that
 leads outside the bundle exits 1, and nothing out there is read:

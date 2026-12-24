@@ -51,7 +51,8 @@ edit. Closing stdin stops the server, with exit status 0.
 `body`) to narrow it. Instead of `query` it can take `neighbors`, a node path,
 and `depth`, to find the nodes within that many links of the node. `limit`
 caps either kind of answer. `okf_node` takes `path`, the node's path from the
-bundle root, such as `wine/oak.md`; the `.md` is optional. So an agent can
+bundle root, such as `wine/oak.md`; the `.md` is optional. It also takes
+`offset` and `limit` to read a large body a part at a time. So an agent can
 find nodes with `okf_search` and then read the one it wants with `okf_node`.
 `okf_graph` takes `node` and `depth` to return
 only that node's neighborhood, and `limit` to cap how many of its nodes come
@@ -79,6 +80,9 @@ notes. Ask for less:
   add `limit`: the reply keeps at most that many, the node first and then the
   nearest, and carries `total_nodes`, `total_edges`, and `truncated` so the
   agent knows what it didn't get.
+- `okf_node` with `limit` returns at most that many bytes of the body, and
+  `next_offset` says where to pick up. The frontmatter always comes back
+  whole. Paging through a large node is described below.
 
 `okf_graph`, `okf_lint`, `okf_node`, and `okf_search` each declare the JSON
 Schema `okfctl schema show` prints for their command as their output schema,
@@ -92,6 +96,23 @@ out with `..`, or goes through a symlink that leads outside the bundle comes
 back as a tool error with code `path_outside_bundle`, and nothing out there
 is read. A path that isn't a concept node, `index.md` and `log.md` included,
 is `node_not_found`.
+
+A node's body can run to hundreds of kilobytes, and a reply carries it twice
+(as text and as structured content), so one read can fill an agent's context.
+`okf_node` takes `limit`, the most body bytes to return, and `offset`, where to
+start. They are `node show`'s `--limit` and `--offset`. With `limit` the
+frontmatter still comes back whole, and `data` gains `body_bytes` (the whole
+body's size), `truncated`, and, when more remains, `next_offset`. Pass that
+back as `offset` to read the next part; the parts join to the body byte for
+byte, and a cut never splits a UTF-8 character. Leave both out and the reply
+is the whole node, exactly as before. Neither has a default, so the tool
+answers what `node show --format json` prints for the same arguments.
+
+`limit` counts the body's own bytes. A reply is larger: it holds the slice as
+JSON (a newline or quote becomes two bytes) and the whole frontmatter, and
+carries both twice. On a real 590-node bundle, `limit` 20000 kept every reply
+for its largest node, 772,109 bytes on disk, between 40 and 82 KB. About 40 KB
+of each is the envelope and a long frontmatter, which `limit` never cuts.
 
 `okf_stats` reports two indexes separately. `index_current` is true when
 every `index.md` matches what `okfctl index build` would write, the same check

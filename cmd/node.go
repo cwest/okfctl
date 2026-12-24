@@ -207,6 +207,7 @@ func newNodeCmd() *cobra.Command {
 
 	var showBundle string
 	var showNoIgnore bool
+	var showOffset, showLimit int
 	var showOutput *outputFlags
 	showC := &cobra.Command{
 		Use:   "show <path>",
@@ -222,6 +223,12 @@ func newNodeCmd() *cobra.Command {
 			"(the two files every bundle reserves). A path outside the bundle root exits 1 " +
 			"without reading anything: an absolute path, one whose .. climbs out of the root, " +
 			"or one through a symlink that leads out of it.\n\n" +
+			"--limit N prints at most N bytes of the body, and --offset O starts it O bytes in, so " +
+			"a large node can be read a part at a time. A cut never splits a UTF-8 character. " +
+			"The path, type, and frontmatter always print whole. With --format json, data then " +
+			"also carries body_bytes (the whole body's size), truncated, and, when more remains, " +
+			"next_offset, the --offset for the next part. In text a note on stderr names that " +
+			"offset. With neither flag (or both 0) show prints the whole body, as it always has.\n\n" +
 			"The guide at https://okfctl.dev/guides/inspect-and-repair/ walks through show, list, refresh, and promote.",
 		Example: "  $ okfctl bundle init reader\n" +
 			"  Initialized OKF bundle in reader\n" +
@@ -246,6 +253,9 @@ func newNodeCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			if err := checkBodyWindow(showOffset, showLimit); err != nil {
+				return err
+			}
 			// OKF v0.3 section 11.2: an absolute path or a climb out of the
 			// root is refused before the bundle is read; a symlink out is
 			// refused after the load, below.
@@ -264,15 +274,25 @@ func newNodeCmd() *cobra.Command {
 			if !ok {
 				return envelope.WithCode(envelope.CodeNodeNotFound, key, fmt.Errorf("node not found: %s", key))
 			}
-			if mode != modeText {
-				return emit(cmd, mode, "node", nodeShowPayload(n))
+			d := nodeShowPayload(n)
+			if err := sliceBody(&d, showOffset, showLimit); err != nil {
+				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "path: %s\ntype: %s\n\n%s\n", n.Path, n.Type(), n.Body)
+			if mode != modeText {
+				return emit(cmd, mode, "node", d)
+			}
+			if d.NextOffset != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "note: showing %d of %d body bytes from offset %d; continue with --offset %d\n",
+					len(d.Body), *d.BodyBytes, showOffset, *d.NextOffset)
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "path: %s\ntype: %s\n\n%s\n", d.Path, d.Type, d.Body)
 			return nil
 		},
 	}
 	showC.Flags().StringVar(&showBundle, "bundle", ".", "bundle directory to operate on")
 	showC.Flags().BoolVar(&showNoIgnore, "no-ignore", false, noIgnoreFlagUsage)
+	showC.Flags().IntVar(&showOffset, "offset", 0, "start the body this many bytes in (a next_offset okfctl printed)")
+	showC.Flags().IntVar(&showLimit, "limit", 0, "print at most this many bytes of the body (0: all); --format json adds body_bytes, truncated, and next_offset")
 	showOutput = addFormatFlagOnly(showC)
 	node.AddCommand(showC)
 

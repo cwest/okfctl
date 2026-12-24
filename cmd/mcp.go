@@ -66,7 +66,8 @@ func newMCPServeCmd() *cobra.Command {
 			"    okf_graph            okfctl graph export --format json, with node, depth,\n" +
 			"                         and limit\n" +
 			"    okf_lint             okfctl lint --format json\n" +
-			"    okf_node             okfctl node show --format json, with path\n" +
+			"    okf_node             okfctl node show --format json, with path, offset,\n" +
+			"                         and limit\n" +
 			"    okf_search           okfctl search --format json, with query, field, limit,\n" +
 			"                         neighbors, and depth\n" +
 			"    okf_stats            GET /api/v1/stats from okfctl-api\n" +
@@ -202,15 +203,23 @@ func newMCPServer(cfg mcpConfig) *mcp.Server {
 		Title: "Read a node",
 		Description: "Read one concept node: its path, type, every frontmatter key, and its " +
 			"Markdown body. path is bundle-relative, such as wine/oak.md; the .md suffix is " +
-			"optional. A path outside the bundle (absolute, climbing out with .., or through " +
-			"a symlink that leads out) is refused with code path_outside_bundle, and a path " +
-			"that isn't a concept node with node_not_found. Exactly what okfctl node show " +
-			"--format json prints, in the okfctl.dev/v1 envelope.",
+			"optional. A body can run to hundreds of kilobytes, so pass limit to get at most " +
+			"that many bytes of it: the frontmatter still comes back whole, body_bytes gives " +
+			"the body's full size, truncated says whether more remains, and next_offset is " +
+			"the offset to pass to read the next part. A path outside the bundle (absolute, " +
+			"climbing out with .., or through a symlink that leads out) is refused with code " +
+			"path_outside_bundle, and a path that isn't a concept node with node_not_found. " +
+			"Exactly what okfctl node show --format json [--offset O --limit L] prints, in " +
+			"the okfctl.dev/v1 envelope.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"path": map[string]any{"type": "string",
 					"description": "The node's path relative to the bundle root, such as wine/oak.md."},
+				"offset": map[string]any{"type": "integer",
+					"description": "Start the body this many bytes in: the next_offset of the previous reply. Leave it out, or 0, to start at the beginning."},
+				"limit": map[string]any{"type": "integer",
+					"description": "The most body bytes to return; body_bytes, truncated, and next_offset say what remains. Leave it out, or 0, for the rest of the body."},
 			},
 			"required":             []string{"path"},
 			"additionalProperties": false,
@@ -337,7 +346,9 @@ type mcpGraphArgs struct {
 }
 
 type mcpNodeArgs struct {
-	Path string `json:"path"`
+	Path   string `json:"path"`
+	Offset *int   `json:"offset"`
+	Limit  *int   `json:"limit"`
 }
 
 type mcpSemanticArgs struct {
@@ -375,9 +386,18 @@ func (a *mcpAdapter) lint(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs
 }
 
 func (a *mcpAdapter) node(_ context.Context, _ *mcp.CallToolRequest, in mcpNodeArgs) (*mcp.CallToolResult, any, error) {
-	// The bundle is --bundle, the node path the one positional after --, so
-	// a path that looks like a flag stays a path.
-	return a.runCommandIn("--bundle", "node", "show", "--format", "json", "--", in.Path)
+	// offset and limit are the flags of the same name, so the command, not
+	// the adapter, decides what a value means; a negative one is its usage
+	// error. The bundle is --bundle, the node path the one positional after
+	// --, so a path that looks like a flag stays a path.
+	args := []string{"node", "show", "--format", "json"}
+	if in.Offset != nil {
+		args = append(args, "--offset="+strconv.Itoa(*in.Offset))
+	}
+	if in.Limit != nil {
+		args = append(args, "--limit="+strconv.Itoa(*in.Limit))
+	}
+	return a.runCommandIn("--bundle", append(args, "--", in.Path)...)
 }
 
 // search maps each argument onto the search flag of the same name, so the
