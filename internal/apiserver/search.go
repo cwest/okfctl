@@ -176,10 +176,11 @@ func metaFromBundle(b *okf.Bundle) map[string]search.NodeMeta {
 // prefixes exactly as the CLI's repeated --path flags do. The card's ordering
 // dependency says to mirror #68 when it merges first rather than invent a
 // syntax, which is what this does. The recency-decay params match the CLI's:
-// half_life is scalar (--half-life), decay_floor is the #65 lower clamp on the
-// recency multiplier (--min-recency-weight, default search.DefaultMinRecencyWeight), and
-// min_relevance is the #65 raw-cosine minimum (--min-relevance). decay_floor and
-// min_relevance are validated with #72's CLI rules and reuse its error wording so
+// half_life is scalar (--half-life), min_recency_weight is the #65 lower clamp on
+// the recency multiplier (--min-recency-weight, default
+// search.DefaultMinRecencyWeight; the old name decay_floor is still accepted), and
+// min_relevance is the #65 raw-cosine minimum (--min-relevance).
+// min_recency_weight and min_relevance are validated with #72's CLI rules and reuse its error wording so
 // both surfaces speak the same language:
 //
 //	q             required semantic query string (the CLI --semantic)
@@ -191,7 +192,8 @@ func metaFromBundle(b *okf.Bundle) map[string]search.NodeMeta {
 //	not-type      §4.1 type exclusion,        repeatable    (the CLI --not-type)
 //	not-tag       §4.1 tag exclusion,         repeatable    (the CLI --not-tag)
 //	half_life     §5.2/§13.1 recency half-life in days, scalar (the CLI --half-life)
-//	decay_floor   §5.2/#65 lower clamp on the recency multiplier, [0,1] (the CLI --min-recency-weight)
+//	min_recency_weight §5.2/#65 lower clamp on the recency multiplier, [0,1] (the CLI
+//	              --min-recency-weight; decay_floor is the accepted old name)
 //	min_relevance §5.2/#65 raw-cosine minimum applied before decay, >= 0 (the CLI --min-relevance)
 //
 // Separator aliasing: filters take hyphens (not-path) while scoring params take
@@ -362,7 +364,7 @@ func (s *searchService) handle(w http.ResponseWriter, r *http.Request) {
 	// checks the MCP okf_semantic_search tool runs too (ADR 0009). A value that
 	// doesn't parse becomes -1, which Check refuses with that parameter's
 	// message, so the first bad parameter in Check's order (q, k, half_life,
-	// decay_floor, min_relevance) is the one the 400 names, as before.
+	// min_recency_weight, min_relevance) is the one the 400 names, as before.
 	if v := query.Get("k"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil {
@@ -371,7 +373,8 @@ func (s *searchService) handle(w http.ResponseWriter, r *http.Request) {
 		req.K = n
 	}
 	req.HalfLife = parseFloatParam(query.Get("half_life"), 0)
-	// decay_floor: an OMITTED or EMPTY param takes the shared
+	// min_recency_weight (or its old name decay_floor, canonicalized above): an
+	// OMITTED or EMPTY param takes the shared
 	// search.DefaultMinRecencyWeight, the same default the CLI's --min-recency-weight uses.
 	req.MinRecencyWeight = parseFloatParam(query.Get("min_recency_weight"), search.DefaultMinRecencyWeight)
 	req.MinRelevance = parseFloatParam(query.Get("min_relevance"), 0)

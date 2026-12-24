@@ -163,7 +163,7 @@ func containsTag(tags []string, want string) bool {
 
 // DefaultMinRecencyWeight is the scale-free lower clamp on the recency multiplier that
 // BOTH query surfaces — the okfctl-search CLI (--min-recency-weight) and the HTTP
-// /api/v1/search endpoint (decay_floor) — apply by default. It lives here, in the
+// /api/v1/search endpoint (min_recency_weight) — apply by default. It lives here, in the
 // package both surfaces import, so the default is a single source of truth: the
 // #65/#67 fix landed it on the CLI, and a later merge left the HTTP surface at an
 // unbounded (0) minimum, so the two surfaces answered the same query differently.
