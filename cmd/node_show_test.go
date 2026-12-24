@@ -189,6 +189,53 @@ func TestNodeShow_NotAConceptIsNodeNotFound(t *testing.T) {
 	}
 }
 
+// An argument that cleans to the bundle root names no node. The not-found
+// message keys on the argument as written, the way show always has, rather
+// than on the cleaned "." (which made "" read "..md").
+func TestNodeShow_RootArgumentNotFoundMessage(t *testing.T) {
+	root, _ := showFixture(t)
+	for arg, want := range map[string]string{
+		"":   "node not found: .md",
+		"./": "node not found: ./.md",
+		".":  "node not found: ..md",
+	} {
+		t.Run(arg, func(t *testing.T) {
+			out, _, err := runMachine(t, "node", "show", "--bundle", root, "--format", "json", "--", arg)
+			if err == nil {
+				t.Fatalf("node show %q succeeded:\n%s", arg, out)
+			}
+			e := decodeAny(t, out).(map[string]any)["error"].(map[string]any)
+			if e["code"] != "node_not_found" || e["message"] != want {
+				t.Fatalf("got code %v message %q, want node_not_found %q", e["code"], e["message"], want)
+			}
+		})
+	}
+}
+
+// Like every command that loads a bundle, show notes on stderr the
+// directories it skipped and the symlinks out of the root it did not read.
+// stdout is unchanged by the notes.
+func TestNodeShow_LoadNotesOnStderr(t *testing.T) {
+	root, outside := showFixture(t)
+	mustWrite(t, filepath.Join(root, "node_modules", "pkg.md"), "---\ntype: Vendored\n---\nv\n")
+	mustSymlink(t, filepath.Join(outside, "secret.md"), filepath.Join(root, "linked.md"))
+	stdout, stderr, err := runOKFSplit(t, "node", "show", "wine/oak", "--bundle", root)
+	if err != nil {
+		t.Fatalf("node show: %v\n%s", err, stderr)
+	}
+	if want := "path: wine/oak.md\ntype: Reference\n\n# Oak\n\nOak barrels add tannin.\n\n"; stdout != want {
+		t.Fatalf("stdout moved:\n got %q\nwant %q", stdout, want)
+	}
+	for _, note := range []string{
+		"note: skipped 1 vendored/derived directory (node_modules)",
+		"note: did not read 1 symlink that resolves outside the bundle root (linked.md)",
+	} {
+		if !strings.Contains(stderr, note) {
+			t.Errorf("stderr lacks %q:\n%s", note, stderr)
+		}
+	}
+}
+
 // A missing bundle is bundle_not_found, and an unknown --format is
 // unknown_format, before anything is read.
 func TestNodeShow_ErrorCodes(t *testing.T) {

@@ -246,7 +246,9 @@ func newNodeCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// Refused before the bundle is read (OKF v0.3 section 11.2).
+			// OKF v0.3 section 11.2: an absolute path or a climb out of the
+			// root is refused before the bundle is read; a symlink out is
+			// refused after the load, below.
 			key, err := resolveNodeArg(args[0])
 			if err != nil {
 				return err

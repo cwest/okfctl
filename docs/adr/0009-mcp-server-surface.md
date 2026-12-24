@@ -286,8 +286,10 @@ sized for a subprocess with one client. EOF on stdin exits 0.
   schema (`node-show.schema.json`), and `okf_node` joined the table as the
   kind of one-row addition decision 4 describes: argument `path` (string, required),
   equal to `okfctl node show --format json --bundle <dir> -- <path>`,
-  `outputSchema` `node-show.schema.json`. A path outside the bundle root
-  (absolute, `..` out of it, or a symlink leading out) is refused with the new
-  code `path_outside_bundle` before the bundle is read (OKF v0.3 §3.2 rule 5,
-  §11.2). The server lists five tools without `--embedder` and six with it.
+  `outputSchema` `node-show.schema.json`. A path outside the bundle root is
+  refused with the new code `path_outside_bundle` (OKF v0.3 §3.2 rule 5,
+  §11.2): an absolute path or `..` out of the root before the bundle is
+  loaded, and a symlink leading out after the load, from the loader's record
+  of the symlinks it did not follow. The server lists five tools without
+  `--embedder` and six with it.
   No other decision changes.

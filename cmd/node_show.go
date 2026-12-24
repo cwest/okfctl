@@ -59,6 +59,11 @@ func resolveNodeArg(arg string) (string, error) {
 	if clean == ".." || strings.HasPrefix(clean, "../") {
 		return "", outsideBundle(arg)
 	}
+	if clean == "." {
+		// The root itself names no node; key on the argument as written so
+		// the not-found message reads ".md", not "..md".
+		return withMD(slashed), nil
+	}
 	return withMD(clean), nil
 }
 
