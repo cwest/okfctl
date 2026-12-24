@@ -363,7 +363,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, path_outside_bundle, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },

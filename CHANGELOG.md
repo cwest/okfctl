@@ -11,6 +11,19 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `node show --format json` prints one concept node in the `okfctl.dev/v1`
+  envelope: its path, its type, every frontmatter key, and its body. The
+  schema is `node-show.schema.json`, and `okfctl schema list` names it. YAML
+  timestamps print as the text they were written as, so a date stays a date.
+  `node show` also takes `--no-ignore`, like the other node commands. The
+  text on stdout is unchanged. (#358)
+- `okfctl mcp serve` offers `okf_node`, which takes `path` and returns exactly
+  what `node show --format json` prints, so an MCP client can read a node it
+  found with `okf_search` without leaving MCP. Its output schema is the
+  committed `node show` schema. (#358)
+
 ### Changed
 
 - `okfctl validate` now prints `OK: bundle conforms to OKF v0.3` when a bundle
@@ -32,6 +45,18 @@ tagged release, goreleaser generates the release notes from the commit log
   range error now names `min_recency_weight`. `okf_semantic_search` prints a
   deprecation note to stderr when it gets `decay_floor`. Response bodies are
   unchanged, so the schema stays `okfctl.dev/v1`.
+- `node show` now writes the same stderr notes as the other commands that
+  load a bundle: the vendored or derived directories it skipped, and the
+  symlinks that resolve outside the bundle root that it did not read. It
+  used to write nothing to stderr on success. (#358)
+- `node show` names a path outside the bundle root as such: an absolute path
+  or one whose `..` climbs out of the root, before loading the bundle, and
+  one through a symlink that leads out of it, after loading the bundle and
+  without reading the file (OKF v0.3 §3.2 rule 5, §11.2). It exits 1 with
+  the new error code `path_outside_bundle` and the message "path
+  is outside the bundle root". Such a path was never read before either; it
+  was reported as `node not found`, which is still the answer for a path in
+  the bundle that isn't a concept node. (#358)
 
 ### Fixed
 

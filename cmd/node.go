@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
@@ -205,6 +206,8 @@ func newNodeCmd() *cobra.Command {
 	node.AddCommand(newC)
 
 	var showBundle string
+	var showNoIgnore bool
+	var showOutput *outputFlags
 	showC := &cobra.Command{
 		Use:   "show <path>",
 		Short: "Print one node's path, type, and body",
@@ -212,10 +215,13 @@ func newNodeCmd() *cobra.Command {
 			"names (the current directory by default). The .md suffix is optional. The type gets " +
 			"a line of its own: you see what kind of concept you're reading before the body " +
 			"starts. The rest of the frontmatter (title, timestamps, sources) stays " +
-			"hidden. cat the file for that.\n\n" +
+			"hidden. cat the file for that, or use --format json, which prints the path, type, " +
+			"every frontmatter key, and the body in the okfctl.dev/v1 envelope.\n\n" +
 			"show never writes. Any path that isn't a concept node exits 1 with \"node not " +
 			"found\", index.md and log.md included. The spec says neither is ever a concept " +
-			"(the two files every bundle reserves).\n\n" +
+			"(the two files every bundle reserves). A path outside the bundle root exits 1 " +
+			"without reading anything: an absolute path, one whose .. climbs out of the root, " +
+			"or one through a symlink that leads out of it.\n\n" +
 			"The guide at https://okfctl.dev/guides/inspect-and-repair/ walks through show, list, refresh, and promote.",
 		Example: "  $ okfctl bundle init reader\n" +
 			"  Initialized OKF bundle in reader\n" +
@@ -234,25 +240,40 @@ func newNodeCmd() *cobra.Command {
 		Annotations: map[string]string{
 			transcriptAnnotation: "<!-- transcript: exit 1 okfctl node show index --bundle reader -->",
 		},
-		Args: cobra.ExactArgs(1),
+		Args: usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			b, err := okf.Load(showBundle)
+			mode, err := showOutput.mode(cmd)
 			if err != nil {
 				return err
 			}
-			key := args[0]
-			if !strings.HasSuffix(key, ".md") {
-				key += ".md"
+			// OKF v0.3 section 11.2: an absolute path or a climb out of the
+			// root is refused before the bundle is read; a symlink out is
+			// refused after the load, below.
+			key, err := resolveNodeArg(args[0])
+			if err != nil {
+				return err
+			}
+			b, err := loadBundleForCmd(cmd, showBundle, showNoIgnore)
+			if err != nil {
+				return err
+			}
+			if outsideThroughSymlink(b, key) {
+				return outsideBundle(args[0])
 			}
 			n, ok := b.Nodes[key]
 			if !ok {
-				return fmt.Errorf("node not found: %s", key)
+				return envelope.WithCode(envelope.CodeNodeNotFound, key, fmt.Errorf("node not found: %s", key))
+			}
+			if mode != modeText {
+				return emit(cmd, mode, "node", nodeShowPayload(n))
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "path: %s\ntype: %s\n\n%s\n", n.Path, n.Type(), n.Body)
 			return nil
 		},
 	}
 	showC.Flags().StringVar(&showBundle, "bundle", ".", "bundle directory to operate on")
+	showC.Flags().BoolVar(&showNoIgnore, "no-ignore", false, noIgnoreFlagUsage)
+	showOutput = addFormatFlagOnly(showC)
 	node.AddCommand(showC)
 
 	var listBundle string

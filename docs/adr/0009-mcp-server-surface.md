@@ -277,3 +277,19 @@ sized for a subprocess with one client. EOF on stdin exits 0.
 - The `AGENTS.md` packaging rule now reads: client shim directories stay
   banned, `plugin.json` stays strategy 1 with no MCP entry, and a read-only
   stdio MCP server built into the binary is allowed per this record.
+
+## Amendments
+
+- **2026-12-24, `okf_node` (issue
+  [#358](https://github.com/cwest/okfctl/issues/358)).** A client could find
+  nodes but not read one. `node show` gained `--format json` with a committed
+  schema (`node-show.schema.json`), and `okf_node` joined the table as the
+  kind of one-row addition decision 4 describes: argument `path` (string, required),
+  equal to `okfctl node show --format json --bundle <dir> -- <path>`,
+  `outputSchema` `node-show.schema.json`. A path outside the bundle root is
+  refused with the new code `path_outside_bundle` (OKF v0.3 §3.2 rule 5,
+  §11.2): an absolute path or `..` out of the root before the bundle is
+  loaded, and a symlink leading out after the load, from the loader's record
+  of the symlinks it did not follow. The server lists five tools without
+  `--embedder` and six with it.
+  No other decision changes.

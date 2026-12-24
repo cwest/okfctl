@@ -158,6 +158,7 @@ const (
 	CodeNodeNotFound            Code = "node_not_found"
 	CodeNotABundle              Code = "not_a_bundle"
 	CodeNotAGitRepo             Code = "not_a_git_repo"
+	CodePathOutsideBundle       Code = "path_outside_bundle"
 	CodeSemanticIndexMismatch   Code = "semantic_index_mismatch"
 	CodeSemanticIndexMissing    Code = "semantic_index_missing"
 	CodeSemanticIndexUnreadable Code = "semantic_index_unreadable"
@@ -186,6 +187,7 @@ var registry = map[Code]string{
 	CodeNodeNotFound:            "the node path given is not a node in the bundle",
 	CodeNotABundle:              "the path given is a file, or a directory with no Markdown files, so it is not a bundle",
 	CodeNotAGitRepo:             "the option needs git history and the bundle is not in a git repository",
+	CodePathOutsideBundle:       "the path given is absolute, climbs out of the bundle root, or goes through a symlink that leads out of it, so okfctl does not read it",
 	CodeSemanticIndexMismatch:   "the semantic index was built with a different model and cannot be scored",
 	CodeSemanticIndexMissing:    "a semantic option needs an index and none is on disk",
 	CodeSemanticIndexUnreadable: "the semantic index exists but could not be read",

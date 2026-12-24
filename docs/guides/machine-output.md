@@ -1,9 +1,9 @@
 # Machine-readable output: `--format json`
 
 Scripts, CI jobs, and agents should read okfctl's results as JSON, not scrape
-the report printed for people. Six commands return a result you can ask for
-as JSON: `analyze`, `lint`, `search`, `eval transparency`, `node verify`, and
-`bundle import`. Give any of them `--format json` and it prints one JSON
+the report printed for people. Seven commands return a result you can ask for
+as JSON: `analyze`, `lint`, `search`, `eval transparency`, `node show`,
+`node verify`, and `bundle import`. Give any of them `--format json` and it prints one JSON
 document on stdout, in the same shape every time, whether the command worked
 or failed.
 
@@ -41,6 +41,7 @@ The examples use the `mykb` bundle from the
 - `data` is the command's result. For `lint` and `eval transparency` it's the
   list of findings, sorted by path and then check. For `search` it's the
   matching nodes. For `analyze` it's the whole report as one object. For
+  `node show` it's one node's path, type, frontmatter, and body. For
   `node verify` it's the event written (or planned) and what happened to each
   node. For `bundle import` it's the import report as one object (see the
   [import guide](importing.md)).
@@ -233,6 +234,7 @@ the codes:
 | `node_not_found` | the node path given is not a node in the bundle |
 | `not_a_bundle` | the path given is a file, or a directory with no Markdown files, so it is not a bundle |
 | `not_a_git_repo` | the option needs git history and the bundle is not in a git repository |
+| `path_outside_bundle` | the path given is absolute, climbs out of the bundle root, or goes through a symlink that leads out of it, so okfctl does not read it |
 | `semantic_index_mismatch` | the semantic index was built with a different model and cannot be scored |
 | `semantic_index_missing` | a semantic option needs an index and none is on disk |
 | `semantic_index_unreadable` | the semantic index exists but could not be read |
@@ -292,6 +294,7 @@ eval sample        export    array of NodeEvalScaffold
 eval transparency  envelope  array of EvalFinding
 graph export       export    object: Graph
 lint               envelope  array of LintFinding
+node show          envelope  object: Node
 node verify        envelope  object: VerifyResult
 search             envelope  array of SearchResult; with --neighbors, array of NeighborResult
 ```

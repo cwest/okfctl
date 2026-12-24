@@ -307,7 +307,7 @@ func TestMCP_Discover2026(t *testing.T) {
 		t.Errorf("capabilities = %v, want exactly {\"tools\":{}}", r["capabilities"])
 	}
 	list := result(t, s.call("tools/list", map[string]any{"_meta": meta2026()}))
-	if got := toolNames(list); !reflect.DeepEqual(got, []string{"okf_graph", "okf_lint", "okf_search", "okf_stats"}) {
+	if got := toolNames(list); !reflect.DeepEqual(got, []string{"okf_graph", "okf_lint", "okf_node", "okf_search", "okf_stats"}) {
 		t.Errorf("tools/list under 2026-07-28 = %v", got)
 	}
 }
@@ -338,17 +338,17 @@ func toolsByName(list map[string]any) map[string]map[string]any {
 	return out
 }
 
-// tools/list is exactly the ADR's set, sorted by name: four tools with no
+// tools/list is exactly the ADR's set, sorted by name: five tools with no
 // embedder (okf_semantic_search is absent, as /api/v1/search is without one).
-// Every tool carries the read-only annotations, and okf_graph, okf_lint, and
-// okf_search declare the committed schema `okfctl schema show` prints as
+// Every tool carries the read-only annotations, and okf_graph, okf_lint,
+// okf_node, and okf_search declare the committed schema `okfctl schema show` prints as
 // their outputSchema; okf_stats declares none.
 func TestMCP_ToolsListMatchesADR(t *testing.T) {
 	s := startMCP(t, "mcp", "serve", mcpBundle(t))
 	s.legacyInit()
 	list := result(t, s.call("tools/list", nil))
-	if got := toolNames(list); !reflect.DeepEqual(got, []string{"okf_graph", "okf_lint", "okf_search", "okf_stats"}) {
-		t.Fatalf("tools = %v, want okf_graph, okf_lint, okf_search, okf_stats", got)
+	if got := toolNames(list); !reflect.DeepEqual(got, []string{"okf_graph", "okf_lint", "okf_node", "okf_search", "okf_stats"}) {
+		t.Fatalf("tools = %v, want okf_graph, okf_lint, okf_node, okf_search, okf_stats", got)
 	}
 	tools := toolsByName(list)
 	wantAnn := map[string]any{"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
@@ -363,7 +363,7 @@ func TestMCP_ToolsListMatchesADR(t *testing.T) {
 			t.Errorf("%s description carries a section sign", name)
 		}
 	}
-	for name, command := range map[string]string{"okf_graph": "graph export", "okf_lint": "lint", "okf_search": "search"} {
+	for name, command := range map[string]string{"okf_graph": "graph export", "okf_lint": "lint", "okf_node": "node show", "okf_search": "search"} {
 		want, err := GenerateSchema(command)
 		if err != nil {
 			t.Fatal(err)
@@ -395,7 +395,7 @@ func TestMCP_ToolsListWithEmbedderAddsSemanticSearch(t *testing.T) {
 	s := startMCP(t, "mcp", "serve", "--embedder", "hash", mcpBundle(t))
 	s.legacyInit()
 	list := result(t, s.call("tools/list", nil))
-	want := []string{"okf_graph", "okf_lint", "okf_search", "okf_semantic_search", "okf_stats"}
+	want := []string{"okf_graph", "okf_lint", "okf_node", "okf_search", "okf_semantic_search", "okf_stats"}
 	if got := toolNames(list); !reflect.DeepEqual(got, want) {
 		t.Fatalf("tools = %v, want %v", got, want)
 	}
@@ -694,7 +694,7 @@ func TestMCP_ProtocolErrorCodes(t *testing.T) {
 		t.Errorf("unsupported version: code %d, want -32022", c)
 	}
 	// Still serving.
-	if got := toolNames(result(t, s.call("tools/list", nil))); len(got) != 4 {
+	if got := toolNames(result(t, s.call("tools/list", nil))); len(got) != 5 {
 		t.Errorf("after the errors, tools/list = %v", got)
 	}
 }
@@ -753,6 +753,9 @@ func TestMCP_EveryToolLeavesBundleUnchanged(t *testing.T) {
 		{"okf_semantic_search", map[string]any{"query": "wine", "lexical_gate": true, "half_life": 10}},
 		{"okf_semantic_search", map[string]any{"query": "wine", "min_recency_weight": 9}},
 		{"okf_stats", nil},
+		{"okf_node", map[string]any{"path": "wine/oak.md"}},
+		{"okf_node", map[string]any{"path": "../escape.md"}},
+		{"okf_node", map[string]any{"path": "index.md"}},
 	} {
 		s.toolCall(c.name, c.args)
 	}

@@ -412,6 +412,7 @@ func TestOutput_EnvelopeCommandsAndDataExports(t *testing.T) {
 		"okfctl lint":              true,
 		"okfctl search":            true,
 		"okfctl eval transparency": true,
+		"okfctl node show":         false,
 		"okfctl node verify":       true,
 		"okfctl bundle import":     false,
 	}

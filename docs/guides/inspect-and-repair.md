@@ -85,6 +85,27 @@ $ okfctl node show README --bundle cellar
 okfctl: node not found: README.md
 ```
 
+A script, or an agent, should ask for `--format json` instead. It gets the
+whole header too, every key, in the [JSON envelope](machine-output.md):
+
+```text
+$ okfctl node show wine/tannin --bundle cellar --format json | jq -c '.data | [.path, .type, .frontmatter.title, .body]'
+["wine/tannin.md","Concept","Tannin","# Tannin\n\nThe drying grip in red wine.\n"]
+```
+
+`show` reads only inside the bundle, as the spec says a reader must. A path
+that starts with `/`, climbs out with `..`, or goes through a symlink that
+leads outside the bundle exits 1, and nothing out there is read:
+
+<!-- transcript: exit 1 okfctl node show ../secret --bundle cellar --format json > out.json -->
+```text
+$ okfctl node show ../secret --bundle cellar --format json > out.json
+$ jq -r '.status, .error.code, .error.message' out.json
+error
+path_outside_bundle
+path is outside the bundle root, so okfctl does not read it: ../secret
+```
+
 ## Fix stale `modified` dates with `node refresh`
 
 `node new` writes `created` and `modified` timestamps into every header.

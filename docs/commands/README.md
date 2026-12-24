@@ -781,7 +781,7 @@ $ okfctl log show diary
 
 Serve a bundle to MCP clients over stdio
 
-mcp holds okfctl's Model Context Protocol commands. serve runs a read-only MCP server over stdio for one bundle, so a client whose only extension point is MCP can search the bundle, read its link graph, see lint findings, and get corpus stats.
+mcp holds okfctl's Model Context Protocol commands. serve runs a read-only MCP server over stdio for one bundle, so a client whose only extension point is MCP can search the bundle, read its nodes and link graph, see lint findings, and get corpus stats.
 
 
 ### okfctl mcp serve
@@ -794,11 +794,12 @@ It offers these tools, each answering exactly what the matching command prints f
 
     okf_graph            okfctl graph export --format json
     okf_lint             okfctl lint --format json
+    okf_node             okfctl node show --format json, with path
     okf_search           okfctl search --format json, with query and field
     okf_stats            GET /api/v1/stats from okfctl-api
     okf_semantic_search  GET /api/v1/search from okfctl-api; only with --embedder
 
-okf_graph, okf_lint, and okf_search declare the JSON Schema okfctl schema show prints for their command. A failure the command would print as an error envelope comes back as a tool error carrying that envelope.
+okf_graph, okf_lint, okf_node, and okf_search declare the JSON Schema okfctl schema show prints for their command. A failure the command would print as an error envelope comes back as a tool error carrying that envelope. okf_node refuses a path outside the bundle root, as node show does.
 
 okf_semantic_search reads the index okfctl-search index build writes, so `--embedder` must name the embedder that built it. Without `--embedder` the tool isn't offered.
 
@@ -1243,9 +1244,9 @@ Flags:
 
 Print one node's path, type, and body
 
-show prints a node's path and type, then its Markdown body, from the bundle `--bundle` names (the current directory by default). The .md suffix is optional. The type gets a line of its own: you see what kind of concept you're reading before the body starts. The rest of the frontmatter (title, timestamps, sources) stays hidden. cat the file for that.
+show prints a node's path and type, then its Markdown body, from the bundle `--bundle` names (the current directory by default). The .md suffix is optional. The type gets a line of its own: you see what kind of concept you're reading before the body starts. The rest of the frontmatter (title, timestamps, sources) stays hidden. cat the file for that, or use `--format` json, which prints the path, type, every frontmatter key, and the body in the okfctl.dev/v1 envelope.
 
-show never writes. Any path that isn't a concept node exits 1 with "node not found", index.md and log.md included. The spec says neither is ever a concept (the two files every bundle reserves).
+show never writes. Any path that isn't a concept node exits 1 with "node not found", index.md and log.md included. The spec says neither is ever a concept (the two files every bundle reserves). A path outside the bundle root exits 1 without reading anything: an absolute path, one whose .. climbs out of the root, or one through a symlink that leads out of it.
 
 The guide at https://okfctl.dev/guides/inspect-and-repair/ walks through show, list, refresh, and promote.
 
@@ -1276,7 +1277,9 @@ okfctl: node not found: index.md
 Flags:
 
 ```
-      --bundle string   bundle directory to operate on (default ".")
+      --bundle string            bundle directory to operate on (default ".")
+      --format string            output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```
 
 

@@ -30,7 +30,7 @@ opt-in.
 - [Migrating to OKF v0.3](https://okfctl.dev/guides/migrating/): `migrate` plan, dry-run, then apply, for v0.1 and v0.2 bundles.
 - [OKF versions](https://okfctl.dev/guides/versions/): Older or unknown spec versions.
 - [Agent skills](https://okfctl.dev/guides/agent-skills/): Skills that teach an AI agent `okfctl`, packaged in `plugin.json`. Not part of OKF.
-- [MCP server](https://okfctl.dev/guides/mcp/): `okfctl mcp serve` is a read-only Model Context Protocol server over stdio for one bundle. Its tools (`okf_graph`, `okf_lint`, `okf_search`, `okf_stats`, and with `--embedder`, `okf_semantic_search`) return exactly what the matching command or `/api/v1` route prints. Not part of OKF.
+- [MCP server](https://okfctl.dev/guides/mcp/): `okfctl mcp serve` is a read-only Model Context Protocol server over stdio for one bundle. Its tools (`okf_graph`, `okf_lint`, `okf_node`, `okf_search`, `okf_stats`, and with `--embedder`, `okf_semantic_search`) return exactly what the matching command or `/api/v1` route prints. Not part of OKF.
 
 ## Specification
 
