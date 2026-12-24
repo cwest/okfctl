@@ -23,6 +23,9 @@
       "$ref": "#/$defs/lint"
     },
     {
+      "$ref": "#/$defs/node-show"
+    },
+    {
       "$ref": "#/$defs/node-verify"
     },
     {
@@ -356,7 +359,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, path_outside_bundle, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },
@@ -925,6 +928,33 @@
         "depth"
       ]
     },
+    "Node": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "frontmatter": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": {}
+        },
+        "body": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "type",
+        "frontmatter",
+        "body"
+      ]
+    },
     "NodeEvalScaffold": {
       "type": "object",
       "properties": {
@@ -1200,7 +1230,7 @@
       "type": "object",
       "properties": {
         "code": {
-          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, path_outside_bundle, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$"
         },
@@ -1555,6 +1585,88 @@
                 "command": {
                   "type": "string",
                   "const": "lint"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "command",
+                "version"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "const": "error"
+            },
+            "error": {
+              "$ref": "#/$defs/Error"
+            }
+          },
+          "required": [
+            "okfctl",
+            "status",
+            "error"
+          ]
+        }
+      ]
+    },
+    "node-show": {
+      "title": "okfctl node show --format json",
+      "description": "One concept node: its bundle-relative path, its type, every frontmatter key, and its Markdown body. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "okfctl": {
+              "type": "object",
+              "properties": {
+                "schema": {
+                  "type": "string",
+                  "const": "okfctl.dev/v1"
+                },
+                "command": {
+                  "type": "string",
+                  "const": "node show"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "command",
+                "version"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "const": "ok"
+            },
+            "data": {
+              "$ref": "#/$defs/Node"
+            }
+          },
+          "required": [
+            "okfctl",
+            "status",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "okfctl": {
+              "type": "object",
+              "properties": {
+                "schema": {
+                  "type": "string",
+                  "const": "okfctl.dev/v1"
+                },
+                "command": {
+                  "type": "string",
+                  "const": "node show"
                 },
                 "version": {
                   "type": "string"

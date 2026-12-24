@@ -113,6 +113,12 @@ func outputSchemas() []outputSchema {
 			legacy:   []reflect.Type{reflect.TypeFor[[]okf.LintFinding]()},
 		},
 		{
+			command:  "node show",
+			kind:     kindEnvelope,
+			summary:  "One concept node: its bundle-relative path, its type, every frontmatter key, and its Markdown body.",
+			payloads: []payload{{typ: reflect.TypeFor[nodeShowData]()}},
+		},
+		{
 			command:  "node verify",
 			kind:     kindEnvelope,
 			summary:  "The verified event node verify appended, or would append, and the action taken on each node named.",
@@ -199,6 +205,7 @@ var publishedNames = map[reflect.Type]string{
 	reflect.TypeFor[lintFindingData]():  "LintFinding",
 	reflect.TypeFor[evalFindingData]():  "EvalFinding",
 	reflect.TypeFor[searchResultData](): "SearchResult",
+	reflect.TypeFor[nodeShowData]():     "Node",
 }
 
 func newSchemaSet() (*schemaSet, error) {

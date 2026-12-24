@@ -40,7 +40,7 @@ func newMCPCmd() *cobra.Command {
 		Short: "Serve a bundle to MCP clients over stdio",
 		Long: "mcp holds okfctl's Model Context Protocol commands. serve runs a read-only " +
 			"MCP server over stdio for one bundle, so a client whose only extension point is " +
-			"MCP can search the bundle, read its link graph, see lint findings, and get " +
+			"MCP can search the bundle, read its nodes and link graph, see lint findings, and get " +
 			"corpus stats.",
 	}
 	c.AddCommand(newMCPServeCmd())
@@ -64,12 +64,14 @@ func newMCPServeCmd() *cobra.Command {
 			"for the bundle as it is at the moment of the call:\n\n" +
 			"    okf_graph            okfctl graph export --format json\n" +
 			"    okf_lint             okfctl lint --format json\n" +
+			"    okf_node             okfctl node show --format json, with path\n" +
 			"    okf_search           okfctl search --format json, with query and field\n" +
 			"    okf_stats            GET /api/v1/stats from okfctl-api\n" +
 			"    okf_semantic_search  GET /api/v1/search from okfctl-api; only with --embedder\n\n" +
-			"okf_graph, okf_lint, and okf_search declare the JSON Schema okfctl schema show " +
-			"prints for their command. A failure the command would print as an error " +
-			"envelope comes back as a tool error carrying that envelope.\n\n" +
+			"okf_graph, okf_lint, okf_node, and okf_search declare the JSON Schema okfctl " +
+			"schema show prints for their command. A failure the command would print as an " +
+			"error envelope comes back as a tool error carrying that envelope. okf_node " +
+			"refuses a path outside the bundle root, as node show does.\n\n" +
 			"okf_semantic_search reads the index okfctl-search index build writes, so " +
 			"--embedder must name the embedder that built it. Without --embedder the tool " +
 			"isn't offered.\n\n" +
@@ -173,6 +175,28 @@ func newMCPServer(cfg mcpConfig) *mcp.Server {
 	}, a.lint)
 
 	mcp.AddTool(s, &mcp.Tool{
+		Name:  "okf_node",
+		Title: "Read a node",
+		Description: "Read one concept node: its path, type, every frontmatter key, and its " +
+			"Markdown body. path is bundle-relative, such as wine/oak.md; the .md suffix is " +
+			"optional. A path outside the bundle (absolute, climbing out with .., or through " +
+			"a symlink that leads out) is refused with code path_outside_bundle, and a path " +
+			"that isn't a concept node with node_not_found. Exactly what okfctl node show " +
+			"--format json prints, in the okfctl.dev/v1 envelope.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"path": map[string]any{"type": "string",
+					"description": "The node's path relative to the bundle root, such as wine/oak.md."},
+			},
+			"required":             []string{"path"},
+			"additionalProperties": false,
+		},
+		OutputSchema: committedSchema("node show"),
+		Annotations:  mcpReadOnly(),
+	}, a.node)
+
+	mcp.AddTool(s, &mcp.Tool{
 		Name:  "okf_search",
 		Title: "Word search",
 		Description: "Find the nodes that contain a word or phrase, case-insensitively, in " +
@@ -272,6 +296,10 @@ type mcpSearchArgs struct {
 	Field string `json:"field"`
 }
 
+type mcpNodeArgs struct {
+	Path string `json:"path"`
+}
+
 type mcpSemanticArgs struct {
 	Query            string   `json:"query"`
 	K                *int     `json:"k"`
@@ -294,6 +322,12 @@ func (a *mcpAdapter) graph(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArg
 
 func (a *mcpAdapter) lint(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
 	return a.runCommand("lint", "--format", "json")
+}
+
+func (a *mcpAdapter) node(_ context.Context, _ *mcp.CallToolRequest, in mcpNodeArgs) (*mcp.CallToolResult, any, error) {
+	// The bundle is --bundle, the node path the one positional after --, so
+	// a path that looks like a flag stays a path.
+	return a.runCommandIn("--bundle", "node", "show", "--format", "json", "--", in.Path)
 }
 
 func (a *mcpAdapter) search(_ context.Context, _ *mcp.CallToolRequest, in mcpSearchArgs) (*mcp.CallToolResult, any, error) {
@@ -360,10 +394,18 @@ func (a *mcpAdapter) semanticSearch(_ context.Context, _ *mcp.CallToolRequest, i
 // with the same defaults, and a failure becomes the same error envelope. The
 // bundle directory goes after --, so no path can read as a flag.
 func (a *mcpAdapter) runCommand(args ...string) (*mcp.CallToolResult, any, error) {
+	return a.runCommandIn("", args...)
+}
+
+// runCommandIn is runCommand for a command that names its bundle with a flag
+// (bundleFlag, such as --bundle) rather than as its last positional. The
+// flag goes before the --, as --bundle=<dir>, so it is one argument whatever
+// the directory is called.
+func (a *mcpAdapter) runCommandIn(bundleFlag string, args ...string) (*mcp.CallToolResult, any, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	// Flags go before the --; the positionals (a search query, then the
-	// bundle directory) after it, so neither can read as a flag.
+	// Flags go before the --; the positionals (a search query or a node
+	// path, then the bundle directory) after it, so none can read as a flag.
 	flags, positionals := args, []string(nil)
 	for i, arg := range args {
 		if arg == "--" {
@@ -374,7 +416,12 @@ func (a *mcpAdapter) runCommand(args ...string) (*mcp.CallToolResult, any, error
 	if a.cfg.noIgnore {
 		flags = append(flags, "--no-ignore")
 	}
-	args = append(append(append(flags, "--"), positionals...), a.cfg.dir)
+	if bundleFlag != "" {
+		flags = append(flags, bundleFlag+"="+a.cfg.dir)
+		args = append(append(flags, "--"), positionals...)
+	} else {
+		args = append(append(append(flags, "--"), positionals...), a.cfg.dir)
+	}
 
 	root := NewRootCmd()
 	var out bytes.Buffer

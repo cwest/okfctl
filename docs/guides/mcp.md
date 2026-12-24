@@ -4,8 +4,8 @@ Some AI clients can't run a command and read what it prints. Their one way to
 reach a tool is the [Model Context Protocol](https://modelcontextprotocol.io)
 (MCP). `okfctl mcp serve` is a read-only MCP server for one bundle. A client
 starts it as a command and talks to it over stdin and stdout. Through it, the
-client can search the bundle, read its link graph, see lint findings, and get
-corpus stats.
+client can search the bundle, read its nodes and its link graph, see lint
+findings, and get corpus stats.
 
 Each tool answers with exactly what an okfctl command prints for the bundle
 right now, so an MCP client and a person at a shell never see two different
@@ -42,23 +42,33 @@ edit. Closing stdin stops the server, with exit status 0.
 |---|---|---|
 | `okf_graph` | Every concept with an orphan flag, and every link between two concepts | `okfctl graph export --format json` |
 | `okf_lint` | Lint findings, each with its rule ID | `okfctl lint --format json` |
+| `okf_node` | One node's path, type, every frontmatter key, and its body | `okfctl node show --format json` |
 | `okf_search` | Nodes containing a word, in their title, tags, type, or body | `okfctl search --format json` |
 | `okf_stats` | Node, link, and orphan counts, the types, folders, and statuses in use, whether `index.md` is current, and whether a semantic index exists | `GET /api/v1/stats` from [`okfctl-api`](plugins.md) |
 | `okf_semantic_search` | Nodes closest in meaning to a query, with scores and snippets | `GET /api/v1/search` from `okfctl-api` |
 
 `okf_search` takes `query`, and `field` (`any`, `title`, `tag`, `type`, or
-`body`) to narrow it. `okf_semantic_search` takes the parameters of
+`body`) to narrow it. `okf_node` takes `path`, the node's path from the
+bundle root, such as `wine/oak.md`; the `.md` is optional. So an agent can
+find nodes with `okf_search` and then read the one it wants with `okf_node`.
+`okf_semantic_search` takes the parameters of
 `/api/v1/search`, spelled with underscores (`not_path`, `half_life`), with
 the same defaults and the same range checks. The tool still accepts the
 old name of `min_recency_weight`, which the changelog lists. The other three
 take no arguments.
 
-`okf_graph`, `okf_lint`, and `okf_search` each declare the JSON Schema
-`okfctl schema show` prints for their command as their output schema, and
-their structured result is the exact JSON the command prints. When the
+`okf_graph`, `okf_lint`, `okf_node`, and `okf_search` each declare the JSON
+Schema `okfctl schema show` prints for their command as their output schema,
+and their structured result is the exact JSON the command prints. When the
 command would print an error envelope, as for a bundle directory that doesn't
 exist, the tool returns a tool error carrying that envelope.
 [Machine-readable output](machine-output.md) describes the envelope.
+
+`okf_node` reads only inside the bundle. A path that starts with `/`, climbs
+out with `..`, or goes through a symlink that leads outside the bundle comes
+back as a tool error with code `path_outside_bundle`, and nothing out there
+is read. A path that isn't a concept node, `index.md` and `log.md` included,
+is `node_not_found`.
 
 `okf_stats` reports two indexes separately. `index_current` is true when
 every `index.md` matches what `okfctl index build` would write, the same check
@@ -108,9 +118,10 @@ $ echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion
 $ echo '{"jsonrpc":"2.0","method":"notifications/initialized"}' >> session.jsonl
 $ echo '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' >> session.jsonl
 $ echo '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"okf_search","arguments":{"query":"oak"}}}' >> session.jsonl
+$ echo '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"okf_node","arguments":{"path":"wine/oak.md"}}}' >> session.jsonl
 $ okfctl mcp serve cellar < session.jsonl > replies.jsonl
 $ wc -l < replies.jsonl | tr -d ' '
-3
+4
 ```
 
 The `initialize` reply names the revision the server agreed to and the one
@@ -121,16 +132,17 @@ $ jq -c 'select(.id == 1) | .result | [.protocolVersion, .serverInfo.name, .capa
 ["2025-11-25","okfctl",{"tools":{}}]
 ```
 
-`tools/list` names the four tools a server without `--embedder` offers, each
+`tools/list` names the five tools a server without `--embedder` offers, each
 with its read-only hints, and the schema `okf_search` answers in:
 
 ```text
 $ jq -r 'select(.id == 2) | .result.tools[].name' replies.jsonl
 okf_graph
 okf_lint
+okf_node
 okf_search
 okf_stats
-$ jq -c 'select(.id == 2) | .result.tools[2] | [.annotations.readOnlyHint, .inputSchema.required, .outputSchema."$id"]' replies.jsonl
+$ jq -c 'select(.id == 2) | .result.tools[3] | [.annotations.readOnlyHint, .inputSchema.required, .outputSchema."$id"]' replies.jsonl
 [true,["query"],"https://okfctl.dev/schemas/v1/search.schema.json"]
 ```
 
@@ -142,6 +154,18 @@ $ jq -c 'select(.id == 3) | .result.structuredContent.data[] | [.path, .matched_
 ["wine/oak.md",["body","title"]]
 $ okfctl search --format json oak cellar > cli.json
 $ jq -j 'select(.id == 3) | .result.content[0].text' replies.jsonl | cmp - cli.json && echo same
+same
+```
+
+The search found `wine/oak.md`. The `okf_node` reply reads it: the path, the
+type, every frontmatter key, and the body. Its text block is exactly what
+`okfctl node show --format json` prints:
+
+```text
+$ jq -c 'select(.id == 4) | .result.structuredContent.data | [.path, .type, .frontmatter.title, .body]' replies.jsonl
+["wine/oak.md","Concept","Oak","# Oak\n\nOak aging adds [tannin](tannin.md).\n"]
+$ okfctl node show wine/oak.md --bundle cellar --format json > node.json
+$ jq -j 'select(.id == 4) | .result.content[0].text' replies.jsonl | cmp - node.json && echo same
 same
 ```
 
