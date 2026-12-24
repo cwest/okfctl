@@ -43,7 +43,7 @@ edit. Closing stdin stops the server, with exit status 0.
 | `okf_graph` | Every concept with an orphan flag, and every link between two concepts | `okfctl graph export --format json` |
 | `okf_lint` | Lint findings, each with its rule ID | `okfctl lint --format json` |
 | `okf_search` | Nodes containing a word, in their title, tags, type, or body | `okfctl search --format json` |
-| `okf_stats` | Node, link, and orphan counts, and the types, folders, and statuses in use | `GET /api/v1/stats` from [`okfctl-api`](plugins.md) |
+| `okf_stats` | Node, link, and orphan counts, the types, folders, and statuses in use, whether `index.md` is current, and whether a semantic index exists | `GET /api/v1/stats` from [`okfctl-api`](plugins.md) |
 | `okf_semantic_search` | Nodes closest in meaning to a query, with scores and snippets | `GET /api/v1/search` from `okfctl-api` |
 
 `okf_search` takes `query`, and `field` (`any`, `title`, `tag`, `type`, or
@@ -58,6 +58,14 @@ their structured result is the exact JSON the command prints. When the
 command would print an error envelope, as for a bundle directory that doesn't
 exist, the tool returns a tool error carrying that envelope.
 [Machine-readable output](machine-output.md) describes the envelope.
+
+`okf_stats` reports two indexes separately. `index_current` is true when
+every `index.md` matches what `okfctl index build` would write, the same check
+`okfctl index check` runs, and `index_drift` carries the first difference that
+check reports when it isn't. `semantic_index_present` is true when
+`.okfctl/index.db`, the file `okfctl-search index build` writes, exists. A
+bundle that doesn't use semantic search reports `false` there and is still
+healthy. `index_healthy` is deprecated; it now equals `index_current`.
 
 Every tool is marked read-only, idempotent, and closed-world. No tool writes
 anything, so a call never changes the bundle. The lint findings are advice,

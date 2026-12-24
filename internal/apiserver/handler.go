@@ -61,7 +61,20 @@ type statsResponse struct {
 	Status        []nameCount     `json:"status"`
 	Epistemic     epistemicReport `json:"epistemic"`
 	GeneratedAt   string          `json:"generated_at"`
-	IndexHealthy  bool            `json:"index_healthy"`
+	// IndexHealthy is kept for callers that read it and now equals
+	// IndexCurrent. It used to report whether .okfctl/index.db existed, which
+	// made a bundle with a current index.md and no semantic index look broken
+	// (issue #360). Deprecated: read index_current or semantic_index_present.
+	IndexHealthy bool `json:"index_healthy"`
+	// IndexCurrent is true when every index.md matches what `okfctl index
+	// build` would write (OKF §8), the check `okfctl index check` runs.
+	IndexCurrent bool `json:"index_current"`
+	// IndexDrift is the first difference `okfctl index check` reports when
+	// IndexCurrent is false, and empty when it is true.
+	IndexDrift string `json:"index_drift"`
+	// SemanticIndexPresent is true when .okfctl/index.db, the semantic index
+	// `okfctl-search index build` writes, exists. Not part of OKF.
+	SemanticIndexPresent bool `json:"semantic_index_present"`
 }
 
 // epistemicReport surfaces the observed distribution of the `epistemic` grade
@@ -185,19 +198,26 @@ func buildStats(b *okf.Bundle) statsResponse {
 		}
 	}
 
+	// §8: the same comparison `okfctl index check` runs with its default
+	// flags, so stats and the command can't disagree about index.md.
+	current, drift := okf.IndexInSync(b)
+
 	return statsResponse{
-		Schema:        1,
-		BundleRoot:    b.Root,
-		OkfVersion:    b.OkfVersion,
-		NodeCount:     len(g.Nodes),
-		EdgeCount:     len(g.Edges),
-		OrphanCount:   orphans,
-		Neighborhoods: sortedNameCounts(hoodCounts),
-		Types:         sortedNameCounts(typeCounts),
-		Status:        sortedNameCounts(statusCounts),
-		Epistemic:     epistemicDistribution(b),
-		GeneratedAt:   now().UTC().Format(time.RFC3339),
-		IndexHealthy:  indexHealthy(b.Root),
+		Schema:               1,
+		BundleRoot:           b.Root,
+		OkfVersion:           b.OkfVersion,
+		NodeCount:            len(g.Nodes),
+		EdgeCount:            len(g.Edges),
+		OrphanCount:          orphans,
+		Neighborhoods:        sortedNameCounts(hoodCounts),
+		Types:                sortedNameCounts(typeCounts),
+		Status:               sortedNameCounts(statusCounts),
+		Epistemic:            epistemicDistribution(b),
+		GeneratedAt:          now().UTC().Format(time.RFC3339),
+		IndexHealthy:         current,
+		IndexCurrent:         current,
+		IndexDrift:           drift,
+		SemanticIndexPresent: semanticIndexPresent(b.Root),
 	}
 }
 
@@ -266,12 +286,10 @@ func sortedNameCounts(m map[string]int) []nameCount {
 	return out
 }
 
-// indexHealthy reports whether the bundle carries a semantic index on disk
-// (§2.1). Increment 1 does not link internal/search, so this is a presence
-// check of .okfctl/index.db only — it never builds or loads the index on the
-// stats path. Loadable-model/dim verification arrives with the search surface
-// (Increment 3), which is when this plugin first links internal/search.
-func indexHealthy(root string) bool {
+// semanticIndexPresent reports whether the bundle carries a semantic index on
+// disk: a presence check of .okfctl/index.db only. It never builds or loads
+// the index on the stats path.
+func semanticIndexPresent(root string) bool {
 	fi, err := os.Stat(filepath.Join(root, ".okfctl", "index.db"))
 	return err == nil && !fi.IsDir()
 }

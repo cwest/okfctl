@@ -11,6 +11,16 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Fixed
+
+- `okf_stats` and `GET /api/v1/stats` no longer report `"index_healthy":
+  false` for a bundle whose `index.md` is current. The field only checked
+  whether `.okfctl/index.db`, the semantic index, existed. The stats body now
+  adds `index_current` and `index_drift`, computed the way `okfctl index check`
+  computes them, and `semantic_index_present` for the semantic index.
+  `index_healthy` stays for one release, equal to `index_current`, and is
+  deprecated. (#360)
+
 ## [0.18.0] - 2026-12-21
 
 ### Added
