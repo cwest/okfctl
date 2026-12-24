@@ -40,7 +40,7 @@ edit. Closing stdin stops the server, with exit status 0.
 
 | Tool | What it returns | The same as |
 |---|---|---|
-| `okf_graph` | Every concept with an orphan flag, and every link between two concepts | `okfctl graph export --format json` |
+| `okf_graph` | Every concept with an orphan flag, and every link between two concepts, or only those around one node | `okfctl graph export --format json` |
 | `okf_lint` | Lint findings, each with its rule ID | `okfctl lint --format json` |
 | `okf_node` | One node's path, type, every frontmatter key, and its body | `okfctl node show --format json` |
 | `okf_search` | Nodes containing a word, in their title, tags, type, or body | `okfctl search --format json` |
@@ -48,14 +48,37 @@ edit. Closing stdin stops the server, with exit status 0.
 | `okf_semantic_search` | Nodes closest in meaning to a query, with scores and snippets | `GET /api/v1/search` from `okfctl-api` |
 
 `okf_search` takes `query`, and `field` (`any`, `title`, `tag`, `type`, or
-`body`) to narrow it. `okf_node` takes `path`, the node's path from the
+`body`) to narrow it. Instead of `query` it can take `neighbors`, a node path,
+and `depth`, to find the nodes within that many links of the node. `limit`
+caps either kind of answer. `okf_node` takes `path`, the node's path from the
 bundle root, such as `wine/oak.md`; the `.md` is optional. So an agent can
 find nodes with `okf_search` and then read the one it wants with `okf_node`.
-`okf_semantic_search` takes the parameters of
-`/api/v1/search`, spelled with underscores (`not_path`, `half_life`), with
-the same defaults and the same range checks. The tool still accepts the
-old name of `min_recency_weight`, which the changelog lists. The other three
-take no arguments.
+`okf_graph` takes `node` and `depth` to return
+only that node's neighborhood, and `limit` to cap how many of its nodes come
+back. Each argument is the command's flag of the same
+name: `okf_search {"query": "oak", "limit": 10}` answers exactly what
+`okfctl search --format json --limit 10 oak` prints.
+`okf_semantic_search` takes the parameters of `/api/v1/search`, spelled with
+underscores (`not_path`, `half_life`), with the same defaults and the same
+range checks. The tool still accepts the old name of `min_recency_weight`,
+which the changelog lists. `okf_lint` and `okf_stats` take no arguments.
+
+### Keep replies small
+
+An agent reads every byte a tool returns, and a client may set a large reply
+aside unread. On a knowledge base of 590 notes and about 12,000 links, the
+whole graph is over 3 MB and a search for a common word can match most of the
+notes. Ask for less:
+
+- `okf_search` with `limit` returns at most that many results. Its reply then
+  carries `total`, how many matched, so the agent knows whether to narrow the
+  query or raise the limit. Without `limit` you get every match, as before.
+- `okf_graph` with `node` returns that node, the nodes within `depth` links of
+  it (default 1), and the links among them. Each node keeps the orphan flag it
+  has in the whole graph. Around a hub that can still be hundreds of nodes, so
+  add `limit`: the reply keeps at most that many, the node first and then the
+  nearest, and carries `total_nodes`, `total_edges`, and `truncated` so the
+  agent knows what it didn't get.
 
 `okf_graph`, `okf_lint`, `okf_node`, and `okf_search` each declare the JSON
 Schema `okfctl schema show` prints for their command as their output schema,
@@ -167,6 +190,20 @@ $ jq -c 'select(.id == 4) | .result.structuredContent.data | [.path, .type, .fro
 $ okfctl node show wine/oak.md --bundle cellar --format json > node.json
 $ jq -j 'select(.id == 4) | .result.content[0].text' replies.jsonl | cmp - node.json && echo same
 same
+```
+
+The same session can ask for less. With `limit`, the reply keeps that many
+results and says how many there were; with `node`, `okf_graph` returns one
+neighborhood:
+
+```text
+$ echo '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"okf_search","arguments":{"query":"tannin","limit":1}}}' >> session.jsonl
+$ echo '{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"okf_graph","arguments":{"node":"wine/oak.md"}}}' >> session.jsonl
+$ okfctl mcp serve cellar < session.jsonl > replies.jsonl
+$ jq -c 'select(.id == 5) | .result.structuredContent | [(.data | length), .total]' replies.jsonl
+[1,2]
+$ jq -c 'select(.id == 6) | .result.structuredContent | [.nodes[].path]' replies.jsonl
+["wine/oak.md","wine/tannin.md"]
 ```
 
 A client on revision 2026-07-28 skips the handshake. It puts its protocol

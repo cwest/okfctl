@@ -376,17 +376,15 @@ func TestMCP_ToolsListMatchesADR(t *testing.T) {
 		t.Errorf("okf_stats declares an outputSchema; /api/v1/stats has no published schema")
 	}
 	// Input schemas: the argumentless tools take an empty object and nothing
-	// else; okf_search requires query.
-	for _, name := range []string{"okf_graph", "okf_lint", "okf_stats"} {
+	// else.
+	for _, name := range []string{"okf_lint", "okf_stats"} {
 		in := tools[name]["inputSchema"].(map[string]any)
 		if in["type"] != "object" || in["additionalProperties"] != false {
 			t.Errorf("%s inputSchema = %v, want a closed empty object", name, in)
 		}
 	}
-	in := tools["okf_search"]["inputSchema"].(map[string]any)
-	if !reflect.DeepEqual(in["required"], []any{"query"}) {
-		t.Errorf("okf_search required = %v, want [query]", in["required"])
-	}
+	// okf_search needs query or neighbors; TestMCP_BoundedInputSchemas
+	// checks its arguments.
 }
 
 // With --embedder, okf_semantic_search joins the list, in name order, with

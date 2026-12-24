@@ -20,6 +20,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/cwest/okfctl/internal/envelope"
+	"github.com/cwest/okfctl/internal/okf"
 )
 
 func writeGraphFixture(t *testing.T) string {
@@ -103,5 +106,142 @@ func TestGraphExport_SVGFormatNamesGraphvizPipe(t *testing.T) {
 	msg := err.Error()
 	if !strings.Contains(msg, "dot -Tsvg") {
 		t.Fatalf("svg error should name the Graphviz pipe (dot -Tsvg), got: %q", msg)
+	}
+}
+
+// graph export --node scopes the export to that node's neighborhood: the
+// JSON is exactly okf.ScopedGraph serialized as graphJSON serializes the
+// whole graph.
+func TestGraphExport_NodeScopesJSON(t *testing.T) {
+	dir := writeLimitFixture(t)
+	out, err := runOKF(t, "graph", "export", "--node", "grape/a.md", "--depth", "1", dir)
+	if err != nil {
+		t.Fatalf("graph export --node: %v\n%s", err, out)
+	}
+	b, err := okf.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, ok := okf.ScopedGraph(b, "grape/a.md", 1)
+	if !ok {
+		t.Fatal("ScopedGraph: grape/a.md missing")
+	}
+	want, err := graphJSON(g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != want+"\n" {
+		t.Fatalf("scoped export differs\n got: %s\nwant: %s", out, want)
+	}
+	if !strings.Contains(out, "grape/hub.md") || strings.Contains(out, "grape/b.md") {
+		t.Fatalf("depth 1 from a should hold hub but not b:\n%s", out)
+	}
+}
+
+// The scope applies before the format, so every format shows the same nodes.
+func TestGraphExport_NodeScopesDOT(t *testing.T) {
+	dir := writeLimitFixture(t)
+	out, err := runOKF(t, "graph", "export", "--format", "dot", "--node", "grape/a.md", dir)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, `"grape/hub.md"`) || strings.Contains(out, `"grape/b.md"`) || strings.Contains(out, `"other/far.md"`) {
+		t.Fatalf("dot export not scoped to a's neighborhood:\n%s", out)
+	}
+}
+
+func TestGraphExport_UnknownNodeErrors(t *testing.T) {
+	dir := writeLimitFixture(t)
+	_, err := runOKF(t, "graph", "export", "--node", "grape/nope.md", dir)
+	if err == nil || !strings.Contains(err.Error(), "node not found: grape/nope.md") {
+		t.Fatalf("err = %v, want node not found", err)
+	}
+	if code, _ := envelope.CodeOf(err); code != envelope.CodeNodeNotFound {
+		t.Fatalf("code = %s, want node_not_found", code)
+	}
+}
+
+// --depth means nothing without --node; it is refused rather than ignored.
+func TestGraphExport_DepthNeedsNode(t *testing.T) {
+	dir := writeLimitFixture(t)
+	_, err := runOKF(t, "graph", "export", "--depth", "2", dir)
+	if err == nil || !strings.Contains(err.Error(), "--node") {
+		t.Fatalf("err = %v, want a usage error naming --node", err)
+	}
+	if code, _ := envelope.CodeOf(err); code != envelope.CodeUsage {
+		t.Fatalf("code = %s, want usage", code)
+	}
+}
+
+// Negative control: without --node the export is the whole graph, unchanged.
+func TestGraphExport_NoNodeIsWholeGraph(t *testing.T) {
+	dir := writeLimitFixture(t)
+	out, err := runOKF(t, "graph", "export", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := okf.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _ := graphJSON(okf.BuildGraph(b))
+	if out != want+"\n" {
+		t.Fatalf("unscoped export differs from BuildGraph")
+	}
+}
+
+// graph export --node --limit N keeps at most N nodes, the start first and
+// then the nearest, and its JSON says how big the scope was and that it was
+// cut. In text-only formats a note on stderr says so instead.
+func TestGraphExport_NodeLimitCutsAndReportsTotals(t *testing.T) {
+	dir := writeLimitFixture(t)
+	out, err := runOKF(t, "graph", "export", "--node", "grape/hub.md", "--limit", "3", dir)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	var g okf.Graph
+	if err := json.Unmarshal([]byte(out), &g); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if len(g.Nodes) != 3 || g.TotalNodes == nil || *g.TotalNodes != 5 || g.Truncated == nil || !*g.Truncated {
+		t.Fatalf("limit 3 of hub: %d nodes, totals %v/%v/%v; want 3 of 5, truncated", len(g.Nodes), g.TotalNodes, g.TotalEdges, g.Truncated)
+	}
+	if *g.TotalEdges != 4 || len(g.Edges) != 2 {
+		t.Fatalf("edges %d of %d, want 2 of 4", len(g.Edges), *g.TotalEdges)
+	}
+	stdout, stderr, err := runMachine(t, "graph", "export", "--format", "dot", "--node", "grape/hub.md", "--limit", "3", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(stdout, "->") != 2 || !strings.Contains(stderr, "showing 3 of 5 nodes") {
+		t.Fatalf("dot with limit: stdout\n%s\nstderr %q", stdout, stderr)
+	}
+}
+
+// --limit bounds a neighborhood, so it needs --node, and it can't be negative.
+func TestGraphExport_LimitUsageErrors(t *testing.T) {
+	dir := writeLimitFixture(t)
+	for _, args := range [][]string{
+		{"graph", "export", "--limit", "3", dir},
+		{"graph", "export", "--node", "grape/hub.md", "--limit", "-1", dir},
+	} {
+		_, err := runOKF(t, args...)
+		if code, _ := envelope.CodeOf(err); code != envelope.CodeUsage {
+			t.Errorf("%v: err %v code %s, want usage", args, err, code)
+		}
+	}
+}
+
+// Negative control: a scope without --limit carries no totals.
+func TestGraphExport_NodeWithoutLimitHasNoTotals(t *testing.T) {
+	dir := writeLimitFixture(t)
+	out, err := runOKF(t, "graph", "export", "--node", "grape/hub.md", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"total_nodes", "total_edges", "truncated"} {
+		if strings.Contains(out, k) {
+			t.Fatalf("scope without --limit carries %s:\n%s", k, out)
+		}
 	}
 }

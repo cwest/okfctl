@@ -25,6 +25,24 @@
           "items": {
             "$ref": "#/$defs/GraphEdge"
           }
+        },
+        "total_nodes": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "total_edges": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "truncated": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [

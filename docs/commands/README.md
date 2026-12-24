@@ -424,6 +424,10 @@ graph export prints the bundle's link graph for another tool to draw or check. E
 
 JSON is the default. `--format` dot writes Graphviz DOT. Pipe that to dot -Tsvg for a picture. `--format` graphml writes GraphML for graph tools such as Gephi, yEd, and Cytoscape, with every node field the JSON carries. `--format` html writes one page: the view serve draws, with the graph inside it, so it opens straight from disk and works offline. Every format comes out the same, byte for byte, for an unchanged bundle. It never edits a file.
 
+`--node` `<node-path>` exports only that node's neighborhood: the node, every concept within `--depth` links of it (default 1, following links either way, as search `--neighbors` counts them), and the links among them. Each node keeps the orphan flag it has in the whole graph. A large bundle's graph runs to megabytes; a neighborhood is small enough to hand to an agent.
+
+`--limit` N, with `--node`, keeps at most N nodes: the node itself, then the nearest of the rest (by depth, then path), and the links among them. The JSON then adds total_nodes and total_edges, the neighborhood's size before the cut, and truncated, whether the cut dropped anything; other formats print a note on stderr when it did. Without `--limit` (or 0) the whole neighborhood prints.
+
 The export formats and the orphan flag are okfctl's own, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows a real use for each format.
 
 ```
@@ -447,13 +451,22 @@ okfctl graph export --format graphml ./mykb > graph.graphml
 
 # Write one HTML page to open from disk or attach to a build
 okfctl graph export --format html ./mykb > graph.html
+
+# Only the concepts within 2 links of one node
+okfctl graph export --node concepts/income-statement.md --depth 2 ./mykb
+
+# At most 25 of them, nearest first, with the counts before the cut
+okfctl graph export --node concepts/income-statement.md --limit 25 ./mykb
 ```
 
 Flags:
 
 ```
+      --depth int                with --node: how many links out the neighborhood reaches (default 1)
       --format string            output format: json, dot, graphml, or html (default "json")
+      --limit int                with --node: keep at most this many nodes, nearest first (0: all); JSON adds total_nodes, total_edges, truncated
       --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --node string              export only this node's neighborhood (a node path)
 ```
 
 
@@ -792,14 +805,18 @@ serve runs a Model Context Protocol server for the bundle in bundle-dir (the cur
 
 It offers these tools, each answering exactly what the matching command prints for the bundle as it is at the moment of the call:
 
-    okf_graph            okfctl graph export --format json
+    okf_graph            okfctl graph export --format json, with node, depth,
+                         and limit
     okf_lint             okfctl lint --format json
     okf_node             okfctl node show --format json, with path
-    okf_search           okfctl search --format json, with query and field
+    okf_search           okfctl search --format json, with query, field, limit,
+                         neighbors, and depth
     okf_stats            GET /api/v1/stats from okfctl-api
     okf_semantic_search  GET /api/v1/search from okfctl-api; only with --embedder
 
 okf_graph, okf_lint, okf_node, and okf_search declare the JSON Schema okfctl schema show prints for their command. A failure the command would print as an error envelope comes back as a tool error carrying that envelope. okf_node refuses a path outside the bundle root, as node show does.
+
+On a large bundle the whole graph, or every match for a common word, runs to hundreds of kilobytes or more. okf_search's limit and okf_graph's node and limit keep a reply small enough for an agent to read; with limit, each reply says how big the answer was before the cut.
 
 okf_semantic_search reads the index okfctl-search index build writes, so `--embedder` must name the embedder that built it. Without `--embedder` the tool isn't offered.
 
@@ -1558,6 +1575,8 @@ A directory that is missing, unreadable, or not a bundle (a file, or a directory
 
 `--neighbors` `<node-path>` asks a different question: which nodes sit within `--depth` links of that node, following links either way.
 
+`--limit` N prints at most N results, the first N in the order above, for either question. With `--format` json the envelope then carries total, how many results there were before the cut; in text a note on stderr says so when some were left out. With no `--limit` (or 0) every result prints, as it always has.
+
 It never edits a file. To search by meaning, install the okfctl-search plugin and run `okfctl-search --semantic "query"`.
 
 ```
@@ -1576,6 +1595,9 @@ okfctl search --field title revenue ./mykb
 # Search two bundles at once; each hit names its bundle
 okfctl search revenue ./mykb ./team-kb
 
+# The first 10 matches, and how many there were in all
+okfctl search --format json --limit 10 revenue ./mykb
+
 # Nodes within 2 links of one node
 okfctl search --neighbors concepts/income-statement.md --depth 2 ./mykb
 
@@ -1589,6 +1611,7 @@ Flags:
       --depth int                neighborhood traversal depth (hops) (default 1)
       --field string             lexical match fields: any|title|tag|type|body (default "any")
       --format string            output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --limit int                print at most this many results (0: all); --format json adds total, the count before the cut
       --neighbors string         graph mode: node path to traverse from
       --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
 ```

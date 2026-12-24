@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -62,16 +63,22 @@ func newMCPServeCmd() *cobra.Command {
 			"and logs go to stderr. Closing stdin stops it, with exit status 0.\n\n" +
 			"It offers these tools, each answering exactly what the matching command prints " +
 			"for the bundle as it is at the moment of the call:\n\n" +
-			"    okf_graph            okfctl graph export --format json\n" +
+			"    okf_graph            okfctl graph export --format json, with node, depth,\n" +
+			"                         and limit\n" +
 			"    okf_lint             okfctl lint --format json\n" +
 			"    okf_node             okfctl node show --format json, with path\n" +
-			"    okf_search           okfctl search --format json, with query and field\n" +
+			"    okf_search           okfctl search --format json, with query, field, limit,\n" +
+			"                         neighbors, and depth\n" +
 			"    okf_stats            GET /api/v1/stats from okfctl-api\n" +
 			"    okf_semantic_search  GET /api/v1/search from okfctl-api; only with --embedder\n\n" +
 			"okf_graph, okf_lint, okf_node, and okf_search declare the JSON Schema okfctl " +
 			"schema show prints for their command. A failure the command would print as an " +
 			"error envelope comes back as a tool error carrying that envelope. okf_node " +
 			"refuses a path outside the bundle root, as node show does.\n\n" +
+			"On a large bundle the whole graph, or every match for a common word, runs to " +
+			"hundreds of kilobytes or more. okf_search's limit and okf_graph's node and limit " +
+			"keep a reply small enough for an agent to read; with limit, each reply says how " +
+			"big the answer was before the cut.\n\n" +
 			"okf_semantic_search reads the index okfctl-search index build writes, so " +
 			"--embedder must name the embedder that built it. Without --embedder the tool " +
 			"isn't offered.\n\n" +
@@ -155,8 +162,24 @@ func newMCPServer(cfg mcpConfig) *mcp.Server {
 		Title: "Bundle link graph",
 		Description: "The bundle's link graph: every concept node with its path, title, type, " +
 			"top-level directory, and an orphan flag (nothing links to it), and every link " +
-			"between two concepts. Exactly what okfctl graph export --format json prints.",
-		InputSchema:  noArgs(),
+			"between two concepts. On a large bundle that is megabytes, so pass node to get " +
+			"only the concepts within depth links of one node and the links among them. A " +
+			"hub's neighborhood can still be hundreds of nodes, so pass limit too: the reply " +
+			"then holds at most that many nodes, nearest first, and total_nodes, total_edges, " +
+			"and truncated say how big the neighborhood was and whether it was cut. " +
+			"Exactly what okfctl graph export --format json [--node N --depth D --limit L] prints.",
+		InputSchema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"node": map[string]any{"type": "string",
+					"description": "A node path, such as wine/tannin.md: return only its neighborhood. Leave it out for the whole graph."},
+				"depth": map[string]any{"type": "integer",
+					"description": "With node: how many links out the neighborhood reaches, following links either way. Default 1."},
+				"limit": map[string]any{"type": "integer",
+					"description": "With node: the most nodes to return, the node itself first, then the nearest; total_nodes, total_edges, and truncated say what was left out. Leave it out, or 0, for the whole neighborhood."},
+			},
+			"additionalProperties": false,
+		},
 		OutputSchema: committedSchema("graph export"),
 		Annotations:  mcpReadOnly(),
 	}, a.graph)
@@ -200,16 +223,24 @@ func newMCPServer(cfg mcpConfig) *mcp.Server {
 		Name:  "okf_search",
 		Title: "Word search",
 		Description: "Find the nodes that contain a word or phrase, case-insensitively, in " +
-			"their title, tags, type, or body. Needs no model or index. Exactly what okfctl " +
-			"search --format json prints, in the okfctl.dev/v1 envelope.",
+			"their title, tags, type, or body; or, with neighbors instead of query, the nodes " +
+			"within depth links of one node. Needs no model or index. A common word can match " +
+			"hundreds of nodes, so pass limit: the reply then holds at most that many results " +
+			"and its total says how many there were. Exactly what okfctl search --format json " +
+			"prints with the same flags, in the okfctl.dev/v1 envelope.",
 		InputSchema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"query": map[string]any{"type": "string", "description": "The text to find."},
+				"query": map[string]any{"type": "string", "description": "The text to find. Give this or neighbors."},
 				"field": map[string]any{"type": "string", "default": "any",
-					"description": "Where to look: any, title, tag, type, or body."},
+					"description": "Where to look for query: any, title, tag, type, or body."},
+				"limit": map[string]any{"type": "integer",
+					"description": "The most results to return; the reply's total says how many there were. Leave it out, or 0, for every result."},
+				"neighbors": map[string]any{"type": "string",
+					"description": "A node path, such as wine/tannin.md: find the nodes near it instead of searching text. Give this or query."},
+				"depth": map[string]any{"type": "integer",
+					"description": "With neighbors: how many links out to look, following links either way. Default 1."},
 			},
-			"required":             []string{"query"},
 			"additionalProperties": false,
 		},
 		OutputSchema: committedSchema("search"),
@@ -292,8 +323,17 @@ type mcpAdapter struct {
 type mcpNoArgs struct{}
 
 type mcpSearchArgs struct {
-	Query string `json:"query"`
-	Field string `json:"field"`
+	Query     *string `json:"query"`
+	Field     string  `json:"field"`
+	Limit     *int    `json:"limit"`
+	Neighbors *string `json:"neighbors"`
+	Depth     *int    `json:"depth"`
+}
+
+type mcpGraphArgs struct {
+	Node  *string `json:"node"`
+	Depth *int    `json:"depth"`
+	Limit *int    `json:"limit"`
 }
 
 type mcpNodeArgs struct {
@@ -316,8 +356,18 @@ type mcpSemanticArgs struct {
 	NotTag           []string `json:"not_tag"`
 }
 
-func (a *mcpAdapter) graph(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
-	return a.runCommand("graph", "export", "--format", "json")
+func (a *mcpAdapter) graph(_ context.Context, _ *mcp.CallToolRequest, in mcpGraphArgs) (*mcp.CallToolResult, any, error) {
+	args := []string{"graph", "export", "--format", "json"}
+	if in.Node != nil {
+		args = append(args, "--node="+*in.Node)
+	}
+	if in.Depth != nil {
+		args = append(args, "--depth="+strconv.Itoa(*in.Depth))
+	}
+	if in.Limit != nil {
+		args = append(args, "--limit="+strconv.Itoa(*in.Limit))
+	}
+	return a.runCommand(args...)
 }
 
 func (a *mcpAdapter) lint(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
@@ -330,14 +380,44 @@ func (a *mcpAdapter) node(_ context.Context, _ *mcp.CallToolRequest, in mcpNodeA
 	return a.runCommandIn("--bundle", "node", "show", "--format", "json", "--", in.Path)
 }
 
+// search maps each argument onto the search flag of the same name, so the
+// command, not the adapter, decides what a combination means: neighbors with
+// a query is the CLI's own usage error, a negative limit too. The new
+// integer arguments declare no default or minimum in the input schema for
+// the same reason: the SDK would fill in a default the caller never sent, and
+// a minimum would answer with a schema message instead of the CLI's envelope.
 func (a *mcpAdapter) search(_ context.Context, _ *mcp.CallToolRequest, in mcpSearchArgs) (*mcp.CallToolResult, any, error) {
-	field := in.Field
-	if field == "" {
-		field = "any"
+	args := []string{"search", "--format", "json"}
+	if in.Neighbors != nil {
+		args = append(args, "--neighbors="+*in.Neighbors)
+	}
+	if in.Depth != nil {
+		args = append(args, "--depth="+strconv.Itoa(*in.Depth))
+	}
+	if in.Limit != nil {
+		args = append(args, "--limit="+strconv.Itoa(*in.Limit))
+	}
+	if in.Query != nil || in.Field != "" {
+		field := in.Field
+		if field == "" {
+			field = "any"
+		}
+		args = append(args, "--field="+field)
 	}
 	// The query is a positional after --, so a query that looks like a flag
 	// stays a query.
-	return a.runCommand("search", "--format", "json", "--field="+field, "--", in.Query)
+	args = append(args, "--")
+	if in.Query == nil && in.Neighbors == nil {
+		// Neither question was asked. Appending the bundle directory would
+		// make it the query, searching the server's working directory for
+		// the bundle's path; with no positional at all the command answers
+		// with its own usage error, as okfctl search does with no query.
+		return a.run(false, "", args...)
+	}
+	if in.Query != nil {
+		args = append(args, *in.Query)
+	}
+	return a.runCommand(args...)
 }
 
 func (a *mcpAdapter) stats(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
@@ -394,7 +474,7 @@ func (a *mcpAdapter) semanticSearch(_ context.Context, _ *mcp.CallToolRequest, i
 // with the same defaults, and a failure becomes the same error envelope. The
 // bundle directory goes after --, so no path can read as a flag.
 func (a *mcpAdapter) runCommand(args ...string) (*mcp.CallToolResult, any, error) {
-	return a.runCommandIn("", args...)
+	return a.run(true, "", args...)
 }
 
 // runCommandIn is runCommand for a command that names its bundle with a flag
@@ -402,6 +482,14 @@ func (a *mcpAdapter) runCommand(args ...string) (*mcp.CallToolResult, any, error
 // flag goes before the --, as --bundle=<dir>, so it is one argument whatever
 // the directory is called.
 func (a *mcpAdapter) runCommandIn(bundleFlag string, args ...string) (*mcp.CallToolResult, any, error) {
+	return a.run(true, bundleFlag, args...)
+}
+
+// run is runCommand with choices: withDir false leaves the bundle directory
+// off, for a call that must reach the command's own usage error rather than
+// have the directory fill an empty positional; a non-empty bundleFlag names
+// the bundle with that flag instead of as the last positional.
+func (a *mcpAdapter) run(withDir bool, bundleFlag string, args ...string) (*mcp.CallToolResult, any, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	// Flags go before the --; the positionals (a search query or a node
@@ -416,10 +504,13 @@ func (a *mcpAdapter) runCommandIn(bundleFlag string, args ...string) (*mcp.CallT
 	if a.cfg.noIgnore {
 		flags = append(flags, "--no-ignore")
 	}
-	if bundleFlag != "" {
+	switch {
+	case !withDir:
+		args = append(append(flags, "--"), positionals...)
+	case bundleFlag != "":
 		flags = append(flags, bundleFlag+"="+a.cfg.dir)
 		args = append(append(flags, "--"), positionals...)
-	} else {
+	default:
 		args = append(append(append(flags, "--"), positionals...), a.cfg.dir)
 	}
 

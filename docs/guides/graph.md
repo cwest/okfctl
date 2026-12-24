@@ -124,6 +124,44 @@ $ okfctl graph export cellar | jq -r '.nodes[] | select(.orphan) | .path'
 wine/acidity.md
 ```
 
+A big bundle's graph runs to megabytes. `--node` exports only one note's
+neighborhood: the note, every note within `--depth` links of it (default 1,
+following links either way, as `search --neighbors` does), and the links among
+them. Every format takes it:
+
+```text
+$ okfctl graph export --node wine/oak.md cellar | jq -c '[.nodes[].path], .edges[]'
+["wine/oak.md","wine/tannin.md"]
+{"from":"wine/oak.md","to":"wine/tannin.md"}
+$ okfctl graph export --node wine/oak.md --depth 2 cellar | jq -c '[.nodes[].path]'
+["grapes/nebbiolo.md","wine/acidity.md","wine/oak.md","wine/tannin.md"]
+$ okfctl graph export --format dot --node wine/oak.md cellar
+digraph okf {
+  rankdir=LR;
+  "wine/oak.md" [label="Oak"];
+  "wine/tannin.md" [label="Tannin"];
+  "wine/oak.md" -> "wine/tannin.md";
+}
+```
+
+Each note keeps the orphan flag it has in the whole graph, so a scoped export
+never calls a note an orphan just because its linkers fell outside the scope.
+
+A neighborhood around a hub can still hold hundreds of notes. `--limit N`
+keeps at most N of them: the note itself, then the nearest (by depth, then
+path), and the links among those. The JSON then says how big the neighborhood
+was and whether the cut dropped anything; other formats print a note on
+stderr instead:
+
+```text
+$ okfctl graph export --node wine/oak.md --depth 2 --limit 2 cellar | jq -c '[.nodes[].path], [.total_nodes, .total_edges, .truncated]'
+["wine/oak.md","wine/tannin.md"]
+[4,3,true]
+```
+
+Without `--limit` none of those three members appear, and the export is
+the same as before the flag existed.
+
 To fail CI on an orphan, you don't need `jq`. `okfctl lint --strict` does it
 by the same rule (see the
 [curation health guide](curation-health.md)).

@@ -254,6 +254,12 @@ has the same `code`, `message`, and `path` an `error` has. `warnings` is left
 out when nothing was skipped, and only appears on a command whose schema lists
 it. The [search guide](search.md#search-several-bundles-at-once) shows one.
 
+A command that takes `--limit` may cut its results short. `search --limit N`
+puts at most N results in `data` and adds `total`, the number there were before
+the cut, beside it. `total` appears only when you pass `--limit`, so a document
+printed without one has the same bytes it always had. The
+[search guide](search.md#keep-the-list-short) shows one.
+
 `--strict` is not a failure of the command. `lint --strict --format json` with
 findings prints the `ok` document with the findings, then exits 1, so CI fails
 and the script still gets the list:
@@ -273,9 +279,10 @@ The `okfctl: 6 lint finding(s)` line goes to stderr, as it does without
 ## What the schema promises
 
 Within `okfctl.dev/v1`, okfctl won't remove or rename `okfctl`, `status`,
-`data`, `error`, or `warnings`, won't change what `status` or an error code
-means, and won't drop a code. A release can add a code, a new field inside a
-command's `data`, or an optional member beside it (as `warnings` was added), so
+`data`, `error`, `warnings`, or `total`, won't change what `status` or an error
+code means, and won't drop a code. A release can add a code, a new field inside
+a command's `data`, or an optional member beside it (as `warnings` and `total`
+were added), so
 ignore fields you don't use. A change that would break a reader
 ships as `okfctl.dev/v2`, and the release notes say so.
 

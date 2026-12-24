@@ -261,3 +261,44 @@ func TestOKWithWarnings_CarriesWarnings(t *testing.T) {
 		t.Errorf("warnings must follow data:\n%s", s)
 	}
 }
+
+// Positive control: a cut result carries total, the count before the cut,
+// right after data.
+func TestOKResult_CarriesTotalAfterData(t *testing.T) {
+	total := 5
+	out, err := OKResult(Meta{Command: "search", Version: "dev"}, []int{1, 2}, &total, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var env struct {
+		Total *int `json:"total"`
+	}
+	if err := json.Unmarshal(out, &env); err != nil {
+		t.Fatal(err)
+	}
+	if env.Total == nil || *env.Total != 5 {
+		t.Fatalf("total = %v, want 5:\n%s", env.Total, out)
+	}
+	s := string(out)
+	if strings.Index(s, `"data"`) >= strings.Index(s, `"total"`) {
+		t.Errorf("total must follow data:\n%s", s)
+	}
+}
+
+// Negative control: with no total and no warnings, OKResult prints exactly
+// what OK prints, so every envelope printed before total existed keeps its
+// bytes.
+func TestOKResult_NoTotalIsOK(t *testing.T) {
+	m := Meta{Command: "search", Version: "dev"}
+	a, _ := OK(m, []int{1})
+	b, err := OKResult(m, []int{1}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(a) != string(b) {
+		t.Fatalf("OKResult without total differs from OK\n got: %s\nwant: %s", b, a)
+	}
+	if strings.Contains(string(b), "total") {
+		t.Fatalf("no total must mean no total member:\n%s", b)
+	}
+}
