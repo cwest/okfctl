@@ -61,11 +61,11 @@ exist, the tool returns a tool error carrying that envelope.
 
 `okf_stats` reports two indexes separately. `index_current` is true when
 every `index.md` matches what `okfctl index build` would write, the same check
-`okfctl index check` runs, and `index_drift` carries the first difference that
-check reports when it isn't. `semantic_index_present` is true when
-`.okfctl/index.db`, the file `okfctl-search index build` writes, exists. A
-bundle that doesn't use semantic search reports `false` there and is still
-healthy. `index_healthy` is deprecated; it now equals `index_current`.
+`okfctl index check` runs with its default flags, and `index_drift` carries the
+first difference that check reports when it isn't. `semantic_index_present` is
+true when `.okfctl/index.db`, the file `okfctl-search index build` writes,
+exists. A bundle that doesn't use semantic search reports `false` there and is
+still healthy. `index_healthy` is deprecated; it now equals `index_current`.
 
 Every tool is marked read-only, idempotent, and closed-world. No tool writes
 anything, so a call never changes the bundle. The lint findings are advice,

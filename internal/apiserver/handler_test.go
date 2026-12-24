@@ -316,6 +316,80 @@ func TestStats_StaleIndexReportsStale(t *testing.T) {
 	}
 }
 
+// Issue #360 on a long-running server: okfctl-api builds its handler once at
+// startup, so /stats must report the bundle as it is on disk at request time,
+// not the startup snapshot, or it contradicts `okfctl index check` (OKF §8).
+// Both directions: a node added after startup makes the index stale, and an
+// index rebuilt after that makes it current again.
+func TestStats_ReflectsBundleChangesAfterHandlerBuilt(t *testing.T) {
+	dir := writeBundle(t)
+	buildIndexes(t, dir)
+	h := NewHandler(loadBundle(t, dir), nil)
+	serve := func() statsResponse {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, body %s", rec.Code, rec.Body.String())
+		}
+		var got statsResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("body not valid JSON: %v\n%s", err, rec.Body.String())
+		}
+		return got
+	}
+
+	before := serve()
+	if !before.IndexCurrent {
+		t.Fatalf("index_current = false at startup (drift %q)", before.IndexDrift)
+	}
+
+	// Add a node without rebuilding: index check fails, so stats must too.
+	writeFiles(t, dir, map[string]string{"wine/c.md": "---\ntype: Concept\ntitle: Gamma\n---\n\n# Gamma\n\nBody.\n"})
+	ok, report := okf.IndexInSync(loadBundle(t, dir))
+	if ok {
+		t.Fatal("fixture: index check passes after adding a node; want stale")
+	}
+	stale := serve()
+	if stale.IndexCurrent || stale.IndexHealthy {
+		t.Errorf("index_current=%v index_healthy=%v after adding a node; index check reports %q",
+			stale.IndexCurrent, stale.IndexHealthy, report)
+	}
+	if stale.IndexDrift != report {
+		t.Errorf("index_drift = %q, want the index check report %q", stale.IndexDrift, report)
+	}
+	// One consistent view: the counts come from the same load as the check.
+	if stale.NodeCount != before.NodeCount+1 {
+		t.Errorf("node_count = %d after adding a node, want %d", stale.NodeCount, before.NodeCount+1)
+	}
+
+	// Rebuild the index: index check passes, so stats must too.
+	buildIndexes(t, dir)
+	fresh := serve()
+	if !fresh.IndexCurrent || !fresh.IndexHealthy || fresh.IndexDrift != "" {
+		t.Errorf("after rebuild: index_current=%v index_healthy=%v drift=%q; index check passes",
+			fresh.IndexCurrent, fresh.IndexHealthy, fresh.IndexDrift)
+	}
+}
+
+// A bundle directory removed under a running server is a server error on
+// /stats, not a success built from the startup snapshot.
+func TestStats_BundleRemovedAfterHandlerBuiltIsAnError(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "bundle")
+	writeFiles(t, dir, map[string]string{
+		"wine/a.md": "---\ntype: Concept\ntitle: Alpha\n---\n\n# Alpha\n",
+	})
+	h := NewHandler(loadBundle(t, dir), nil)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil))
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500; body %s", rec.Code, rec.Body.String())
+	}
+}
+
 // semantic_index_present reflects whether .okfctl/index.db exists, and only
 // that: it flips with the file while index currency stays put. The stats path
 // never builds a semantic index.

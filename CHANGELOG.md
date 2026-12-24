@@ -19,7 +19,9 @@ tagged release, goreleaser generates the release notes from the commit log
   adds `index_current` and `index_drift`, computed the way `okfctl index check`
   computes them, and `semantic_index_present` for the semantic index.
   `index_healthy` stays for one release, equal to `index_current`, and is
-  deprecated. (#360)
+  deprecated. `GET /api/v1/stats` now reads the bundle on each request, as
+  `okf_stats` already did, so a long-running `okfctl-api` agrees with
+  `okfctl index check` after the bundle changes. (#360)
 
 ## [0.18.0] - 2026-12-21
 

@@ -152,8 +152,17 @@ func newHandlerWithLoader(b *okf.Bundle, embedder search.Embedder, load storeLoa
 	// Go 1.22+ method-and-path mux patterns: an exact "GET /api/v1/stats"
 	// pattern 404s any other path or method for free, so the fixture's
 	// unknown-path and method expectations hold without a catch-all.
+	// /stats loads the bundle fresh on each request, as MCP okf_stats does, so
+	// its counts and its §8 index check describe one view of the bundle as it
+	// is on disk now. The startup snapshot would contradict `okfctl index
+	// check` once the bundle changed under a long-running server (issue #360).
 	mux.HandleFunc("GET /api/v1/stats", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, buildStats(b))
+		fresh, err := okf.Load(b.Root)
+		if err != nil {
+			http.Error(w, "load bundle: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, buildStats(fresh))
 	})
 
 	mux.HandleFunc("GET /api/v1/graph", func(w http.ResponseWriter, r *http.Request) {
