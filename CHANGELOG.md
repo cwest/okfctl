@@ -76,6 +76,13 @@ tagged release, goreleaser generates the release notes from the commit log
   and okfctl.dev say "conformant" or "minimum" where they said "floor". The
   prose gate fails on the word in shipped copy, and now scans the skills too.
 
+### Build
+
+- CI fails when a tracked text file holds a git conflict marker line: one that
+  starts with `<<<<<<< ` or `>>>>>>> `, or is exactly `=======`. A rebase that
+  leaves a marker behind now goes red in `build-test` instead of reaching
+  review green. A marker indented or mentioned mid-line does not trip it.
+
 ## [0.18.0] - 2026-12-21
 
 ### Added

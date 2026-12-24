@@ -62,6 +62,11 @@ jobs:
         run: CGO_ENABLED=0 go build ./...
       - name: test
         run: go test ./... -race
+      - name: conflict markers
+        # No tracked text file may hold a git conflict marker line left over
+        # from a rebase. Also covered by the test step; named so the failure
+        # reads plainly.
+        run: go test ./internal/repohygiene/ -run TestNoConflictMarkersInTrackedFiles -count=1 -v
       - name: doc transcripts
         # Replays every `$ okfctl` block in README.md and docs/, and every
         # terminal panel on the okfctl.dev homepage, against the binary built
