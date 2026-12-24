@@ -246,40 +246,180 @@ func TestStats_TypesAndNeighborhoodsSortedWithCounts(t *testing.T) {
 	}
 }
 
-// §2.1: index_healthy reflects whether .okfctl/index.db exists; the stats path
-// never builds an index. Absent index -> false.
-func TestStats_IndexHealthyReflectsIndexPresence(t *testing.T) {
-	dir := writeBundle(t)
-	b := loadBundle(t, dir)
-	h := NewHandler(b, nil)
+// getStats serves GET /api/v1/stats for the bundle at dir, freshly loaded.
+func getStats(t *testing.T, dir string) statsResponse {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	NewHandler(loadBundle(t, dir), nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil))
+	var got statsResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatalf("body not valid JSON: %v\n%s", err, rec.Body.String())
+	}
+	return got
+}
 
+// buildIndexes regenerates every index.md under dir as `okfctl index build`
+// does with its default flags, so `okfctl index check` passes.
+func buildIndexes(t *testing.T, dir string) {
+	t.Helper()
+	if err := okf.WriteIndex(loadBundle(t, dir)); err != nil {
+		t.Fatalf("write index: %v", err)
+	}
+	if ok, report := okf.IndexInSync(loadBundle(t, dir)); !ok {
+		t.Fatalf("index check after build: %s", report)
+	}
+}
+
+// Issue #360, the corpus case: index.md is current (OKF §8) and there is no
+// semantic index. index_current and index_healthy agree with `okfctl index
+// check`, and semantic_index_present reports the semantic index absent.
+func TestStats_CurrentIndexWithoutSemanticIndexIsHealthy(t *testing.T) {
+	dir := writeBundle(t)
+	buildIndexes(t, dir)
+
+	got := getStats(t, dir)
+	if !got.IndexCurrent {
+		t.Errorf("index_current = false for a bundle index check passes (drift %q)", got.IndexDrift)
+	}
+	if !got.IndexHealthy {
+		t.Errorf("index_healthy = false for a bundle index check passes")
+	}
+	if got.IndexDrift != "" {
+		t.Errorf("index_drift = %q, want empty when current", got.IndexDrift)
+	}
+	if got.SemanticIndexPresent {
+		t.Errorf("semantic_index_present = true with no .okfctl/index.db")
+	}
+}
+
+// Positive control: a stale index.md (OKF §8) reports not current, with the
+// report `okfctl index check` prints, and index_healthy follows it.
+func TestStats_StaleIndexReportsStale(t *testing.T) {
+	dir := writeBundle(t)
+	buildIndexes(t, dir)
+	// A node no index.md lists yet makes its directory's index stale.
+	writeFiles(t, dir, map[string]string{"wine/c.md": "---\ntype: Concept\ntitle: Gamma\n---\n\n# Gamma\n\nBody.\n"})
+
+	ok, report := okf.IndexInSync(loadBundle(t, dir))
+	if ok {
+		t.Fatal("fixture: index check passes; want stale")
+	}
+	got := getStats(t, dir)
+	if got.IndexCurrent {
+		t.Errorf("index_current = true for a stale index")
+	}
+	if got.IndexHealthy {
+		t.Errorf("index_healthy = true for a stale index")
+	}
+	if got.IndexDrift != report {
+		t.Errorf("index_drift = %q, want the index check report %q", got.IndexDrift, report)
+	}
+}
+
+// Issue #360 on a long-running server: okfctl-api builds its handler once at
+// startup, so /stats must report the bundle as it is on disk at request time,
+// not the startup snapshot, or it contradicts `okfctl index check` (OKF §8).
+// Both directions: a node added after startup makes the index stale, and an
+// index rebuilt after that makes it current again.
+func TestStats_ReflectsBundleChangesAfterHandlerBuilt(t *testing.T) {
+	dir := writeBundle(t)
+	buildIndexes(t, dir)
+	h := NewHandler(loadBundle(t, dir), nil)
+	serve := func() statsResponse {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil))
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d, body %s", rec.Code, rec.Body.String())
+		}
+		var got statsResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+			t.Fatalf("body not valid JSON: %v\n%s", err, rec.Body.String())
+		}
+		return got
+	}
+
+	before := serve()
+	if !before.IndexCurrent {
+		t.Fatalf("index_current = false at startup (drift %q)", before.IndexDrift)
+	}
+
+	// Add a node without rebuilding: index check fails, so stats must too.
+	writeFiles(t, dir, map[string]string{"wine/c.md": "---\ntype: Concept\ntitle: Gamma\n---\n\n# Gamma\n\nBody.\n"})
+	ok, report := okf.IndexInSync(loadBundle(t, dir))
+	if ok {
+		t.Fatal("fixture: index check passes after adding a node; want stale")
+	}
+	stale := serve()
+	if stale.IndexCurrent || stale.IndexHealthy {
+		t.Errorf("index_current=%v index_healthy=%v after adding a node; index check reports %q",
+			stale.IndexCurrent, stale.IndexHealthy, report)
+	}
+	if stale.IndexDrift != report {
+		t.Errorf("index_drift = %q, want the index check report %q", stale.IndexDrift, report)
+	}
+	// One consistent view: the counts come from the same load as the check.
+	if stale.NodeCount != before.NodeCount+1 {
+		t.Errorf("node_count = %d after adding a node, want %d", stale.NodeCount, before.NodeCount+1)
+	}
+
+	// Rebuild the index: index check passes, so stats must too.
+	buildIndexes(t, dir)
+	fresh := serve()
+	if !fresh.IndexCurrent || !fresh.IndexHealthy || fresh.IndexDrift != "" {
+		t.Errorf("after rebuild: index_current=%v index_healthy=%v drift=%q; index check passes",
+			fresh.IndexCurrent, fresh.IndexHealthy, fresh.IndexDrift)
+	}
+}
+
+// A bundle directory removed under a running server is a server error on
+// /stats, not a success built from the startup snapshot.
+func TestStats_BundleRemovedAfterHandlerBuiltIsAnError(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "bundle")
+	writeFiles(t, dir, map[string]string{
+		"wine/a.md": "---\ntype: Concept\ntitle: Alpha\n---\n\n# Alpha\n",
+	})
+	h := NewHandler(loadBundle(t, dir), nil)
+	if err := os.RemoveAll(dir); err != nil {
+		t.Fatal(err)
+	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil))
-	var absent statsResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &absent); err != nil {
-		t.Fatalf("body not valid JSON: %v", err)
+	if rec.Code != http.StatusInternalServerError {
+		t.Errorf("status = %d, want 500; body %s", rec.Code, rec.Body.String())
 	}
-	if absent.IndexHealthy {
-		t.Errorf("index_healthy = true with no index on disk, want false")
+}
+
+// semantic_index_present reflects whether .okfctl/index.db exists, and only
+// that: it flips with the file while index currency stays put. The stats path
+// never builds a semantic index.
+func TestStats_SemanticIndexPresenceFlips(t *testing.T) {
+	dir := writeBundle(t)
+	buildIndexes(t, dir)
+
+	absent := getStats(t, dir)
+	if absent.SemanticIndexPresent {
+		t.Errorf("semantic_index_present = true with no index on disk, want false")
 	}
 
-	// Lay down an index.db and reload: index_healthy must flip to true.
-	if err := os.MkdirAll(filepath.Join(dir, ".okfctl"), 0o755); err != nil {
+	writeFiles(t, dir, map[string]string{".okfctl/index.db": "x"})
+	present := getStats(t, dir)
+	if !present.SemanticIndexPresent {
+		t.Errorf("semantic_index_present = false with index.db present, want true")
+	}
+	// Negative control: the semantic index has no bearing on index.md currency.
+	if absent.IndexCurrent != present.IndexCurrent || absent.IndexHealthy != present.IndexHealthy {
+		t.Errorf("index currency moved with index.db: before current=%v healthy=%v, after current=%v healthy=%v",
+			absent.IndexCurrent, absent.IndexHealthy, present.IndexCurrent, present.IndexHealthy)
+	}
+
+	// A directory named index.db is not a semantic index.
+	dir2 := writeBundle(t)
+	if err := os.MkdirAll(filepath.Join(dir2, ".okfctl", "index.db"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, ".okfctl", "index.db"), []byte("x"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	b2 := loadBundle(t, dir)
-	h2 := NewHandler(b2, nil)
-	rec2 := httptest.NewRecorder()
-	h2.ServeHTTP(rec2, httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil))
-	var present statsResponse
-	if err := json.Unmarshal(rec2.Body.Bytes(), &present); err != nil {
-		t.Fatalf("body not valid JSON: %v", err)
-	}
-	if !present.IndexHealthy {
-		t.Errorf("index_healthy = false with index.db present, want true")
+	if getStats(t, dir2).SemanticIndexPresent {
+		t.Errorf("semantic_index_present = true for a directory named index.db")
 	}
 }
 

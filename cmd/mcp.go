@@ -234,9 +234,10 @@ func newMCPServer(cfg mcpConfig) *mcp.Server {
 		Name:  "okf_stats",
 		Title: "Corpus stats",
 		Description: "A summary of the bundle: node, link, and orphan counts, the types, " +
-			"top-level directories, status values, and epistemic grades in use, and the " +
-			"bundle's declared okf_version. Exactly what okfctl-api returns for GET " +
-			"/api/v1/stats.",
+			"top-level directories, status values, and epistemic grades in use, the " +
+			"bundle's declared okf_version, whether every index.md is current (as " +
+			"okfctl index check reports), and whether a semantic index exists. " +
+			"Exactly what okfctl-api returns for GET /api/v1/stats.",
 		InputSchema: noArgs(),
 		Annotations: mcpReadOnly(),
 	}, a.stats)
