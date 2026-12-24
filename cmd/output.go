@@ -139,14 +139,17 @@ func (o *outputFlags) mode(c *cobra.Command) (outputMode, error) {
 // anything else is refused before a byte is printed, so a command cannot
 // print a shape its published schema does not cover.
 func emit(c *cobra.Command, m outputMode, what string, data any) error {
-	return emitWarned(c, m, what, data, nil)
+	return emitResult(c, m, what, data, nil, nil)
 }
 
-// emitWarned is emit for a command that skipped some inputs and still has a
-// result. The envelope carries the skipped inputs as warnings; the command
-// must declare them in its schema (outputSchema.warnings). With no warnings
-// it prints exactly what emit prints.
-func emitWarned(c *cobra.Command, m outputMode, what string, data any, warnings []envelope.Warning) error {
+// emitResult is emit with every optional envelope member: total, the result
+// count before --limit cut data (nil when no limit was asked for), and the
+// inputs a command skipped while still producing a result (warnings). The
+// command must declare each one it sets in its schema
+// (outputSchema.total, outputSchema.warnings). The legacy --json array has
+// nowhere to put either, so it carries data alone. With neither set it
+// prints exactly what emit prints.
+func emitResult(c *cobra.Command, m outputMode, what string, data any, total *int, warnings []envelope.Warning) error {
 	if err := checkPayload(c, m, data); err != nil {
 		return err
 	}
@@ -155,10 +158,15 @@ func emitWarned(c *cobra.Command, m outputMode, what string, data any, warnings 
 			return fmt.Errorf("%s printed warnings, which its JSON output does not declare", envelopeMeta(c).Command)
 		}
 	}
+	if total != nil && m == modeEnvelope {
+		if s, ok := findOutputSchema(envelopeMeta(c).Command); !ok || !s.total {
+			return fmt.Errorf("%s printed total, which its JSON output does not declare", envelopeMeta(c).Command)
+		}
+	}
 	var enc []byte
 	var err error
 	if m == modeEnvelope {
-		enc, err = envelope.OKWithWarnings(envelopeMeta(c), data, warnings)
+		enc, err = envelope.OKResult(envelopeMeta(c), data, total, warnings)
 	} else {
 		enc, err = json.MarshalIndent(data, "", "  ")
 	}

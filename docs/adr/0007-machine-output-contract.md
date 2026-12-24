@@ -145,3 +145,13 @@ They never emit an envelope; a test asserts it.
   nothing, readers already ignore members they don't know, and the published
   schemas leave objects open, so a document with `warnings` still validates
   against the v0.16.0 schema. The schema stays `okfctl.dev/v1`.
+- Bounded replies (issue
+  [#359](https://github.com/cwest/okfctl/issues/359)) added one more optional
+  envelope member on the same terms. `search --limit N` keeps the first N
+  results in `data` and sets `total`, the count before the cut, between `data`
+  and `warnings`. `total` is present only when `--limit` is given, ok
+  envelopes only, and declared only in the schema of a command that takes the
+  flag (`search`). With no `--limit` the envelope has the bytes it had before,
+  `--json` stays the bare array (cut by `--limit`, with nowhere to put
+  `total`), and there is no default limit, because one would change existing
+  output. The schema stays `okfctl.dev/v1`.

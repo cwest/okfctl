@@ -101,6 +101,9 @@ type Graph = github.com/cwest/okfctl/internal/okf.Graph
 	struct
 	field Nodes []GraphNode `json:"nodes"`
 	field Edges []GraphEdge `json:"edges"`
+	field TotalNodes *int `json:"total_nodes,omitempty"`
+	field TotalEdges *int `json:"total_edges,omitempty"`
+	field Truncated *bool `json:"truncated,omitempty"`
 type GraphEdge = github.com/cwest/okfctl/internal/okf.GraphEdge
 	struct
 	field From string `json:"from"`

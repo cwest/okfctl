@@ -67,6 +67,9 @@ type outputSchema struct {
 	// warnings is true for a command whose ok envelope may carry the
 	// warnings member: inputs it skipped while still producing a result.
 	warnings bool
+	// total is true for a command whose ok envelope may carry the total
+	// member: how many results there were before --limit cut data.
+	total bool
 }
 
 // outputSchemas lists every command that prints JSON, sorted by command.
@@ -127,7 +130,7 @@ func outputSchemas() []outputSchema {
 		{
 			command: "search",
 			kind:    kindEnvelope,
-			summary: "Lexical matches, each naming its bundle, sorted by bundle, then path; or with --neighbors, the nodes near a start node sorted by depth, then path. Warnings name the bundle directories a multi-bundle search skipped.",
+			summary: "Lexical matches, each naming its bundle, sorted by bundle, then path; or with --neighbors, the nodes near a start node sorted by depth, then path. With --limit, data holds at most that many results and total says how many there were before the cut. Warnings name the bundle directories a multi-bundle search skipped.",
 			payloads: []payload{
 				{typ: reflect.TypeFor[[]searchResultData]()},
 				{typ: reflect.TypeFor[[]okf.NeighborResult](), when: "--neighbors"},
@@ -135,6 +138,7 @@ func outputSchemas() []outputSchema {
 			// --json prints the lexical results without bundle, as v0.16.0 did.
 			legacy:   []reflect.Type{reflect.TypeFor[[]okf.SearchResult](), reflect.TypeFor[[]okf.NeighborResult]()},
 			warnings: true,
+			total:    true,
 		},
 	}
 }
@@ -224,7 +228,7 @@ func newSchemaSet() (*schemaSet, error) {
 	}
 	// The envelope's members, from the Go type. A member added to or removed
 	// from envelope.Envelope must be placed in the branches below on purpose.
-	want := []string{"okfctl", "status", "data", "error", "warnings"}
+	want := []string{"okfctl", "status", "data", "total", "error", "warnings"}
 	if got := env.Properties.Keys(); strings.Join(got, ",") != strings.Join(want, ",") {
 		return nil, fmt.Errorf("envelope.Envelope members are %v; cmd/schema.go places exactly %v", got, want)
 	}
@@ -306,6 +310,15 @@ func (ss *schemaSet) body(s outputSchema) (*jsonschema.Node, error) {
 				props.Set(k, &jsonschema.Node{Type: jsonschema.Types{"string"}, Const: status})
 			case member:
 				props.Set(k, schema)
+			case "total":
+				// Optional, ok envelopes only, and only for a command that
+				// takes --limit; present only when the caller set one.
+				if s.total && status == envelope.StatusOK {
+					props.Set(k, &jsonschema.Node{
+						Description: "With --limit: how many results there were before the limit cut data.",
+						Type:        jsonschema.Types{"integer"},
+					})
+				}
 			case "warnings":
 				// Optional, ok envelopes only, and only for a command that
 				// can skip an input and still answer.

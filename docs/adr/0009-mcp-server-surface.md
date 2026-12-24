@@ -293,3 +293,45 @@ sized for a subprocess with one client. EOF on stdin exits 0.
   of the symlinks it did not follow. The server lists five tools without
   `--embedder` and six with it.
   No other decision changes.
+- **2026-12-24, bounded replies (issue
+  [#359](https://github.com/cwest/okfctl/issues/359)).** Described below.
+
+### Bounded replies (2026-12-24)
+
+Issue [#359](https://github.com/cwest/okfctl/issues/359): on a 590-node
+corpus with 12,229 links, `okf_search {"query":"agent"}` answered with a
+370,380-byte JSON-RPC line and `okf_graph {}` with 3,317,523 bytes, more than
+a client keeps or an agent should read. Each tool gains arguments that map
+one-to-one onto new or existing flags of the command its row names, so the
+parity rule above holds unchanged:
+
+| Tool | New argument | Flag |
+|---|---|---|
+| `okf_search` | `limit` (integer) | `search --limit N` (new): at most N results, and the envelope's `total` (ADR 0007) |
+| `okf_search` | `neighbors` (string), `depth` (integer) | `search --neighbors P --depth N` |
+| `okf_graph` | `node` (string), `depth` (integer) | `graph export --node P --depth N` (new): `okf.ScopedGraph`, the node, every concept within N links either way, and the edges among them |
+| `okf_graph` | `limit` (integer) | `graph export --node P --limit N` (new): `okf.LimitedScopedGraph`, at most N nodes of the neighborhood, the node first and then the nearest by depth and path, the edges among them, and `total_nodes`, `total_edges`, and `truncated` |
+
+A neighborhood alone does not bound a reply: on the same corpus a depth-1
+`okf_graph` reply line with `node` alone measured a median of 36 KB and a
+maximum of 421 KB, with 59 of 590 nodes over 100 KB. `limit` caps it; with
+`limit: 15` the maximum measured 73 KB. The three
+counts are optional members of the graph export, present only with
+`--limit`, so the export without the flag is byte for byte what it was.
+
+`okf_search` still declares no `required` member, because a call may give
+`neighbors` instead of `query`, and its input schema has no combinator at the
+top level: the Anthropic Messages API refuses a tool `input_schema` with a
+root `anyOf`, `oneOf`, or `allOf` and fails the whole request, and clients
+that strip one let any arguments through anyway. The command enforces it
+instead. A call with neither runs `okfctl search` with no positional at all,
+not even the bundle directory, so it gets the CLI's own usage error; with the
+directory appended, the directory would become the query over the server's
+working directory. The adapter passes each argument as the flag of
+the same name and leaves every combination to the command, so a query with
+`neighbors`, a negative `limit`, or an unknown node comes back as the CLI's
+own error. For that reason the new integer arguments declare no `default` or
+`minimum`: the SDK would apply a default the caller never sent, and a minimum
+would answer with a schema message instead of the command's error. Neither
+tool has a default limit or scope, so a call without the new arguments
+returns exactly what it returned before.

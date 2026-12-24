@@ -62,6 +62,39 @@ wine/tannin.md                           Reference    depth=1
 get you to acidity. The last search shows that a link counts in both directions:
 acidity links to nothing, but tannin links to it, so tannin is its neighbor.
 
+## Keep the list short
+
+A common word can match most of a large bundle. `--limit` prints only the
+first so many results, in the same order as before, and says on stderr how many
+there were:
+
+```text
+$ okfctl search wine mykb
+wine/acidity.md                          Reference    [body]
+wine/oak.md                              Reference    [body]
+wine/tannin.md                           Reference    [body]
+$ okfctl search --limit 2 wine mykb
+note: showing 2 of 3 results; raise --limit to see more
+wine/acidity.md                          Reference    [body]
+wine/oak.md                              Reference    [body]
+$ okfctl search --neighbors wine/oak.md --depth 2 --limit 1 mykb
+note: showing 1 of 2 results; raise --limit to see more
+wine/tannin.md                           Reference    depth=1
+```
+
+With `--format json` the count goes in the envelope as `total`, beside `data`,
+so a script can tell it didn't get everything:
+
+```text
+$ okfctl search --format json --limit 2 wine mykb | jq -c '[(.data | length), .total]'
+[2,3]
+```
+
+`total` is there whenever you pass `--limit`, even when nothing was cut. With
+no `--limit`, or `--limit 0`, every result prints and there's no `total`, the
+same output as before the flag existed. There's no default limit, because a
+default would change what existing scripts get back.
+
 `index.md` and `log.md` never show up as results. Add `--format json` to get
 the results as JSON in a stable order (handy for diffs in CI), wrapped in the
 envelope the [machine-readable output guide](machine-output.md) describes, and

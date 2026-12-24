@@ -37,6 +37,7 @@ func newSearchCmd() *cobra.Command {
 		field     string
 		neighbors string
 		depth     int
+		limit     int
 		outFlags  *outputFlags
 		noIgnore  bool
 	)
@@ -63,6 +64,10 @@ func newSearchCmd() *cobra.Command {
 			"on a usage error. The legacy --json output and --neighbors read one bundle only.\n\n" +
 			"--neighbors <node-path> asks a different question: which nodes sit within --depth " +
 			"links of that node, following links either way.\n\n" +
+			"--limit N prints at most N results, the first N in the order above, for either " +
+			"question. With --format json the envelope then carries total, how many results " +
+			"there were before the cut; in text a note on stderr says so when some were left " +
+			"out. With no --limit (or 0) every result prints, as it always has.\n\n" +
 			"It never edits a file. To search by meaning, install the okfctl-search plugin and " +
 			"run `okfctl-search --semantic \"query\"`.",
 		Example: "  # Search every field in the bundle in the current directory\n" +
@@ -71,6 +76,8 @@ func newSearchCmd() *cobra.Command {
 			"  okfctl search --field title revenue ./mykb\n\n" +
 			"  # Search two bundles at once; each hit names its bundle\n" +
 			"  okfctl search revenue ./mykb ./team-kb\n\n" +
+			"  # The first 10 matches, and how many there were in all\n" +
+			"  okfctl search --format json --limit 10 revenue ./mykb\n\n" +
 			"  # Nodes within 2 links of one node\n" +
 			"  okfctl search --neighbors concepts/income-statement.md --depth 2 ./mykb\n\n" +
 			"  # Results as JSON, in the versioned envelope\n" +
@@ -80,6 +87,9 @@ func newSearchCmd() *cobra.Command {
 			mode, err := outFlags.mode(cmd)
 			if err != nil {
 				return err
+			}
+			if limit < 0 {
+				return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--limit must be 0 (no limit) or more, not %d", limit))
 			}
 			// Neighborhood mode: --neighbors names the start node; positionals
 			// are the bundle dir only. A lexical query cannot ride along, so a
@@ -93,7 +103,7 @@ func newSearchCmd() *cobra.Command {
 				if len(args) == 1 {
 					dir = args[0]
 				}
-				return runNeighbors(cmd, dir, neighbors, depth, mode, noIgnore)
+				return runNeighbors(cmd, dir, neighbors, depth, limit, mode, noIgnore)
 			}
 
 			// Lexical mode: first positional is the query, the rest are dirs.
@@ -109,18 +119,19 @@ func newSearchCmd() *cobra.Command {
 				if mode == modeLegacyJSON {
 					return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--json prints one bundle's results with no bundle names; use --format json to search several bundles"))
 				}
-				return runLexicalMulti(cmd, args[1:], query, sf, mode, noIgnore)
+				return runLexicalMulti(cmd, args[1:], query, sf, limit, mode, noIgnore)
 			}
 			dir := "."
 			if len(args) == 2 {
 				dir = args[1]
 			}
-			return runLexical(cmd, dir, query, sf, mode, noIgnore)
+			return runLexical(cmd, dir, query, sf, limit, mode, noIgnore)
 		},
 	}
 	c.Flags().StringVar(&field, "field", "any", "lexical match fields: any|title|tag|type|body")
 	c.Flags().StringVar(&neighbors, "neighbors", "", "graph mode: node path to traverse from")
 	c.Flags().IntVar(&depth, "depth", 1, "neighborhood traversal depth (hops)")
+	c.Flags().IntVar(&limit, "limit", 0, "print at most this many results (0: all); --format json adds total, the count before the cut")
 	outFlags = addOutputFlags(c, "legacy: print the results as a bare JSON array; use --format json for the versioned envelope")
 	c.Flags().BoolVar(&noIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	return c
@@ -130,21 +141,22 @@ func newSearchCmd() *cobra.Command {
 // printed; the envelope attributes each result to the bundle (OKF v0.3 §8.1
 // title, or the directory name) so a caller reads one shape for one bundle or
 // many.
-func runLexical(cmd *cobra.Command, dir, query string, sf okf.SearchField, mode outputMode, noIgnore bool) error {
+func runLexical(cmd *cobra.Command, dir, query string, sf okf.SearchField, limit int, mode outputMode, noIgnore bool) error {
 	b, err := loadBundleForCmd(cmd, dir, noIgnore)
 	if err != nil {
 		return err
 	}
-	results := okf.Search(b, query, sf)
+	results, total := limitResults(okf.Search(b, query, sf), limit)
 	switch mode {
 	case modeEnvelope:
-		return emit(cmd, mode, "results", attribute(okf.BundleName(b), results))
+		return emitResult(cmd, mode, "results", attribute(okf.BundleName(b), results), total, nil)
 	case modeLegacyJSON:
 		if results == nil {
 			results = []okf.SearchResult{}
 		}
 		return emit(cmd, mode, "results", results)
 	}
+	noteLimit(cmd, len(results), total)
 	out := cmd.OutOrStdout()
 	for _, r := range results {
 		fmt.Fprintf(out, "%-40s %-12s [%s]\n", r.Path, r.Type, strings.Join(r.MatchedOn, ","))
@@ -152,26 +164,52 @@ func runLexical(cmd *cobra.Command, dir, query string, sf okf.SearchField, mode 
 	return nil
 }
 
-func runNeighbors(cmd *cobra.Command, dir, node string, depth int, mode outputMode, noIgnore bool) error {
+func runNeighbors(cmd *cobra.Command, dir, node string, depth, limit int, mode outputMode, noIgnore bool) error {
 	b, err := loadBundleForCmd(cmd, dir, noIgnore)
 	if err != nil {
 		return err
 	}
-	results, ok := okf.Neighborhood(b, node, depth)
+	all, ok := okf.Neighborhood(b, node, depth)
 	if !ok {
 		return envelope.WithCode(envelope.CodeNodeNotFound, node, fmt.Errorf("node not found: %s", node))
 	}
+	results, total := limitResults(all, limit)
 	if mode != modeText {
 		// A nil slice renders as [] rather than null so consumers get a
 		// stable shape.
 		if results == nil {
 			results = []okf.NeighborResult{}
 		}
-		return emit(cmd, mode, "results", results)
+		return emitResult(cmd, mode, "results", results, total, nil)
 	}
+	noteLimit(cmd, len(results), total)
 	out := cmd.OutOrStdout()
 	for _, r := range results {
 		fmt.Fprintf(out, "%-40s %-12s depth=%d\n", r.Path, r.Type, r.Depth)
 	}
 	return nil
+}
+
+// limitResults keeps the first limit results. With limit 0 it returns the
+// results untouched and a nil total, so output without --limit is what it
+// was before the flag existed. With a limit it also returns how many results
+// there were before the cut, which the envelope reports as total even when
+// nothing was cut, so a caller never has to guess whether it saw them all.
+func limitResults[T any](results []T, limit int) ([]T, *int) {
+	if limit <= 0 {
+		return results, nil
+	}
+	total := len(results)
+	if total > limit {
+		results = results[:limit]
+	}
+	return results, &total
+}
+
+// noteLimit tells a person reading text output, on stderr, that --limit left
+// some results out. It says nothing when nothing was cut.
+func noteLimit(cmd *cobra.Command, shown int, total *int) {
+	if total != nil && *total > shown {
+		fmt.Fprintf(cmd.ErrOrStderr(), "note: showing %d of %d results; raise --limit to see more\n", shown, *total)
+	}
 }

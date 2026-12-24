@@ -107,7 +107,7 @@ type searchFailure struct {
 // a bundle is reported and skipped while the rest return. Results are ordered
 // by bundle label, then by path inside each bundle (okf.Search's order):
 // lexical search has no score to rank across bundles by.
-func runLexicalMulti(cmd *cobra.Command, dirs []string, query string, sf okf.SearchField, mode outputMode, noIgnore bool) error {
+func runLexicalMulti(cmd *cobra.Command, dirs []string, query string, sf okf.SearchField, limit int, mode outputMode, noIgnore bool) error {
 	var (
 		bundles  []searchedBundle
 		inputs   []labelInput
@@ -152,12 +152,13 @@ func runLexicalMulti(cmd *cobra.Command, dirs []string, query string, sf okf.Sea
 		for _, b := range bundles {
 			data = append(data, attribute(b.label, b.results)...)
 		}
+		data, total := limitResults(data, limit)
 		var warnings []envelope.Warning
 		for _, f := range failures {
 			code, _ := envelope.CodeOf(f.err)
 			warnings = append(warnings, envelope.Warning{Code: code, Message: f.err.Error(), Path: f.dir})
 		}
-		return emitWarned(cmd, mode, "results", data, warnings)
+		return emitResult(cmd, mode, "results", data, total, warnings)
 	}
 	stderr := cmd.ErrOrStderr()
 	for _, f := range failures {
@@ -167,11 +168,22 @@ func runLexicalMulti(cmd *cobra.Command, dirs []string, query string, sf okf.Sea
 	for _, b := range bundles {
 		width = max(width, len([]rune(b.label)))
 	}
-	out := cmd.OutOrStdout()
+	// The cut runs over the merged list, in the order it prints.
+	type line struct {
+		label string
+		r     okf.SearchResult
+	}
+	var lines []line
 	for _, b := range bundles {
 		for _, r := range b.results {
-			fmt.Fprintf(out, "%-*s  %-40s %-12s [%s]\n", width, b.label, r.Path, r.Type, strings.Join(r.MatchedOn, ","))
+			lines = append(lines, line{b.label, r})
 		}
+	}
+	lines, total := limitResults(lines, limit)
+	noteLimit(cmd, len(lines), total)
+	out := cmd.OutOrStdout()
+	for _, l := range lines {
+		fmt.Fprintf(out, "%-*s  %-40s %-12s [%s]\n", width, l.label, l.r.Path, l.r.Type, strings.Join(l.r.MatchedOn, ","))
 	}
 	return nil
 }

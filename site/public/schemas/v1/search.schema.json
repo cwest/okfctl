@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://okfctl.dev/schemas/v1/search.schema.json",
   "title": "okfctl search --format json",
-  "description": "Lexical matches, each naming its bundle, sorted by bundle, then path; or with --neighbors, the nodes near a start node sorted by depth, then path. Warnings name the bundle directories a multi-bundle search skipped. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+  "description": "Lexical matches, each naming its bundle, sorted by bundle, then path; or with --neighbors, the nodes near a start node sorted by depth, then path. With --limit, data holds at most that many results and total says how many there were before the cut. Warnings name the bundle directories a multi-bundle search skipped. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
   "oneOf": [
     {
       "type": "object",
@@ -48,6 +48,10 @@
               }
             }
           ]
+        },
+        "total": {
+          "description": "With --limit: how many results there were before the limit cut data.",
+          "type": "integer"
         },
         "warnings": {
           "type": "array",

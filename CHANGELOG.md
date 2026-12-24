@@ -23,6 +23,33 @@ tagged release, goreleaser generates the release notes from the commit log
   what `node show --format json` prints, so an MCP client can read a node it
   found with `okf_search` without leaving MCP. Its output schema is the
   committed `node show` schema. (#358)
+- `search --limit N` prints at most N results, the first N in the usual
+  order, for a word search, a multi-bundle search, or `--neighbors`. With
+  `--format json` the envelope gains `total`, how many results there were
+  before the cut, beside `data`; in text a note on stderr says so when some
+  were left out. `total` is an optional envelope member, present only with
+  `--limit`, so the schema stays `okfctl.dev/v1`. There is no default limit:
+  without the flag, output is byte-identical to v0.18.0. (#359)
+- `graph export --node P [--depth N]` exports only the neighborhood of node P:
+  P, every concept within N links of it (default 1, either direction, as
+  `search --neighbors` counts them), and the links among them, in every
+  format. Each node keeps its whole-graph orphan flag. Without `--node` the
+  export is byte-identical to v0.18.0. (#359)
+- `graph export --node P --limit N` keeps at most N nodes of that
+  neighborhood: P first, then the nearest by depth and path, and the links
+  among them. The JSON then carries `total_nodes`, `total_edges`, and
+  `truncated`, the neighborhood's size before the cut and whether anything
+  was dropped; the other formats print a note on stderr when it was. The
+  three members appear only with `--limit`. There is no default limit. (#359)
+- The MCP tools take bounded arguments, each the flag of the same name:
+  `okf_search` takes `limit`, `neighbors`, and `depth`, and `okf_graph` takes
+  `node`, `depth`, and `limit`. Measured as MCP reply lines on a 590-node
+  corpus, where the whole graph is 3.3 MB: a depth-1 `okf_graph` reply with
+  `node` alone has a median of 36 KB, a p90 of 99 KB, and a maximum of
+  421 KB, and 59 nodes go over 100 KB. Adding `limit: 15` gives a median of
+  32 KB, a p90 of 51 KB, and a maximum of 73 KB, with none over 100 KB. Calls
+  without the new arguments answer as before. ADR 0009 records the
+  amendment. (#359)
 
 ### Changed
 

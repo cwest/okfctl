@@ -70,13 +70,14 @@ type Warning struct {
 
 // Envelope is the top-level machine-output document. Field order is the
 // order a reader sees: who emitted it, whether it worked, then the payload,
-// then any inputs skipped on the way. Warnings appears only in an ok envelope
-// and only when there is one, so every envelope printed before it existed
-// keeps its bytes.
+// how many results there were before a limit cut it, then any inputs skipped
+// on the way. Total and Warnings appear only in an ok envelope and only when
+// set, so every envelope printed before they existed keeps its bytes.
 type Envelope struct {
 	Okfctl   Meta      `json:"okfctl"`
 	Status   string    `json:"status"`
 	Data     any       `json:"data,omitempty"`
+	Total    *int      `json:"total,omitempty"`
 	Error    *Error    `json:"error,omitempty"`
 	Warnings []Warning `json:"warnings,omitempty"`
 }
@@ -92,8 +93,15 @@ func OK(m Meta, data any) ([]byte, error) {
 // OKWithWarnings is OK plus the inputs the command skipped. With no warnings
 // it prints exactly what OK prints.
 func OKWithWarnings(m Meta, data any, warnings []Warning) ([]byte, error) {
+	return OKResult(m, data, nil, warnings)
+}
+
+// OKResult is OK with every optional member: total, the number of results
+// before a limit cut data (nil when nothing asked for a limit), and the inputs
+// the command skipped. With neither it prints exactly what OK prints.
+func OKResult(m Meta, data any, total *int, warnings []Warning) ([]byte, error) {
 	m.Schema = Schema
-	return json.MarshalIndent(Envelope{Okfctl: m, Status: StatusOK, Data: data, Warnings: warnings}, "", "  ")
+	return json.MarshalIndent(Envelope{Okfctl: m, Status: StatusOK, Data: data, Total: total, Warnings: warnings}, "", "  ")
 }
 
 // Fail renders err as a failed envelope. The code and path come from the
