@@ -55,7 +55,7 @@ func TestStatsJSON_EqualsRouteBody(t *testing.T) {
 
 // The route and the request checks speak the same words: each value the route
 // refuses with 400, SearchRequest.Check refuses with the same message, in the
-// same order (q first, then k, half_life, decay_floor, min_relevance).
+// same order (q first, then k, half_life, min_recency_weight, min_relevance).
 func TestSearchRequestCheck_SameWordingAsRoute(t *testing.T) {
 	dir := searchBundleDir(t)
 	e := buildIndex(t, dir)
@@ -67,8 +67,8 @@ func TestSearchRequestCheck_SameWordingAsRoute(t *testing.T) {
 		{"q=", func() SearchRequest { r := NewSearchRequest(""); return r }()},
 		{"q=wine&k=-1", func() SearchRequest { r := NewSearchRequest("wine"); r.K = -1; return r }()},
 		{"q=wine&half_life=-2", func() SearchRequest { r := NewSearchRequest("wine"); r.HalfLife = -2; return r }()},
-		{"q=wine&decay_floor=1.5", func() SearchRequest { r := NewSearchRequest("wine"); r.DecayFloor = 1.5; return r }()},
-		{"q=wine&decay_floor=-0.1", func() SearchRequest { r := NewSearchRequest("wine"); r.DecayFloor = -0.1; return r }()},
+		{"q=wine&min_recency_weight=1.5", func() SearchRequest { r := NewSearchRequest("wine"); r.MinRecencyWeight = 1.5; return r }()},
+		{"q=wine&min_recency_weight=-0.1", func() SearchRequest { r := NewSearchRequest("wine"); r.MinRecencyWeight = -0.1; return r }()},
 		{"q=wine&min_relevance=-1", func() SearchRequest { r := NewSearchRequest("wine"); r.MinRelevance = -1; return r }()},
 		{"q=wine&k=-1&half_life=-2", func() SearchRequest { r := NewSearchRequest("wine"); r.K = -1; r.HalfLife = -2; return r }()},
 	} {
@@ -89,14 +89,14 @@ func TestSearchRequestCheck_SameWordingAsRoute(t *testing.T) {
 }
 
 // Negative control: the defaults pass, and are the route's defaults (k 5,
-// decay floor search.DefaultDecayFloor).
+// recency-weight minimum search.DefaultMinRecencyWeight).
 func TestSearchRequest_DefaultsPassAndMatchRoute(t *testing.T) {
 	r := NewSearchRequest("wine")
 	if err := r.Check(); err != nil {
 		t.Fatalf("defaults fail Check: %v", err)
 	}
-	if r.K != 5 || r.DecayFloor != 0.25 || r.HalfLife != 0 || r.MinRelevance != 0 || r.LexicalGate {
-		t.Fatalf("defaults = %+v, want the route's k=5, decay_floor=0.25, the rest zero", r)
+	if r.K != 5 || r.MinRecencyWeight != 0.25 || r.HalfLife != 0 || r.MinRelevance != 0 || r.LexicalGate {
+		t.Fatalf("defaults = %+v, want the route's k=5, min_recency_weight=0.25, the rest zero", r)
 	}
 }
 
@@ -130,9 +130,9 @@ func TestSearcher_EqualsRouteBody(t *testing.T) {
 			return r
 		}},
 		{"q=wine&type=", func() SearchRequest { r := NewSearchRequest("wine"); r.Types = []string{""}; return r }},
-		{"q=wine&half_life=30&decay_floor=0.5&min_relevance=0.01", func() SearchRequest {
+		{"q=wine&half_life=30&min_recency_weight=0.5&min_relevance=0.01", func() SearchRequest {
 			r := NewSearchRequest("wine")
-			r.HalfLife, r.DecayFloor, r.MinRelevance = 30, 0.5, 0.01
+			r.HalfLife, r.MinRecencyWeight, r.MinRelevance = 30, 0.5, 0.01
 			return r
 		}},
 		{"q=tannin+wine&lexical_gate=true", func() SearchRequest {
@@ -183,8 +183,8 @@ func TestSearcher_ChecksTheRequest(t *testing.T) {
 	dir := searchBundleDir(t)
 	e := buildIndex(t, dir)
 	r := NewSearchRequest("wine")
-	r.DecayFloor = 2
-	if _, err := NewSearcher(dir, e).Search(r); err == nil || err.Error() != `"decay_floor" must be in [0, 1]` {
-		t.Fatalf("Search(decay_floor=2) = %v, want the range message", err)
+	r.MinRecencyWeight = 2
+	if _, err := NewSearcher(dir, e).Search(r); err == nil || err.Error() != `"min_recency_weight" must be in [0, 1]` {
+		t.Fatalf("Search(min_recency_weight=2) = %v, want the range message", err)
 	}
 }

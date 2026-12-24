@@ -30,7 +30,7 @@ import (
 // untrusted raw query strings. The query string is fully caller-controlled input
 // (§the apiserver reads url.Query directly), and every value goes through
 // canonicalizeQuery, the did-you-mean levenshtein pass, and the strconv value
-// validators (k, half_life, decay_floor, min_relevance, lexical_gate). A
+// validators (k, half_life, min_recency_weight and its old name decay_floor, min_relevance, lexical_gate). A
 // malformed query must produce a clean HTTP status — never a panic — and the
 // status must always be a valid HTTP code. The handler (bundle + on-disk index)
 // is built ONCE; only the raw query string is mutated, so the fuzz loop stays
@@ -59,6 +59,7 @@ func FuzzSearchQueryParams(f *testing.F) {
 		"q=wine&k=-1",
 		"q=wine&k=99999999999999999999",
 		"q=wine&decay_floor=2",
+		"q=wine&min_recency_weight=2",
 		"q=%ff%fe&path=%2e%2e%2f",
 		"q=a&q=b&type=&type=x",
 		"",

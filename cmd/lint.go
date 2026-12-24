@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 
 	"github.com/cwest/okfctl/internal/envelope"
+	"github.com/cwest/okfctl/internal/flagalias"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/cwest/okfctl/internal/search"
 	"github.com/spf13/cobra"
@@ -76,7 +77,7 @@ func newLintCmd() *cobra.Command {
 	var coverageThreshold int
 	var semantic bool
 	var similarityThreshold float64
-	var isolationFloor float64
+	var minNeighborScore float64
 	var noIgnore *bool
 	var checks []string
 	var since string
@@ -230,7 +231,7 @@ func newLintCmd() *cobra.Command {
 				}
 				findings = append(findings, okf.LintSemantic(b, idx, okf.SemanticOptions{
 					SimilarityThreshold: similarityThreshold,
-					IsolationFloor:      isolationFloor,
+					MinNeighborScore:    minNeighborScore,
 				})...)
 			}
 			if scope != nil {
@@ -298,7 +299,8 @@ func newLintCmd() *cobra.Command {
 	c.Flags().IntVar(&coverageThreshold, "coverage-threshold", 0, "min distinct nodes that must mention a term to report a coverage gap (default 3)")
 	c.Flags().BoolVar(&semantic, "semantic", false, "also run similarity checks against the index built by 'okfctl-search index build'")
 	c.Flags().Float64Var(&similarityThreshold, "similarity-threshold", 0, "cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)")
-	c.Flags().Float64Var(&isolationFloor, "isolation-floor", 0, "score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)")
+	c.Flags().Float64Var(&minNeighborScore, "min-neighbor-score", 0, "score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)")
+	flagalias.Add(c.Flags(), "isolation-floor", "min-neighbor-score")
 	c.Flags().StringArrayVar(&checks, "check", nil, "also run an optional check: one-way-link (repeatable; adds to the .okf lint_checks key)")
 	c.Flags().StringVar(&since, "since", "", "report only findings on nodes added or modified since this git ref (e.g. origin/main)")
 	c.Flags().IntVar(&minBacklinks, "min-backlinks", 0, "with --since, flag each node added since the ref that fewer than N other nodes link to")

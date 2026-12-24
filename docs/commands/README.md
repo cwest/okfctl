@@ -121,7 +121,7 @@ No type (no rule matched and no --default-type), not imported:
 
 Links are not rewritten: the tree keeps its layout, so relative links still resolve.
 
-validate: OK: bundle conforms to the OKF spec floor
+validate: OK: bundle conforms to OKF v0.3
 
 Next:
   okfctl lint kb
@@ -375,7 +375,7 @@ It never edits a file.
 It has four checks:
 
     grade-missing        the node has neither an epistemic nor an authority grade
-    grade-vocabulary     a grade value fewer than --grade-vocabulary-floor nodes
+    grade-vocabulary     a grade value fewer than --min-grade-vocabulary nodes
                          use (likely a typo)
     uncited              no sources, no # Citations section, and no link to
                          another node
@@ -404,10 +404,10 @@ okfctl eval transparency --format json ./mykb
 Flags:
 
 ```
-      --format string                output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
-      --grade-vocabulary-floor int   min nodes carrying a grade value for it to count as corpus vocabulary (default 2)
-      --no-ignore[=true|false]       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
-      --strict[=true|false]          exit non-zero if there are any findings (default: advisory, exit 0)
+      --format string              output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --min-grade-vocabulary int   min nodes carrying a grade value for it to count as corpus vocabulary (default 2)
+      --no-ignore[=true|false]     walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --strict[=true|false]        exit non-zero if there are any findings (default: advisory, exit 0)
 ```
 
 
@@ -693,8 +693,8 @@ Flags:
       --coverage-threshold int       min distinct nodes that must mention a term to report a coverage gap (default 3)
       --format string                output format: text (the report for people), json (the versioned JSON envelope, schema okfctl.dev/v1), or sarif (a SARIF 2.1.0 log for code scanning) (default "text")
       --ignore-rules stringArray     drop findings whose rule ID matches this glob from every output format (repeatable; same glob syntax as --strict-rules)
-      --isolation-floor float        score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)
       --min-backlinks int            with --since, flag each node added since the ref that fewer than N other nodes link to
+      --min-neighbor-score float     score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)
       --no-ignore[=true|false]       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
       --semantic[=true|false]        also run similarity checks against the index built by 'okfctl-search index build'
       --similarity-threshold float   cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)
@@ -1137,7 +1137,7 @@ promoted grape/index.md -> grape/grape.md (1 inbound link(s) rewritten)
 $ tail -n 1 handbook/tannin.md
 Tannin comes from [grape](grape/grape.md) skins.
 $ cd handbook && okfctl validate .
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 Flags:
@@ -1184,7 +1184,7 @@ $ okfctl node refresh ledger
 refreshed tannin.md: <DATE> -> 2026-01-15
 1 node(s) refreshed
 $ okfctl validate ledger
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 Flags:
@@ -1699,15 +1699,15 @@ Flags:
 
 ## okfctl validate
 
-Check a bundle against the OKF spec floor, and optionally your team's type templates
+Check that a bundle conforms to the OKF spec, and optionally to your team's type templates
 
-validate checks a bundle against the floor every OKF bundle has to meet. Every node, index.md and log.md has to be valid UTF-8, and a FAIL names the byte offset of the first bad sequence. Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and log.md has to follow the spec's layout for it. A floor failure prints FAIL and always exits 1.
+validate checks a bundle against the rules every conformant OKF bundle has to meet. Every node, index.md and log.md has to be valid UTF-8, and a FAIL names the byte offset of the first bad sequence. Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and log.md has to follow the spec's layout for it. A conformance failure prints FAIL and always exits 1.
 
 It never edits a file. A .md file with no frontmatter or no type isn't a concept to the spec. validate warns about it and the run still passes. It also warns about drift: a node whose modified date disagrees with its last git commit (outside a git repo it's silent), or an okf_version in the legacy .okf sidecar that disagrees with the one in index.md.
 
 Drift is advice: the run exits 0 unless you pass `--strict`.
 
-`--templates` checks each node against your team's type template and reports where a node strays as more drift. The templates can live in another bundle, named by the .okf templates: key or by `--templates-from`. An unknown type or an extra key never fails the floor.
+`--templates` checks each node against your team's type template and reports where a node strays as more drift. The templates can live in another bundle, named by the .okf templates: key or by `--templates-from`. An unknown type or an extra key never fails conformance.
 
 ```
 okfctl validate [bundle-dir] [flags]

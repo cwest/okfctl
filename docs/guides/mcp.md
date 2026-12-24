@@ -49,8 +49,9 @@ edit. Closing stdin stops the server, with exit status 0.
 `okf_search` takes `query`, and `field` (`any`, `title`, `tag`, `type`, or
 `body`) to narrow it. `okf_semantic_search` takes the parameters of
 `/api/v1/search`, spelled with underscores (`not_path`, `half_life`), with
-the same defaults and the same range checks. The other three take no
-arguments.
+the same defaults and the same range checks. The tool still accepts the
+old name of `min_recency_weight`, which the changelog lists. The other three
+take no arguments.
 
 `okf_graph`, `okf_lint`, and `okf_search` each declare the JSON Schema
 `okfctl schema show` prints for their command as their output schema, and

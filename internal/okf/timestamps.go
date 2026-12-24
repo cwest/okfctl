@@ -35,7 +35,7 @@ import (
 // node its own drift check rejected. SPEC v0.2 §5 requires only "an explicit UTC
 // offset" (e.g. 2026-06-30T14:00:00Z) — a local offset like -04:00 is an explicit
 // UTC offset and valid ISO 8601, so writing local-offset RFC3339 stays on the
-// spec floor.
+// conformant side of the spec.
 //
 // A pinned instant is UTC on purpose (the Reproducible Builds convention). It
 // does not reopen the evening drift class for a reproducible pipeline: the

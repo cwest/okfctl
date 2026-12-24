@@ -38,23 +38,23 @@ type SemanticOptions struct {
 	// SimilarityThreshold is the cosine score at or above which two UNLINKED
 	// nodes are reported as a possible missing link. Zero means the default.
 	SimilarityThreshold float64
-	// IsolationFloor is the score a node's BEST neighbor must reach for the node
+	// MinNeighborScore is the score a node's BEST neighbor must reach for the node
 	// to count as semantically connected. Zero means the default.
-	IsolationFloor float64
+	MinNeighborScore float64
 }
 
 const (
 	defaultSimilarityThreshold = 0.80
-	// defaultIsolationFloor is deliberately low. Calibrated against
+	// defaultMinNeighborScore is deliberately low. Calibrated against
 	// potion-base-8M over a small wine corpus, same-topic-different-wording
 	// nodes score ~0.27-0.33 while a genuinely off-topic node (a Kubernetes
-	// concept among wine notes) scores ~0.13. A 0.30 floor therefore flags
+	// concept among wine notes) scores ~0.13. A 0.30 minimum therefore flags
 	// legitimate on-topic nodes as "dead concepts" — a false positive that
 	// trains users to ignore the check. 0.20 separates the true outlier from
 	// merely-loosely-related kin. Mean-pooled static embeddings produce
 	// compressed absolute scores; the RANKING is reliable, the magnitudes are
-	// not, so the floor targets the clear outlier rather than a semantic ideal.
-	defaultIsolationFloor = 0.20
+	// not, so the minimum targets the clear outlier rather than a semantic ideal.
+	defaultMinNeighborScore = 0.20
 )
 
 // LintSemantic runs the similarity-driven curation checks the PRD (§8.6) calls
@@ -72,15 +72,15 @@ func LintSemantic(b *Bundle, idx SemanticIndex, opts SemanticOptions) []LintFind
 	if threshold <= 0 {
 		threshold = defaultSimilarityThreshold
 	}
-	floor := opts.IsolationFloor
-	if floor <= 0 {
-		floor = defaultIsolationFloor
+	minScore := opts.MinNeighborScore
+	if minScore <= 0 {
+		minScore = defaultMinNeighborScore
 	}
 
 	var findings []LintFinding
 	findings = append(findings, lintStaleIndex(b, idx)...)
 	findings = append(findings, lintSimilarUnlinked(b, idx, threshold)...)
-	findings = append(findings, lintNoSemanticNeighbors(b, idx, floor)...)
+	findings = append(findings, lintNoSemanticNeighbors(b, idx, minScore)...)
 
 	sort.SliceStable(findings, func(i, j int) bool {
 		if findings[i].Path != findings[j].Path {
@@ -154,10 +154,10 @@ func lintSimilarUnlinked(b *Bundle, idx SemanticIndex, threshold float64) []Lint
 }
 
 // lintNoSemanticNeighbors reports nodes whose closest neighbor falls below the
-// floor — the PRD's "orphan with no semantic neighbors, dead concept?" finding.
+// minimum score — the PRD's "orphan with no semantic neighbors, dead concept?" finding.
 // This differs from the structural orphan check: a node can be well-linked yet
 // semantically isolated, or unlinked yet clearly on-topic.
-func lintNoSemanticNeighbors(b *Bundle, idx SemanticIndex, floor float64) []LintFinding {
+func lintNoSemanticNeighbors(b *Bundle, idx SemanticIndex, minScore float64) []LintFinding {
 	var out []LintFinding
 	for path := range b.Nodes {
 		neighbors, ok := idx[path]
@@ -175,12 +175,12 @@ func lintNoSemanticNeighbors(b *Bundle, idx SemanticIndex, floor float64) []Lint
 				bestScore = nb.Score
 			}
 		}
-		if bestScore < floor {
+		if bestScore < minScore {
 			out = append(out, LintFinding{
 				Check: CheckNoSemanticNeighbors,
 				Path:  path,
 				Message: fmt.Sprintf("no semantically close node (best neighbor %.2f, below %.2f) — dead concept, or missing context?",
-					bestScore, floor),
+					bestScore, minScore),
 			})
 		}
 	}

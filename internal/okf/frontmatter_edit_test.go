@@ -68,7 +68,7 @@ func TestTouchModifiedFilePreservesOrderAndBody(t *testing.T) {
 	if !strings.Contains(got, "Body with a [link](acid.md).") {
 		t.Fatalf("body not preserved:\n%s", got)
 	}
-	// Still parses and passes the floor.
+	// Still parses and is conformant.
 	fm, _, err := ParseFrontmatter([]byte(got))
 	if err != nil {
 		t.Fatalf("result no longer parses: %v", err)

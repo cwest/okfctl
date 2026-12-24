@@ -49,13 +49,13 @@ func TestQuery_DecayControl_UnsetRankingUnchanged(t *testing.T) {
 }
 
 // TestQuery_DecayControl_FreshWeakNeverBeatsRelevantOld is THE load-bearing decay
-// test the card demands: recency must NOT promote a sub-floor weak match above a
+// test the card demands: recency must NOT promote a below-minimum weak match above a
 // strong older one. We construct:
-//   - a STRONG but OLD node that the query hits hard (raw cosine well above floor)
-//   - a WEAK but FRESH node whose raw cosine is below the relevance floor
+//   - a STRONG but OLD node that the query hits hard (raw cosine well above the minimum)
+//   - a WEAK but FRESH node whose raw cosine is below the relevance minimum
 //
 // Even with an aggressive half-life that would otherwise let the fresh node win on
-// the decayed product, the floor (applied to RAW cosine) must exclude the weak
+// the decayed product, the minimum (applied to RAW cosine) must exclude the weak
 // node so the relevant old node stays on top. "The order changed" is not the
 // assertion; "the irrelevant-but-fresh node did NOT win" is.
 func TestQuery_DecayControl_FreshWeakNeverBeatsRelevantOld(t *testing.T) {
@@ -87,9 +87,9 @@ func TestQuery_DecayControl_FreshWeakNeverBeatsRelevantOld(t *testing.T) {
 	if !(strongRaw > weakRaw) {
 		t.Fatalf("test premise broken: strong raw %.4f should exceed weak raw %.4f", strongRaw, weakRaw)
 	}
-	// Floor sits ABOVE the weak node's raw cosine but below the strong node's, so
-	// the weak node is sub-floor and must be excluded before decay reorders.
-	floor := (strongRaw + weakRaw) / 2
+	// The minimum sits ABOVE the weak node's raw cosine but below the strong node's, so
+	// the weak node is below-minimum and must be excluded before decay reorders.
+	minScore := (strongRaw + weakRaw) / 2
 
 	meta := map[string]NodeMeta{
 		// strong node is OLD (1 year before now) — heavy decay penalty.
@@ -103,7 +103,7 @@ func TestQuery_DecayControl_FreshWeakNeverBeatsRelevantOld(t *testing.T) {
 		Decay: &DecayOptions{
 			HalfLifeDays: 30, // aggressive: a 1-year-old node loses most of its score
 			Now:          now,
-			MinRelevance: floor,
+			MinRelevance: minScore,
 		},
 	})
 	if err != nil {
@@ -113,22 +113,22 @@ func TestQuery_DecayControl_FreshWeakNeverBeatsRelevantOld(t *testing.T) {
 		t.Fatal("decay query returned nothing")
 	}
 	// The load-bearing assertion: the fresh-but-weak node must NOT be promoted
-	// above the relevant old node. With the floor on raw cosine, the weak node is
+	// above the relevant old node. With the minimum on raw cosine, the weak node is
 	// excluded entirely; the strong node is the top (and only) survivor.
 	if res[0].Path != "strong.md" {
-		t.Fatalf("recency promoted a sub-floor fresh node: top = %q, want strong.md; res=%+v", res[0].Path, res)
+		t.Fatalf("recency promoted a below-minimum fresh node: top = %q, want strong.md; res=%+v", res[0].Path, res)
 	}
 	for _, r := range res {
 		if r.Path == "weak.md" {
-			t.Errorf("sub-floor weak node %q survived the raw-cosine floor", r.Path)
+			t.Errorf("below-minimum weak node %q survived the raw-cosine minimum", r.Path)
 		}
 	}
 }
 
-// TestQuery_Decay_ReordersSurvivors: among nodes that BOTH clear the floor, decay
+// TestQuery_Decay_ReordersSurvivors: among nodes that BOTH clear the minimum, decay
 // reorders on the cosine×decay product — a fresher node with comparable relevance
 // can outrank a slightly-more-relevant but much older one. This proves decay does
-// something (not a no-op) while the floor keeps it honest.
+// something (not a no-op) while the minimum keeps it honest.
 func TestQuery_Decay_ReordersSurvivors(t *testing.T) {
 	// Two nodes with near-identical relevance to the query.
 	b, _ := writeBundle(t, map[string]string{
@@ -150,7 +150,7 @@ func TestQuery_Decay_ReordersSurvivors(t *testing.T) {
 		Decay: &DecayOptions{
 			HalfLifeDays: 90,
 			Now:          now,
-			MinRelevance: 0, // both clear the (zero) floor
+			MinRelevance: 0, // both clear the (zero) minimum
 		},
 	})
 	if err != nil {
@@ -204,43 +204,43 @@ func TestQuery_Decay_UndatedNodeSurvives(t *testing.T) {
 // TestDecayFactor_ClampedToFloor is the card's load-bearing fix: the recency
 // multiplier 0.5^(age/halfLife) tends to zero as age grows, which can crush an
 // old-but-perfect match into irrelevance (issue #65: 0.0000 at half-life 90).
-// DecayFloor sets a scale-free lower clamp so the multiplier can never fall
+// MinRecencyWeight sets a scale-free lower clamp so the multiplier can never fall
 // below it, independent of the embedder's cosine distribution.
 func TestDecayFactor_ClampedToFloor(t *testing.T) {
 	now := time.Date(2026, 8, 2, 0, 0, 0, 0, time.UTC)
 	// A node ~1310 days old at half-life 90 would otherwise decay to ~4e-5.
 	gen := now.AddDate(0, 0, -1310)
-	d := &DecayOptions{HalfLifeDays: 90, Now: now, DecayFloor: 0.25}
+	d := &DecayOptions{HalfLifeDays: 90, Now: now, MinRecencyWeight: 0.25}
 	got := d.factor(gen, true)
 	if got < 0.25 {
-		t.Fatalf("factor %.6f fell below DecayFloor 0.25 — clamp not applied", got)
+		t.Fatalf("factor %.6f fell below MinRecencyWeight 0.25 — clamp not applied", got)
 	}
 	if got != 0.25 {
-		t.Fatalf("deeply-decayed factor should clamp exactly to the floor 0.25, got %.6f", got)
+		t.Fatalf("deeply-decayed factor should clamp exactly to the minScore 0.25, got %.6f", got)
 	}
 }
 
 // TestDecayFactor_FloorZeroIsUnbounded is the card's second negative control at
-// the library layer: DecayFloor 0 must restore today's exact unbounded behavior,
+// the library layer: MinRecencyWeight 0 must restore today's exact unbounded behavior,
 // digit-for-digit. math.Max(0.5^x, 0) == 0.5^x since the raw factor is always
 // >= 0, so backward compatibility is opt-out-able and provable.
 func TestDecayFactor_FloorZeroIsUnbounded(t *testing.T) {
 	now := time.Date(2026, 8, 2, 0, 0, 0, 0, time.UTC)
 	gen := now.AddDate(0, 0, -1310)
 	unbounded := math.Pow(0.5, 1310.0/365.0)
-	d := &DecayOptions{HalfLifeDays: 365, Now: now, DecayFloor: 0}
+	d := &DecayOptions{HalfLifeDays: 365, Now: now, MinRecencyWeight: 0}
 	got := d.factor(gen, true)
 	if got != unbounded {
-		t.Fatalf("DecayFloor 0 must be unbounded: got %.17g, want %.17g", got, unbounded)
+		t.Fatalf("MinRecencyWeight 0 must be unbounded: got %.17g, want %.17g", got, unbounded)
 	}
 }
 
-// TestQuery_DecayFloor_KeepsStrongOldAboveFreshWeak is the card's POSITIVE
+// TestQuery_MinRecencyWeight_KeepsStrongOldAboveFreshWeak is the card's POSITIVE
 // control end-to-end: the issue's two-node inversion. A strong OLD match and a
 // weak FRESH one; under an aggressive half-life the UNCLAMPED multiplier crushes
-// the strong-old below the fresh-weak (the bug). With a DecayFloor the strong-old
+// the strong-old below the fresh-weak (the bug). With a MinRecencyWeight the strong-old
 // match stays on top and MUST NOT score 0. Assert the ORDERING, not just the score.
-func TestQuery_DecayFloor_KeepsStrongOldAboveFreshWeak(t *testing.T) {
+func TestQuery_MinRecencyWeight_KeepsStrongOldAboveFreshWeak(t *testing.T) {
 	b, _ := writeBundle(t, map[string]string{
 		"old-exact.md":  node("Concept", "Tannin", "tannin structure astringency mouthfeel bitterness in wine tannin structure astringency"),
 		"fresh-weak.md": node("Concept", "Zebra", "tannin savanna migration stripes herd grasslands unrelated agenda recap"),
@@ -255,8 +255,8 @@ func TestQuery_DecayFloor_KeepsStrongOldAboveFreshWeak(t *testing.T) {
 		"fresh-weak.md": {Type: "Concept", Generated: now, HasGenerated: true},                      // fresh
 	}
 
-	// First prove the BUG exists without a clamp (DecayFloor 0): fresh-weak wins.
-	buggy, err := QueryWith(s, e, q, 10, QueryOptions{Meta: meta, Decay: &DecayOptions{HalfLifeDays: 90, Now: now, DecayFloor: 0}})
+	// First prove the BUG exists without a clamp (MinRecencyWeight 0): fresh-weak wins.
+	buggy, err := QueryWith(s, e, q, 10, QueryOptions{Meta: meta, Decay: &DecayOptions{HalfLifeDays: 90, Now: now, MinRecencyWeight: 0}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -264,8 +264,8 @@ func TestQuery_DecayFloor_KeepsStrongOldAboveFreshWeak(t *testing.T) {
 		t.Fatalf("test premise broken: without a clamp the inversion should occur (fresh-weak on top); got %+v", buggy)
 	}
 
-	// Now with the default DecayFloor 0.25: old-exact must rank first and score > 0.
-	fixed, err := QueryWith(s, e, q, 10, QueryOptions{Meta: meta, Decay: &DecayOptions{HalfLifeDays: 90, Now: now, DecayFloor: 0.25}})
+	// Now with the default MinRecencyWeight 0.25: old-exact must rank first and score > 0.
+	fixed, err := QueryWith(s, e, q, 10, QueryOptions{Meta: meta, Decay: &DecayOptions{HalfLifeDays: 90, Now: now, MinRecencyWeight: 0.25}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -282,12 +282,12 @@ func TestQuery_DecayFloor_KeepsStrongOldAboveFreshWeak(t *testing.T) {
 	}
 }
 
-// TestQuery_DecayFloor_StillReordersComparableSurvivors is the card's
+// TestQuery_MinRecencyWeight_StillReordersComparableSurvivors is the card's
 // load-bearing NEGATIVE control: a clamp that makes decay a no-op is a broken
 // clamp. Two nodes of COMPARABLE relevance (cosines within ~20%), one genuinely
 // stale and one genuinely fresh, must STILL reorder in favor of the fresh one at
-// the default DecayFloor 0.25.
-func TestQuery_DecayFloor_StillReordersComparableSurvivors(t *testing.T) {
+// the default MinRecencyWeight 0.25.
+func TestQuery_MinRecencyWeight_StillReordersComparableSurvivors(t *testing.T) {
 	// Identical bodies => identical raw cosine (0% apart, well within ~20%).
 	b, _ := writeBundle(t, map[string]string{
 		"stale.md": node("Concept", "Tannin", "tannin structure astringency mouthfeel in wine"),
@@ -303,9 +303,9 @@ func TestQuery_DecayFloor_StillReordersComparableSurvivors(t *testing.T) {
 		"fresh.md": {Type: "Concept", Generated: now, HasGenerated: true},                     // fresh
 	}
 	// Half-life 180: the stale node is exactly one half-life old, so its factor
-	// is 0.5 — ABOVE the 0.25 floor, so the clamp does not neutralize the decay
+	// is 0.5 — ABOVE the 0.25 minimum, so the clamp does not neutralize the decay
 	// and the reorder must still happen.
-	res, err := QueryWith(s, e, q, 10, QueryOptions{Meta: meta, Decay: &DecayOptions{HalfLifeDays: 180, Now: now, DecayFloor: 0.25}})
+	res, err := QueryWith(s, e, q, 10, QueryOptions{Meta: meta, Decay: &DecayOptions{HalfLifeDays: 180, Now: now, MinRecencyWeight: 0.25}})
 	if err != nil {
 		t.Fatal(err)
 	}

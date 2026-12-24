@@ -52,7 +52,7 @@ const (
 )
 
 // Level is a rule's default severity. Every okfctl rule is advisory curation
-// guidance, never a spec-floor failure (validate owns those), so every rule is
+// guidance, never a conformance failure (validate owns those), so every rule is
 // a note. The values follow SARIF's result levels.
 type Level string
 

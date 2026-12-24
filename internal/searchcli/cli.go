@@ -30,6 +30,7 @@ import (
 	"strings"
 
 	"github.com/cwest/okfctl/internal/clock"
+	"github.com/cwest/okfctl/internal/flagalias"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/cwest/okfctl/internal/search"
 	"github.com/spf13/cobra"
@@ -45,20 +46,20 @@ func indexPath(bundleDir string) string {
 
 func NewCmd() *cobra.Command {
 	var (
-		embedderName string
-		modelPath    string
-		semantic     string
-		k            int
-		pathPrefix   []string
-		typeFilter   []string
-		tagFilter    []string
-		notPath      []string
-		notType      []string
-		notTag       []string
-		halfLife     float64
-		decayFloor   float64
-		minRelevance float64
-		lexicalGate  bool
+		embedderName     string
+		modelPath        string
+		semantic         string
+		k                int
+		pathPrefix       []string
+		typeFilter       []string
+		tagFilter        []string
+		notPath          []string
+		notType          []string
+		notTag           []string
+		halfLife         float64
+		minRecencyWeight float64
+		minRelevance     float64
+		lexicalGate      bool
 	)
 
 	root := &cobra.Command{
@@ -69,25 +70,28 @@ func NewCmd() *cobra.Command {
 		Args:          cobra.ArbitraryArgs,
 		// A malformed SOURCE_DATE_EPOCH fails every command before it runs,
 		// the same as in okfctl itself.
-		PersistentPreRunE: func(*cobra.Command, []string) error { return clock.Check() },
+		PersistentPreRunE: func(c *cobra.Command, _ []string) error {
+			flagalias.Warn(c)
+			return clock.Check()
+		},
 		// Root with --semantic runs a query; without it, prints help.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if semantic == "" {
 				return cmd.Help()
 			}
 			// Validate the recency-decay bounds at parse time BEFORE building
-			// DecayOptions (#71). The library math.Max(0.5^x, DecayFloor) makes a
-			// floor > 1 win for every node — a flat GAIN on raw cosine, not the
+			// DecayOptions (#71). The library math.Max(0.5^x, MinRecencyWeight) makes a
+			// minimum > 1 win for every node — a flat GAIN on raw cosine, not the
 			// "lower clamp" the help text promises — and pushes scores outside the
-			// [-1, 1] cosine range the rest of the ranking assumes. A negative floor
+			// [-1, 1] cosine range the rest of the ranking assumes. A negative minimum
 			// silently re-enables the #65 inversion f4c9824 fixed. A negative
 			// half-life is accepted silently today, byte-identical to no decay,
 			// while the HTTP surface (internal/apiserver/search.go) already rejects
 			// it with 400. Reject both here so the two surfaces agree; reusing the
-			// apiserver's half-life wording verbatim. --decay-floor is validated
+			// apiserver's half-life wording verbatim. --min-recency-weight is validated
 			// first, so when both are bad its error is the deterministic one.
-			if decayFloor < 0 || decayFloor > 1 {
-				return fmt.Errorf("--decay-floor must be in [0, 1], got %v", decayFloor)
+			if minRecencyWeight < 0 || minRecencyWeight > 1 {
+				return fmt.Errorf("--min-recency-weight must be in [0, 1], got %v", minRecencyWeight)
 			}
 			if halfLife < 0 {
 				return fmt.Errorf("--half-life must be a non-negative number of days, got %v", halfLife)
@@ -130,21 +134,21 @@ func NewCmd() *cobra.Command {
 			}
 			if halfLife > 0 || minRelevance > 0 {
 				// Recency decay is post-ranking and off by default. Two independent
-				// bounds keep it honest: MinRelevance is a floor on RAW cosine (a
-				// sub-floor node is dropped before decay can reorder anything), and
-				// DecayFloor clamps the recency multiplier itself so an old-but-relevant
+				// bounds keep it honest: MinRelevance is a minimum on RAW cosine (a
+				// below-minimum node is dropped before decay can reorder anything), and
+				// MinRecencyWeight clamps the recency multiplier itself so an old-but-relevant
 				// node can be demoted but never crushed to zero below a mediocre fresh
 				// one (#65). MinRelevance stands alone — with half-life 0 the multiplier
 				// is a no-op (factor 1) and this is a pure relevance cut. Its default
 				// stays 0: raw cosine distributions differ sharply between embedders
 				// (hash dim 64 vs model2vec dim 256), so any non-zero default is right
-				// for one and wrong for the other. DecayFloor defaults to the shared
-				// scale-free search.DefaultDecayFloor.
+				// for one and wrong for the other. MinRecencyWeight defaults to the shared
+				// scale-free search.DefaultMinRecencyWeight.
 				opts.Decay = &search.DecayOptions{
-					HalfLifeDays: halfLife,
-					Now:          clock.Now(),
-					MinRelevance: minRelevance,
-					DecayFloor:   decayFloor,
+					HalfLifeDays:     halfLife,
+					Now:              clock.Now(),
+					MinRelevance:     minRelevance,
+					MinRecencyWeight: minRecencyWeight,
 				}
 			}
 			if lexicalGate {
@@ -188,17 +192,18 @@ func NewCmd() *cobra.Command {
 	root.Flags().StringArrayVar(&notTag, "not-tag", nil, "exclude nodes carrying this tag (repeatable)")
 	// §5.2/§13.1 recency decay, post-ranking, off by default (0 = no decay). The
 	// help text describes what the command actually guarantees once bounded: decay
-	// reorders on cosine×recency, MinRelevance drops sub-floor nodes before that
-	// reorder, and DecayFloor clamps the multiplier so recency cannot erase a
+	// reorders on cosine×recency, MinRelevance drops below-minimum nodes before that
+	// reorder, and MinRecencyWeight clamps the multiplier so recency cannot erase a
 	// still-relevant node.
-	root.Flags().Float64Var(&halfLife, "half-life", 0, "recency half-life in days (0 = no decay); combine with --min-relevance and --decay-floor to bound how far recency reorders results")
+	root.Flags().Float64Var(&halfLife, "half-life", 0, "recency half-life in days (0 = no decay); combine with --min-relevance and --min-recency-weight to bound how far recency reorders results")
 	// #65: clamp the recency multiplier so an old-but-relevant node can be demoted
 	// but never crushed below a mediocre fresh one. Scale-free, so it assumes
 	// nothing about the embedder's cosine distribution; 0 restores unbounded decay.
-	// The default is the shared search.DefaultDecayFloor — the SAME constant the
+	// The default is the shared search.DefaultMinRecencyWeight — the SAME constant the
 	// HTTP /api/v1/search surface reads — so the two surfaces cannot drift apart.
-	root.Flags().Float64Var(&decayFloor, "decay-floor", search.DefaultDecayFloor, "lower clamp on the recency multiplier 0.5^(age/half-life) (0 = unbounded decay)")
-	// #65: raw-cosine floor applied BEFORE decay reorders, so a sub-floor fresh
+	root.Flags().Float64Var(&minRecencyWeight, "min-recency-weight", search.DefaultMinRecencyWeight, "lower limit on the recency multiplier 0.5^(age/half-life) (0 = unbounded decay)")
+	flagalias.Add(root.Flags(), "decay-floor", "min-recency-weight")
+	// #65: raw-cosine minimum applied BEFORE decay reorders, so a below-minimum fresh
 	// node is dropped rather than promoted. Default 0 (admit everything) because
 	// raw cosine distributions differ sharply between embedders, so a non-zero
 	// default is right for one and wrong for another.

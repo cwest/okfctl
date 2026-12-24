@@ -28,12 +28,12 @@ import (
 // It drives a query set through BOTH surfaces — the HTTP handler and the CLI
 // oracle (search.QueryWith with the shared option builders) — with the same
 // params, asserting the ranked path+score+snippet triple matches. This is the
-// test that would have caught the lexical-gate gap AND the #74/#76 decay-floor
+// test that would have caught the lexical-gate gap AND the #74/#76 min-recency-weight
 // divergence, which were the same shape of bug: a knob wired on one surface only.
 //
-// The table covers gate on/off, filters, half_life, decay_floor, min_relevance,
+// The table covers gate on/off, filters, half_life, min_recency_weight, min_relevance,
 // and combinations. The oracle is built from the SAME shared constructors the
-// handler uses (search.BuildLexicalGate, search.DefaultDecayFloor), so a literal
+// handler uses (search.BuildLexicalGate, search.DefaultMinRecencyWeight), so a literal
 // duplicated on one side cannot make this pass while the surfaces disagree.
 func TestSearch_CrossSurfaceParity(t *testing.T) {
 	dir := gateBundleDir(t)
@@ -121,19 +121,19 @@ func TestSearch_CrossSurfaceParity(t *testing.T) {
 			},
 		},
 		{
-			name:   "gate_plus_half_life_and_decay_floor",
+			name:   "gate_plus_half_life_and_min_recency_weight",
 			query:  "wine acidity freshness",
 			k:      6,
-			params: "lexical_gate=true&half_life=30&decay_floor=0.5",
+			params: "lexical_gate=true&half_life=30&min_recency_weight=0.5",
 			opts: func() search.QueryOptions {
 				return search.QueryOptions{
 					Meta:        liveMeta(t, dir),
 					LexicalGate: buildGate("wine acidity freshness"),
 					Decay: &search.DecayOptions{
-						HalfLifeDays: 30,
-						Now:          nowInst,
-						MinRelevance: 0,
-						DecayFloor:   0.5,
+						HalfLifeDays:     30,
+						Now:              nowInst,
+						MinRelevance:     0,
+						MinRecencyWeight: 0.5,
 					},
 				}
 			},
@@ -147,10 +147,10 @@ func TestSearch_CrossSurfaceParity(t *testing.T) {
 				return search.QueryOptions{
 					Meta: liveMeta(t, dir),
 					Decay: &search.DecayOptions{
-						HalfLifeDays: 30,
-						Now:          nowInst,
-						MinRelevance: 0,
-						DecayFloor:   search.DefaultDecayFloor,
+						HalfLifeDays:     30,
+						Now:              nowInst,
+						MinRelevance:     0,
+						MinRecencyWeight: search.DefaultMinRecencyWeight,
 					},
 				}
 			},
@@ -164,10 +164,10 @@ func TestSearch_CrossSurfaceParity(t *testing.T) {
 				return search.QueryOptions{
 					Meta: liveMeta(t, dir),
 					Decay: &search.DecayOptions{
-						HalfLifeDays: 0,
-						Now:          nowInst,
-						MinRelevance: 0.01,
-						DecayFloor:   search.DefaultDecayFloor,
+						HalfLifeDays:     0,
+						Now:              nowInst,
+						MinRelevance:     0.01,
+						MinRecencyWeight: search.DefaultMinRecencyWeight,
 					},
 				}
 			},
@@ -182,10 +182,10 @@ func TestSearch_CrossSurfaceParity(t *testing.T) {
 					Meta:        liveMeta(t, dir),
 					LexicalGate: buildGate("wine acidity freshness"),
 					Decay: &search.DecayOptions{
-						HalfLifeDays: 30,
-						Now:          nowInst,
-						MinRelevance: 0.01,
-						DecayFloor:   search.DefaultDecayFloor,
+						HalfLifeDays:     30,
+						Now:              nowInst,
+						MinRelevance:     0.01,
+						MinRecencyWeight: search.DefaultMinRecencyWeight,
 					},
 				}
 			},

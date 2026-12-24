@@ -22,7 +22,7 @@ import (
 	"github.com/cwest/okfctl/pkg/okf"
 )
 
-// Load a bundle, check it against the spec floor, and walk its link graph.
+// Load a bundle, check that it conforms to the spec, and walk its link graph.
 func Example() {
 	b, err := okf.Load("../../testdata/good-bundle")
 	if err != nil {
@@ -38,7 +38,7 @@ func Example() {
 	// wine/tannin.md -> wine/acidity.md
 }
 
-// A frontmatter block that does not parse as YAML fails the spec floor.
+// A frontmatter block that does not parse as YAML fails spec conformance.
 func ExampleValidate() {
 	b, err := okf.Load("../../testdata/bad-frontmatter")
 	if err != nil {
@@ -70,7 +70,7 @@ func ExampleLint() {
 }
 
 // A Markdown file with no type is not a concept. It is a warning, never a
-// spec-floor failure.
+// conformance failure.
 func ExampleValidateWarnings() {
 	b, err := okf.Load("../../testdata/no-type")
 	if err != nil {

@@ -192,7 +192,7 @@ compares against the commit under it:
 $ git -C cellar rev-parse HEAD >> cellar/.okf-drift-ignore-revs
 $ okfctl validate cellar
 warning README.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 Big mechanical commits (reformats, migrations) belong in the same file.

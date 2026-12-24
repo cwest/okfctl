@@ -25,7 +25,7 @@ import (
 // it must be its own first consumer. This suite runs the FULL reserved-file
 // generation surface — Scaffold (bundle init), WriteIndex (index build), and
 // AppendLog (log append) — and asserts every artifact it produces satisfies the
-// OKF spec floor that Validate enforces:
+// OKF spec conformance rules that Validate enforces:
 //
 //   - §8:  index files carry no frontmatter (bundle-root exception: §8.1
 //          bundle metadata and extension keys, kept verbatim on rebuild).
@@ -54,7 +54,7 @@ func assertLogConformsSection9(t *testing.T, body string) {
 
 func TestConformance_ScaffoldValidatesClean(t *testing.T) {
 	// bundle init surface: a freshly scaffolded bundle must pass Validate with
-	// zero findings (it has no concept nodes, so the type floor is vacuous, and
+	// zero findings (it has no concept nodes, so the required type is vacuous, and
 	// the reserved index/log must be spec-clean).
 	dir := t.TempDir()
 	if err := Scaffold(dir); err != nil {
@@ -89,7 +89,7 @@ func TestConformance_ScaffoldValidatesClean(t *testing.T) {
 func TestConformance_GeneratedBundleValidatesClean(t *testing.T) {
 	// The full generation surface, end to end: scaffold, add concept nodes,
 	// regenerate the index (index build), and append a log entry (log append).
-	// Every produced artifact must satisfy the spec floor Validate enforces.
+	// Every produced artifact must satisfy the conformance rules Validate enforces.
 	//
 	// This is the regression guard the parent defect lacked: if index build
 	// re-introduces frontmatter or boilerplate on a generated index, Validate
@@ -272,7 +272,7 @@ func TestConformance_Section8_1_RootMetadataRoundTrip(t *testing.T) {
 }
 
 // TestConformance_Section8_1_ConceptKeyOnRootIndexFlagged is the positive
-// control for the §8.1 floor: a concept key (here `type`, §4.1) on the root
+// control for the §8.1 rule: a concept key (here `type`, §4.1) on the root
 // index is neither bundle metadata nor an extension key, so it is flagged even
 // when it sits beside permitted keys.
 func TestConformance_Section8_1_ConceptKeyOnRootIndexFlagged(t *testing.T) {

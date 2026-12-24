@@ -161,23 +161,23 @@ func containsTag(tags []string, want string) bool {
 	return false
 }
 
-// DefaultDecayFloor is the scale-free lower clamp on the recency multiplier that
-// BOTH query surfaces — the okfctl-search CLI (--decay-floor) and the HTTP
+// DefaultMinRecencyWeight is the scale-free lower clamp on the recency multiplier that
+// BOTH query surfaces — the okfctl-search CLI (--min-recency-weight) and the HTTP
 // /api/v1/search endpoint (decay_floor) — apply by default. It lives here, in the
 // package both surfaces import, so the default is a single source of truth: the
 // #65/#67 fix landed it on the CLI, and a later merge left the HTTP surface at an
-// unbounded (0) floor, so the two surfaces answered the same query differently.
+// unbounded (0) minimum, so the two surfaces answered the same query differently.
 // Reading one named constant from both call sites is what stops that drift from
 // recurring on the next merge-order accident. 0.25 is scale-free (it assumes
 // nothing about the cosine distribution of whichever embedder is loaded); it must
-// stay in [0, 1] for [DecayFloor, 1] to be a real interval — see DecayOptions.factor.
-const DefaultDecayFloor = 0.25
+// stay in [0, 1] for [MinRecencyWeight, 1] to be a real interval — see DecayOptions.factor.
+const DefaultMinRecencyWeight = 0.25
 
 // DecayOptions configures post-ranking recency decay. It is OFF by default (a nil
 // *DecayOptions on QueryOptions). When set, a result's raw cosine is multiplied by
 // an exponential recency factor derived from the node's §5.2 generated.at (with
 // the §13.1 legacy timestamp fallback) and Now, and results re-sort on that
-// product. The correctness invariant the card fixes: the relevance floor is
+// product. The correctness invariant the card fixes: the relevance minimum is
 // applied to RAW cosine FIRST (see MinRelevance) so decay only reorders survivors
 // — recency can never promote an irrelevant-but-fresh node above a relevant one.
 type DecayOptions struct {
@@ -186,34 +186,34 @@ type DecayOptions struct {
 	HalfLifeDays float64
 	// Now is the reference instant ages are measured from (injected for tests).
 	Now time.Time
-	// MinRelevance is the raw-cosine floor. A result whose UNDECAYED cosine is
+	// MinRelevance is the raw-cosine minimum. A result whose UNDECAYED cosine is
 	// below this is dropped before decay reorders the rest. Zero admits everything.
 	MinRelevance float64
-	// DecayFloor is the scale-free lower clamp on the recency multiplier itself
-	// (distinct from MinRelevance, which is a floor on RAW cosine). Without it,
+	// MinRecencyWeight is the scale-free lower clamp on the recency multiplier itself
+	// (distinct from MinRelevance, which is a minimum on RAW cosine). Without it,
 	// 0.5^(age/halfLife) tends to zero as age grows, so an old-but-perfect match
 	// can be multiplied into irrelevance below a mediocre fresh one (#65: 0.0000
-	// at half-life 90). Clamping the multiplier at DecayFloor bounds how far
+	// at half-life 90). Clamping the multiplier at MinRecencyWeight bounds how far
 	// recency can demote a still-relevant node, and it assumes nothing about the
 	// cosine distribution of whichever embedder is loaded. Zero disables the clamp
 	// (exact unbounded 0.5^x, byte-for-byte today's behavior).
-	DecayFloor float64
+	MinRecencyWeight float64
 }
 
-// factor returns the multiplicative recency factor in [DecayFloor, 1] for a node
+// factor returns the multiplicative recency factor in [MinRecencyWeight, 1] for a node
 // generated at gen. A node with no usable date (hasGen false) gets factor 1 (no
 // penalty): absence of a date is not a reason to demote a node. Half-life decay:
-// factor = 0.5 ^ (ageDays / halfLife), clamped below by DecayFloor so recency can
+// factor = 0.5 ^ (ageDays / halfLife), clamped below by MinRecencyWeight so recency can
 // bound but never erase a still-relevant node (#65). §5.2: generated.at marks the
 // content's last meaningful change, the signal that tells a recent edit from a
 // stale fact.
 //
-// DecayFloor is REQUIRED to be in [0, 1] for [DecayFloor, 1] to be a real
-// interval: a floor > 1 wins the math.Max for every node and turns the "lower
-// clamp" into a flat GAIN on raw cosine (scores leave [-1, 1]); a floor < 0
+// MinRecencyWeight is REQUIRED to be in [0, 1] for [MinRecencyWeight, 1] to be a real
+// interval: a minimum > 1 wins the math.Max for every node and turns the "lower
+// clamp" into a flat GAIN on raw cosine (scores leave [-1, 1]); a minimum < 0
 // re-enables the #65 inversion. The CLI enforces this at parse time
-// (cmd/okfctl-search: --decay-floor rejected outside [0, 1]), so this method is
-// never reached with an out-of-range floor in normal use. It applies no
+// (cmd/okfctl-search: --min-recency-weight rejected outside [0, 1]), so this method is
+// never reached with an out-of-range minimum in normal use. It applies no
 // defensive re-clamp of its own: a silent clamp here would change behavior for
 // in-range values relative to today (#71 keeps the boundary at the CLI, not in
 // the library).
@@ -225,9 +225,9 @@ func (d *DecayOptions) factor(gen time.Time, hasGen bool) float64 {
 	if ageDays <= 0 {
 		return 1 // future or same-instant content gets no penalty
 	}
-	// DecayFloor 0 is a no-op (0.5^x >= 0), so this restores the exact unbounded
-	// multiplier digit-for-digit; a positive floor bounds how far decay can demote.
-	return math.Max(math.Pow(0.5, ageDays/d.HalfLifeDays), d.DecayFloor)
+	// MinRecencyWeight 0 is a no-op (0.5^x >= 0), so this restores the exact unbounded
+	// multiplier digit-for-digit; a positive minimum bounds how far decay can demote.
+	return math.Max(math.Pow(0.5, ageDays/d.HalfLifeDays), d.MinRecencyWeight)
 }
 
 // QueryOptions bundles the additive scoping controls. The zero value (empty
@@ -262,7 +262,7 @@ func Query(s *Store, e Embedder, q string, k int) ([]Result, error) {
 // optional post-ranking recency decay (§5.2/§13.1). With an empty Filter and nil
 // Decay it is byte-for-byte equivalent to Query. Filters are applied PRE-ranking
 // (against opts.Meta resolved from the live bundle); decay is applied POST-ranking
-// with the relevance floor on RAW cosine.
+// with the relevance minimum on RAW cosine.
 func QueryWith(s *Store, e Embedder, q string, k int, opts QueryOptions) ([]Result, error) {
 	if s.Model != e.Name() {
 		return nil, ErrModelMismatch
@@ -297,15 +297,15 @@ func QueryWith(s *Store, e Embedder, q string, k int, opts QueryOptions) ([]Resu
 	return ranked, nil
 }
 
-// applyDecay enforces the relevance floor on RAW cosine, then re-scores the
-// survivors by cosine×recency-factor and re-sorts. Sub-floor results are dropped
+// applyDecay enforces the relevance minimum on RAW cosine, then re-scores the
+// survivors by cosine×recency-factor and re-sorts. Below-minimum results are dropped
 // entirely so a fresh-but-irrelevant node can never be promoted above a relevant
 // older one. Ties break by path for determinism.
 func applyDecay(in []Result, d *DecayOptions, meta map[string]NodeMeta) []Result {
 	out := make([]Result, 0, len(in))
 	for _, r := range in {
 		if r.Score < d.MinRelevance {
-			continue // §floor: cut on RAW cosine before decay reorders
+			continue // minimum: cut on RAW cosine before decay reorders
 		}
 		m, ok := meta[r.Path]
 		r.Score *= d.factor(m.Generated, ok && m.HasGenerated)

@@ -20,13 +20,13 @@ import (
 	"strings"
 )
 
-// Finding is a single spec-floor violation. Path is bundle-relative.
+// Finding is a single conformance violation. Path is bundle-relative.
 type Finding struct {
 	Path    string
 	Message string
 }
 
-// Validate enforces the OKF spec floor (PRD §6.2, §7.1; OKF v0.3 §11.1):
+// Validate enforces OKF spec conformance (PRD §6.2, §7.1; OKF v0.3 §11.1):
 //   - every concept and reserved file is valid UTF-8 (§4: "Each concept is a
 //     UTF-8 Markdown file"); the finding names the byte offset of the first
 //     invalid sequence. Non-concepts (§3.2 rule 2) are not checked: they do
@@ -44,12 +44,12 @@ type Finding struct {
 // here.
 //
 // It never enforces a taxonomy of type VALUES (PRD §7.4): unknown types pass.
-// It returns findings; an empty slice means the bundle passes the floor.
+// It returns findings; an empty slice means the bundle is conformant.
 //
 // The index-frontmatter rule closes the loop: okfctl generates index.md, so
 // its own validator must reject an index that violates §8/§12 — otherwise a
 // generator regression (e.g. re-introducing `type: Index`) passes validation
-// unnoticed, which is the exact defect this floor exists to catch.
+// unnoticed, which is the exact defect this check exists to catch.
 func Validate(b *Bundle) []Finding {
 	var out []Finding
 	// Iterate node paths in sorted order so findings are deterministic: this is a

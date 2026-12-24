@@ -144,7 +144,7 @@ nodes: 2
 reserved: 1
 okf_version: 7.0 (declared in index.md)
 $ okfctl validate old
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 There's no version 7.0. okfctl reads the bundle anyway and checks it as if

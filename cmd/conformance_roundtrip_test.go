@@ -46,14 +46,14 @@ func TestConformance_ColdStartRoundTrip_ExitsZeroThroughout(t *testing.T) {
 		}
 	}
 
-	// validate emitted the clean-floor banner (defensive: exit 0 already
+	// validate emitted the conformant banner (defensive: exit 0 already
 	// asserted above, but confirm it did not silently pass a drift-only path).
 	out, err := runOKF(t, "validate", dir)
 	if err != nil {
 		t.Fatalf("validate must exit 0 on the generated bundle; err=%v out=%q", err, out)
 	}
-	if !strings.Contains(out, "OK: bundle conforms to the OKF spec floor") {
-		t.Errorf("validate must report the clean-floor banner; got:\n%s", out)
+	if !strings.Contains(out, "OK: bundle conforms to OKF v0.3") {
+		t.Errorf("validate must report the conformant banner; got:\n%s", out)
 	}
 }
 

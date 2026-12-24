@@ -61,7 +61,7 @@ type searchResponse struct {
 // index. It holds the loaded *search.Store and the live-bundle node metadata for
 // the process lifetime and reloads BOTH on the same signal — a change in the
 // index file's modtime — so a `okfctl-search index build` against the served
-// bundle is picked up without a restart (§2.7 staleness). The relevance floor,
+// bundle is picked up without a restart (§2.7 staleness). The relevance minimum,
 // tie-breaking, filter, and decay behaviors are all search.QueryWith's, so the
 // endpoint can never disagree with the CLI for the same query and bundle.
 type searchService struct {
@@ -177,8 +177,8 @@ func metaFromBundle(b *okf.Bundle) map[string]search.NodeMeta {
 // dependency says to mirror #68 when it merges first rather than invent a
 // syntax, which is what this does. The recency-decay params match the CLI's:
 // half_life is scalar (--half-life), decay_floor is the #65 lower clamp on the
-// recency multiplier (--decay-floor, default search.DefaultDecayFloor), and
-// min_relevance is the #65 raw-cosine floor (--min-relevance). decay_floor and
+// recency multiplier (--min-recency-weight, default search.DefaultMinRecencyWeight), and
+// min_relevance is the #65 raw-cosine minimum (--min-relevance). decay_floor and
 // min_relevance are validated with #72's CLI rules and reuse its error wording so
 // both surfaces speak the same language:
 //
@@ -191,8 +191,8 @@ func metaFromBundle(b *okf.Bundle) map[string]search.NodeMeta {
 //	not-type      §4.1 type exclusion,        repeatable    (the CLI --not-type)
 //	not-tag       §4.1 tag exclusion,         repeatable    (the CLI --not-tag)
 //	half_life     §5.2/§13.1 recency half-life in days, scalar (the CLI --half-life)
-//	decay_floor   §5.2/#65 lower clamp on the recency multiplier, [0,1] (the CLI --decay-floor)
-//	min_relevance §5.2/#65 raw-cosine floor applied before decay, >= 0 (the CLI --min-relevance)
+//	decay_floor   §5.2/#65 lower clamp on the recency multiplier, [0,1] (the CLI --min-recency-weight)
+//	min_relevance §5.2/#65 raw-cosine minimum applied before decay, >= 0 (the CLI --min-relevance)
 //
 // Separator aliasing: filters take hyphens (not-path) while scoring params take
 // underscores (half_life), a split a caller cannot infer, so BOTH separators are
@@ -209,7 +209,7 @@ var searchParams = []string{
 	"q", "k",
 	"path", "type", "tag",
 	"not-path", "not-type", "not-tag",
-	"half_life", "decay_floor", "min_relevance",
+	"half_life", "min_recency_weight", "min_relevance",
 	// lexical_gate (#81): the query-time lexical gate. Only the canonical
 	// underscore spelling is listed; canonicalParam normalizes '-' to '_', so
 	// this one entry also accepts the lexical-gate alias lookupGateParam reads.
@@ -223,6 +223,9 @@ var searchParams = []string{
 func canonicalParam(key string) string {
 	norm := func(s string) string { return strings.ReplaceAll(s, "-", "_") }
 	target := norm(key)
+	if to, ok := renamedParams[target]; ok {
+		return to
+	}
 	for _, p := range searchParams {
 		if norm(p) == target {
 			return p
@@ -230,6 +233,18 @@ func canonicalParam(key string) string {
 	}
 	return ""
 }
+
+// renamedParams maps a parameter's old name, in underscore spelling, to the
+// name it was renamed to. The old name keeps working: canonicalParam resolves
+// it to the new one, so it takes the same default and the same range check,
+// and a value under the new name wins when a request sends both.
+var renamedParams = map[string]string{
+	"decay_floor": "min_recency_weight",
+}
+
+// DeprecatedSearchParam is the old name of min_recency_weight. The MCP
+// okf_semantic_search tool still accepts it as an argument.
+const DeprecatedSearchParam = "decay_floor"
 
 // canonicalizeQuery resolves every incoming query key to its canonical
 // parameter name, merging separator aliases into the same dimension (so
@@ -241,8 +256,18 @@ func canonicalParam(key string) string {
 // stays a no-op rather than an "unknown key".
 func canonicalizeQuery(w http.ResponseWriter, raw url.Values) (url.Values, bool) {
 	out := make(url.Values, len(raw))
+	var renamed url.Values
 	for key, vals := range raw {
 		canon := canonicalParam(key)
+		if _, old := renamedParams[strings.ReplaceAll(key, "-", "_")]; old && canon != "" {
+			// Appended after the loop, so a value under the new name, read
+			// first by Get, wins whatever order the map yields keys in.
+			if renamed == nil {
+				renamed = url.Values{}
+			}
+			renamed[canon] = append(renamed[canon], vals...)
+			continue
+		}
 		if canon == "" {
 			msg := fmt.Sprintf("unknown query parameter %q", key)
 			if s := suggestParam(key); s != "" {
@@ -251,6 +276,9 @@ func canonicalizeQuery(w http.ResponseWriter, raw url.Values) (url.Values, bool)
 			http.Error(w, msg, http.StatusBadRequest)
 			return nil, false
 		}
+		out[canon] = append(out[canon], vals...)
+	}
+	for canon, vals := range renamed {
 		out[canon] = append(out[canon], vals...)
 	}
 	return out, true
@@ -272,7 +300,7 @@ func suggestParam(key string) string {
 		}
 	}
 	// Only suggest a genuinely near miss: within a third of the key length,
-	// floor of 2 for very short keys. A distant word gets no suggestion.
+	// at least 2 for very short keys. A distant word gets no suggestion.
 	bound := len(nk) / 3
 	if bound < 2 {
 		bound = 2
@@ -344,8 +372,8 @@ func (s *searchService) handle(w http.ResponseWriter, r *http.Request) {
 	}
 	req.HalfLife = parseFloatParam(query.Get("half_life"), 0)
 	// decay_floor: an OMITTED or EMPTY param takes the shared
-	// search.DefaultDecayFloor, the same default the CLI's --decay-floor uses.
-	req.DecayFloor = parseFloatParam(query.Get("decay_floor"), search.DefaultDecayFloor)
+	// search.DefaultMinRecencyWeight, the same default the CLI's --min-recency-weight uses.
+	req.MinRecencyWeight = parseFloatParam(query.Get("min_recency_weight"), search.DefaultMinRecencyWeight)
 	req.MinRelevance = parseFloatParam(query.Get("min_relevance"), 0)
 
 	// #68 landed the repeatable + negating scope grammar on the CLI (path/type/
@@ -412,24 +440,24 @@ func parseFloatParam(v string, def float64) float64 {
 // build one and hand it to the same code, so they validate and answer alike
 // (ADR 0009).
 type SearchRequest struct {
-	Query           string
-	K               int     // max results
-	HalfLife        float64 // recency half-life in days; 0 is no decay
-	DecayFloor      float64 // lower clamp on the recency multiplier, [0, 1]
-	MinRelevance    float64 // raw-cosine floor applied before decay
-	LexicalGate     bool
-	PathPrefixes    []string // OKF v0.3 section 4.1 filters: OR within each
-	Types           []string
-	Tags            []string
-	NotPathPrefixes []string
-	NotTypes        []string
-	NotTags         []string
+	Query            string
+	K                int     // max results
+	HalfLife         float64 // recency half-life in days; 0 is no decay
+	MinRecencyWeight float64 // lower clamp on the recency multiplier, [0, 1]
+	MinRelevance     float64 // raw-cosine minimum applied before decay
+	LexicalGate      bool
+	PathPrefixes     []string // OKF v0.3 section 4.1 filters: OR within each
+	Types            []string
+	Tags             []string
+	NotPathPrefixes  []string
+	NotTypes         []string
+	NotTags          []string
 }
 
 // NewSearchRequest returns a request for q with the route's defaults: k 5 (the
-// CLI's --k default) and the shared search.DefaultDecayFloor.
+// CLI's --k default) and the shared search.DefaultMinRecencyWeight.
 func NewSearchRequest(q string) SearchRequest {
-	return SearchRequest{Query: q, K: 5, DecayFloor: search.DefaultDecayFloor}
+	return SearchRequest{Query: q, K: 5, MinRecencyWeight: search.DefaultMinRecencyWeight}
 }
 
 // Check returns the first value out of range, in the route's order, as the
@@ -443,10 +471,10 @@ func (r SearchRequest) Check() error {
 		return errors.New(`"k" must be a non-negative integer`)
 	case r.HalfLife < 0:
 		return errors.New(`"half_life" must be a non-negative number of days`)
-	case r.DecayFloor < 0 || r.DecayFloor > 1:
-		// #72's wording: a floor > 1 turns the "lower clamp" into a flat
-		// gain; a floor < 0 re-enables the #65 inversion.
-		return errors.New(`"decay_floor" must be in [0, 1]`)
+	case r.MinRecencyWeight < 0 || r.MinRecencyWeight > 1:
+		// #72's wording: a minimum > 1 turns the "lower clamp" into a flat
+		// gain; a minimum < 0 re-enables the #65 inversion.
+		return errors.New(`"min_recency_weight" must be in [0, 1]`)
 	case r.MinRelevance < 0:
 		return errors.New(`"min_relevance" must be a non-negative number`)
 	}
@@ -479,7 +507,7 @@ func (s *Searcher) Search(r SearchRequest) ([]byte, error) {
 // message for a failure.
 func (s *searchService) run(r SearchRequest) ([]byte, int, error) {
 	q, k := r.Query, r.K
-	halfLife, decayFloor, minRelevance, lexicalGate := r.HalfLife, r.DecayFloor, r.MinRelevance, r.LexicalGate
+	halfLife, minRecencyWeight, minRelevance, lexicalGate := r.HalfLife, r.MinRecencyWeight, r.MinRelevance, r.LexicalGate
 
 	store, meta, bundle, modTime, err := s.ensureFresh()
 	if err != nil {
@@ -525,16 +553,16 @@ func (s *searchService) run(r SearchRequest) ([]byte, int, error) {
 	if halfLife > 0 || minRelevance > 0 {
 		// Post-ranking recency decay, mirroring the exact DecayOptions the CLI
 		// builds (cmd/okfctl-search/main.go) so the two surfaces cannot disagree
-		// for the same query and bundle: MinRelevance is a floor on RAW cosine
-		// (a sub-floor node is dropped before decay can reorder anything), and
-		// DecayFloor clamps the recency multiplier itself so an old-but-relevant
+		// for the same query and bundle: MinRelevance is a minimum on RAW cosine
+		// (a below-minimum node is dropped before decay can reorder anything), and
+		// MinRecencyWeight clamps the recency multiplier itself so an old-but-relevant
 		// node can be demoted but never crushed to zero below a mediocre fresh
-		// one (#65). DecayFloor defaults to the shared search.DefaultDecayFloor.
+		// one (#65). MinRecencyWeight defaults to the shared search.DefaultMinRecencyWeight.
 		opts.Decay = &search.DecayOptions{
-			HalfLifeDays: halfLife,
-			Now:          s.now(),
-			MinRelevance: minRelevance,
-			DecayFloor:   decayFloor,
+			HalfLifeDays:     halfLife,
+			Now:              s.now(),
+			MinRelevance:     minRelevance,
+			MinRecencyWeight: minRecencyWeight,
 		}
 	}
 

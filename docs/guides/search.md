@@ -259,8 +259,9 @@ These flags work with `--semantic`:
   type, or with a tag. Repeat a flag to allow more values.
   `--not-path`, `--not-type`, and `--not-tag` leave out the nodes that match.
 - `--half-life <days>` lowers the scores of older nodes. `--min-relevance`
-  drops weak matches ahead of any aging, and `--decay-floor` (default 0.25)
-  limits how far age can pull a score down.
+  drops weak matches ahead of any aging, and `--min-recency-weight` (default 0.25)
+  limits how far age can pull a score down. Its old name, listed in the
+  changelog, still works and prints a deprecation notice.
 - `--lexical-gate` helps when you search for one name or code that a
   model might blur. It holds on to the meaning-ranked results that contain your
   search term, then adds the word matches the model missed. Literal matches

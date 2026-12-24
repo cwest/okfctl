@@ -21,7 +21,7 @@ import (
 )
 
 // EvalFinding is one TACA-Transparency observation about a node's provenance.
-// Like a LintFinding it is curation guidance, never a spec-floor failure: eval
+// Like a LintFinding it is curation guidance, never a conformance failure: eval
 // is advisory by default and only gates under --strict. Its four checks, each
 // with a stable rule ID, are registered in rules.go (the okf/trust/* rules).
 type EvalFinding struct {
@@ -36,7 +36,7 @@ type EvalFinding struct {
 
 // EvalOptions configures the Transparency gate. Zero values take the defaults.
 type EvalOptions struct {
-	// GradeVocabularyFloor is the minimum number of nodes that must carry a
+	// MinGradeVocabulary is the minimum number of nodes that must carry a
 	// given epistemic/authority value for that value to count as part of the
 	// corpus vocabulary. A value carried by fewer nodes is reported as a
 	// vocabulary outlier (a likely typo/drift). Zero means the default.
@@ -45,26 +45,26 @@ type EvalOptions struct {
 	// 2026-08-09 (corpus HEAD 895693b, 246 nodes) the legitimate epistemic
 	// vocabulary bottoms out at "draft"/"active" (2 nodes each) and authority at
 	// "SYNTHESIS" (2 nodes); the genuine drift lives at count 1 ("authority:
-	// high", "authority: DEPRECATED"). A floor of 2 therefore isolates exactly
+	// high", "authority: DEPRECATED"). A minimum of 2 therefore isolates exactly
 	// the count-1 outliers without false-positiving a small-but-real grade. See
 	// docs/specs/2026-08-07-taca-eval.md.
-	GradeVocabularyFloor int
+	MinGradeVocabulary int
 }
 
-// defaultGradeVocabularyFloor: a grade value carried by only ONE node in the
+// defaultMinGradeVocabulary: a grade value carried by only ONE node in the
 // corpus is treated as drift, not vocabulary. Re-measured 2026-08-09 against the
 // real cwest/knowledge-base (corpus HEAD 895693b, 246 nodes) by sweeping the
-// floor: at 1 the check can never fire (no value has <1 carrier); at 2 it flags
+// minimum: at 1 the check can never fire (no value has <1 carrier); at 2 it flags
 // exactly the two genuine count-1 outliers ("authority: high" typo, "authority:
 // DEPRECATED" lifecycle-into-trust drift); at 3 it false-positives legitimate
 // count-2 grades (SYNTHESIS, epistemic draft, epistemic active). So 2 isolates
 // real drift without punishing small-but-real grades. See
 // docs/specs/2026-08-07-taca-eval.md.
-const defaultGradeVocabularyFloor = 2
+const defaultMinGradeVocabulary = 2
 
 func (o EvalOptions) withDefaults() EvalOptions {
-	if o.GradeVocabularyFloor <= 0 {
-		o.GradeVocabularyFloor = defaultGradeVocabularyFloor
+	if o.MinGradeVocabulary <= 0 {
+		o.MinGradeVocabulary = defaultMinGradeVocabulary
 	}
 	return o
 }
@@ -131,7 +131,7 @@ func observedGradeVocabulary(b *Bundle) map[string]map[string]int {
 }
 
 // evalGrades reports grade-missing (no epistemic AND no authority) and
-// grade-vocabulary (a value below the observed-vocabulary floor) findings.
+// grade-vocabulary (a value below the observed-vocabulary minimum) findings.
 func evalGrades(b *Bundle, opts EvalOptions) []EvalFinding {
 	vocab := observedGradeVocabulary(b)
 	var out []EvalFinding
@@ -155,7 +155,7 @@ func evalGrades(b *Bundle, opts EvalOptions) []EvalFinding {
 			if !ok {
 				continue
 			}
-			if vocab[key][v] < opts.GradeVocabularyFloor {
+			if vocab[key][v] < opts.MinGradeVocabulary {
 				out = append(out, EvalFinding{
 					Check: CheckGradeVocabulary,
 					Path:  path,

@@ -43,7 +43,7 @@ const scaffoldIndex = "---\nokf_version: \"" + SpecVersion + "\"\n---\n\n" +
 
 // Scaffold writes a minimal conformant bundle into dir: a reserved index.md and
 // log.md. The result passes Validate with zero findings (it has no concept
-// nodes yet, so the type floor is vacuously satisfied).
+// nodes yet, so the required type is vacuously satisfied).
 //
 // The scaffolded bundle-root index.md declares the bundle's version with a
 // quoted okf_version frontmatter key, the spec-defined declaration (OKF v0.3

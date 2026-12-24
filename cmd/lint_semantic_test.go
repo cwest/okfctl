@@ -118,13 +118,13 @@ func TestLint_SemanticThresholdFlags(t *testing.T) {
 		t.Errorf("threshold 1.01 should suppress every pair, got:\n%s", out)
 	}
 
-	// A floor above any achievable score isolates every node.
-	out, err = runOKF(t, "lint", "--semantic", "--isolation-floor", "1.01", dir)
+	// A minimum above any achievable score isolates every node.
+	out, err = runOKF(t, "lint", "--semantic", "--min-neighbor-score", "1.01", dir)
 	if err != nil {
 		t.Fatalf("lint: %v", err)
 	}
 	if !strings.Contains(out, "dead concept") {
-		t.Errorf("floor 1.01 should isolate every node, got:\n%s", out)
+		t.Errorf("minimum 1.01 should isolate every node, got:\n%s", out)
 	}
 }
 

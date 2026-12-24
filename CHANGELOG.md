@@ -11,6 +11,28 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Changed
+
+- `okfctl validate` now prints `OK: bundle conforms to OKF v0.3` when a bundle
+  passes, in place of `OK: bundle conforms to the OKF spec floor`. The OKF spec
+  calls such a bundle conformant (OKF v0.3 §11.1); it never says "floor". The
+  `--templates` line reads `OK: bundle conforms to OKF v0.3 and team templates`,
+  and `bundle import` prints the same line after `validate: `. A script that
+  matches the old text needs the new one.
+- Three flags are renamed so that none says "floor". The old names still work,
+  are hidden from `--help`, and print one deprecation line to stderr; stdout
+  and the exit code are unchanged, so `--format json` output stays clean:
+  - `okfctl eval transparency --grade-vocabulary-floor` is now
+    `--min-grade-vocabulary`.
+  - `okfctl lint --semantic --isolation-floor` is now `--min-neighbor-score`.
+  - `okfctl-search --decay-floor` is now `--min-recency-weight`.
+- `/api/v1/search` and `okf_semantic_search` take `min_recency_weight` in
+  place of `decay_floor`. The old name still works and answers byte for byte
+  what the new one does; when a request sends both, the new one wins. The
+  range error now names `min_recency_weight`. `okf_semantic_search` prints a
+  deprecation note to stderr when it gets `decay_floor`. Response bodies are
+  unchanged, so the schema stays `okfctl.dev/v1`.
+
 ### Fixed
 
 - `okf_stats` and `GET /api/v1/stats` no longer report `"index_healthy":
@@ -22,6 +44,12 @@ tagged release, goreleaser generates the release notes from the commit log
   deprecated. `GET /api/v1/stats` now reads the bundle on each request, as
   `okf_stats` already did, so a long-running `okfctl-api` agrees with
   `okfctl index check` after the bundle changes. (#360)
+
+### Documentation
+
+- The README, guides, command reference, shipped skills, Go package docs,
+  and okfctl.dev say "conformant" or "minimum" where they said "floor". The
+  prose gate fails on the word in shipped copy, and now scans the skills too.
 
 ## [0.18.0] - 2026-12-21
 

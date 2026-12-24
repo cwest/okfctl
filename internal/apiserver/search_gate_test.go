@@ -29,7 +29,7 @@ import (
 // the CLI are exercised on comparable data. The index is NOT built; callers that
 // need one call buildIndex. §4.1 (semantic query is a consumer concern, not a
 // spec-defined ranking rule — the gate is a §4.1-permitted result-shaping choice
-// the tool may offer, so the floor never rejects a bundle for its absence).
+// the tool may offer, so conformance never rejects a bundle for its absence).
 func gateBundleDir(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
@@ -124,7 +124,7 @@ func TestSearch_GateBothSeparators(t *testing.T) {
 
 // TestSearch_GateNonBoolean400 is the house-wording validation: a non-boolean
 // gate value is a 400, never a silently-ignored 200, mirroring the k/half_life/
-// decay_floor/min_relevance validation already in the handler.
+// min_recency_weight/min_relevance validation already in the handler.
 func TestSearch_GateNonBoolean400(t *testing.T) {
 	dir := gateBundleDir(t)
 	e := buildIndex(t, dir)

@@ -210,18 +210,19 @@ func newMCPServer(cfg mcpConfig) *mcp.Server {
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"query":         map[string]any{"type": "string", "description": "What to search for."},
-					"k":             map[string]any{"type": "integer", "description": "The most results to return. Default 5."},
-					"half_life":     map[string]any{"type": "number", "description": "Recency half-life in days; older nodes score lower. Default 0, no decay."},
-					"decay_floor":   map[string]any{"type": "number", "description": "The least a node's recency can scale its score, from 0 to 1. Default 0.25."},
-					"min_relevance": map[string]any{"type": "number", "description": "Drop nodes whose similarity is below this before recency applies. Default 0."},
-					"lexical_gate":  map[string]any{"type": "boolean", "description": "Keep only nodes that also contain the query's words. Default false."},
-					"path":          strArray("Keep nodes under any of these path prefixes."),
-					"type":          strArray("Keep nodes of any of these types."),
-					"tag":           strArray("Keep nodes with any of these tags."),
-					"not_path":      strArray("Drop nodes under any of these path prefixes."),
-					"not_type":      strArray("Drop nodes of any of these types."),
-					"not_tag":       strArray("Drop nodes with any of these tags."),
+					"query":                         map[string]any{"type": "string", "description": "What to search for."},
+					"k":                             map[string]any{"type": "integer", "description": "The most results to return. Default 5."},
+					"half_life":                     map[string]any{"type": "number", "description": "Recency half-life in days; older nodes score lower. Default 0, no decay."},
+					"min_recency_weight":            map[string]any{"type": "number", "description": "The least a node's recency can scale its score, from 0 to 1. Default 0.25."},
+					apiserver.DeprecatedSearchParam: map[string]any{"type": "number", "description": "Deprecated: the old name of min_recency_weight, still accepted."},
+					"min_relevance":                 map[string]any{"type": "number", "description": "Drop nodes whose similarity is below this before recency applies. Default 0."},
+					"lexical_gate":                  map[string]any{"type": "boolean", "description": "Keep only nodes that also contain the query's words. Default false."},
+					"path":                          strArray("Keep nodes under any of these path prefixes."),
+					"type":                          strArray("Keep nodes of any of these types."),
+					"tag":                           strArray("Keep nodes with any of these tags."),
+					"not_path":                      strArray("Drop nodes under any of these path prefixes."),
+					"not_type":                      strArray("Drop nodes of any of these types."),
+					"not_tag":                       strArray("Drop nodes with any of these tags."),
 				},
 				"required":             []string{"query"},
 				"additionalProperties": false,
@@ -272,18 +273,19 @@ type mcpSearchArgs struct {
 }
 
 type mcpSemanticArgs struct {
-	Query        string   `json:"query"`
-	K            *int     `json:"k"`
-	HalfLife     *float64 `json:"half_life"`
-	DecayFloor   *float64 `json:"decay_floor"`
-	MinRelevance *float64 `json:"min_relevance"`
-	LexicalGate  bool     `json:"lexical_gate"`
-	Path         []string `json:"path"`
-	Type         []string `json:"type"`
-	Tag          []string `json:"tag"`
-	NotPath      []string `json:"not_path"`
-	NotType      []string `json:"not_type"`
-	NotTag       []string `json:"not_tag"`
+	Query            string   `json:"query"`
+	K                *int     `json:"k"`
+	HalfLife         *float64 `json:"half_life"`
+	MinRecencyWeight *float64 `json:"min_recency_weight"`
+	DeprecatedWeight *float64 `json:"decay_floor"`
+	MinRelevance     *float64 `json:"min_relevance"`
+	LexicalGate      bool     `json:"lexical_gate"`
+	Path             []string `json:"path"`
+	Type             []string `json:"type"`
+	Tag              []string `json:"tag"`
+	NotPath          []string `json:"not_path"`
+	NotType          []string `json:"not_type"`
+	NotTag           []string `json:"not_tag"`
 }
 
 func (a *mcpAdapter) graph(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
@@ -329,8 +331,14 @@ func (a *mcpAdapter) semanticSearch(_ context.Context, _ *mcp.CallToolRequest, i
 	if in.HalfLife != nil {
 		r.HalfLife = *in.HalfLife
 	}
-	if in.DecayFloor != nil {
-		r.DecayFloor = *in.DecayFloor
+	// The old argument name still works; the new one wins when both are sent,
+	// as on the route.
+	if in.DeprecatedWeight != nil {
+		fmt.Fprintf(a.cfg.stderr, "note: okf_semantic_search argument %q is deprecated; use \"min_recency_weight\"\n", apiserver.DeprecatedSearchParam)
+		r.MinRecencyWeight = *in.DeprecatedWeight
+	}
+	if in.MinRecencyWeight != nil {
+		r.MinRecencyWeight = *in.MinRecencyWeight
 	}
 	if in.MinRelevance != nil {
 		r.MinRelevance = *in.MinRelevance

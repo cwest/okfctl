@@ -26,8 +26,8 @@ import iokf "github.com/cwest/okfctl/internal/okf"
 // Bundle.SkippedDirs unless WithNoIgnore is passed. A symlink that resolves
 // outside root is not read and is named by Bundle.EscapedSymlinks.
 //
-// Load fails only when root cannot be walked. A bundle that breaks the spec
-// floor still loads; Validate reports what is wrong with it.
+// Load fails only when root cannot be walked. A bundle that does not conform
+// to the spec still loads; Validate reports what is wrong with it.
 func Load(root string, opts ...LoadOption) (*Bundle, error) {
 	b, err := iokf.Load(root, opts...)
 	if err != nil {
@@ -41,7 +41,7 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 // bundle.
 func WithNoIgnore() LoadOption { return iokf.WithNoIgnore() }
 
-// Validate checks b against the OKF spec floor (OKF v0.3 section 11.1) and
+// Validate checks that b conforms to the OKF spec (OKF v0.3 section 11.1) and
 // returns one Finding per violation, sorted by path. An empty result means
 // the bundle conforms. It is what okfctl validate prints as FAIL lines.
 //

@@ -30,7 +30,7 @@ import (
 )
 
 // fixtures are the repo's own test bundles: a conforming one, one with an
-// unparseable frontmatter block (a §11.1 floor failure), one with an unknown
+// unparseable frontmatter block (a §11.1 conformance failure), one with an unknown
 // type (§4.1: it must pass), a non-concept (§3.2 rule 2: a warning, never a
 // failure), and the curation-health bundle with lint findings to compare.
 var fixtures = []string{
@@ -122,7 +122,7 @@ func TestFacade_LoadWithNoIgnoreParity(t *testing.T) {
 	}
 }
 
-// TestFacade_ValidateParity_Section11_1 compares the spec-floor findings
+// TestFacade_ValidateParity_Section11_1 compares the conformance findings
 // (OKF v0.3 §11.1) and the §3.2 rule 2 non-concept warnings.
 func TestFacade_ValidateParity_Section11_1(t *testing.T) {
 	sawFinding := false

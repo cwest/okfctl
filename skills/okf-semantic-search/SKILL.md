@@ -164,23 +164,23 @@ filters. For lexical or link-graph search with no index, use the main binary's
 | finding | fires when | default |
 |---|---|---|
 | `similar-unlinked` | two nodes score at or above `--similarity-threshold` and neither links the other | `0.80` |
-| `no-semantic-neighbors` | a node's best neighbor scores below `--isolation-floor` | `0.20` |
+| `no-semantic-neighbors` | a node's best neighbor scores below `--min-neighbor-score` | `0.20` |
 
 Link the pair in either direction and `similar-unlinked` clears on the next lint.
 Lint reads links from the bundle itself (the index stores only vectors).
 
 ## Tune the thresholds
 
-The isolation floor started at 0.30. It came down to 0.20 after a test of
+The `--min-neighbor-score` default started at 0.30. It came down to 0.20 after a test of
 potion-base-8M on a few wine nodes, where same-topic nodes in different words
 scored 0.27 to 0.33. One Kubernetes node dropped among them scored 0.13. The old
-floor flagged good wine nodes as dead concepts, but 0.20 flags only the
+value flagged good wine nodes as dead concepts, but 0.20 flags only the
 outlier.
 
 With a mean-pooled static model like potion-base-8M, scores bunch up and the
 order of results is steadier than the numbers themselves. To
 pick a threshold, run `okfctl-search related` on a few pairs you know are
-related plus a few you know aren't, then put `--isolation-floor` between those
+related plus a few you know aren't, then put `--min-neighbor-score` between those
 two bands. Another model or corpus will want different numbers.
 
 ## Common Pitfalls

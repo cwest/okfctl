@@ -170,7 +170,7 @@ $ okfctl node refresh mykb
 refreshed wine/tannin.md: 2026-03-02 -> 2026-04-10
 1 node(s) refreshed
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 `--dry-run` shows the change and writes nothing. Without the flag, `refresh` set `modified`
@@ -204,7 +204,7 @@ bundle:
 ```text
 $ git -C mykb rev-parse HEAD >> mykb/.okf-drift-ignore-revs
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 If a note's last commit is on the list, the check looks past it to the
@@ -247,7 +247,7 @@ $ cat repro/log.md
 ## 2026-10-10
 * created tannin.md
 $ okfctl validate repro
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 Run it again tomorrow, or on a machine in Tokyo, and you get the same files.

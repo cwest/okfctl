@@ -29,7 +29,7 @@ import (
 // that passes a frontmatter-bearing index is the same class of defect the
 // generator carried: the closed loop (produce → validate) never closes.
 //
-// These tests pin the validate floor to that rule. writeReserved writes a
+// These tests pin validate to that rule. writeReserved writes a
 // reserved file verbatim (no type synthesis) so the frontmatter is exactly
 // what the test declares.
 

@@ -199,7 +199,7 @@ $ okfctl node promote corp
 promoted gke/index.md -> gke/gke.md (1 inbound link(s) rewritten)
 1 index(es) promoted
 $ okfctl validate corp
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl lint --strict corp
 OK: no lint findings
 ```

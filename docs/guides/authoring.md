@@ -21,7 +21,7 @@ Created mykb/concepts/oak.md
 $ echo 'Oak barrels add [tannin](tannin.md) to red wine.' >> mykb/concepts/oak.md
 $ echo 'Most of it comes from [oak](oak.md) barrels.' >> mykb/concepts/tannin.md
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl bundle info mykb
 nodes: 2
 reserved: 3
@@ -29,7 +29,7 @@ okf_version: 0.3 (declared in index.md)
 ```
 
 The two `echo` lines add a link each way, oak to tannin and tannin to oak.
-`validate` passing means the bundle meets the spec floor, the minimum all OKF
+`validate` passing means the bundle is conformant: it meets the rules all OKF
 bundles have to meet.
 
 `bundle init` wrote two files, an `index.md` at the top declaring the spec
@@ -228,7 +228,7 @@ Now delete the `description` line and run `validate` three ways:
 $ grep -v '^description:' teamkb/concepts/legs.md > legs.tmp
 $ mv legs.tmp teamkb/concepts/legs.md
 $ okfctl validate teamkb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl validate --templates teamkb
 warning concepts/legs.md: missing required field: description (template Reference)
 1 drift warning(s)

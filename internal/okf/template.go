@@ -70,7 +70,7 @@ func Templates(b *Bundle) map[string]Template {
 }
 
 // DriftFinding is a single template-overlay violation (PRD §9.4). It is a
-// warning-class finding, never a spec-floor failure.
+// warning-class finding, never a conformance failure.
 type DriftFinding struct {
 	Path       string
 	TargetType string

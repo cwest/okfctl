@@ -7,7 +7,7 @@ prints, then gets into the archives, the Debian and RPM packages, release
 signatures, and building from a checkout.
 
 Then read [Concepts](concepts.md) for bundles, nodes, the reserved `index.md`
-and `log.md` files, the link graph, and how the spec's floor differs from your
+and `log.md` files, the link graph, and how spec conformance differs from your
 team's type templates.
 
 Each guide works through one job:

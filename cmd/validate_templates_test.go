@@ -44,7 +44,7 @@ func writeOverlayBundle(t *testing.T, nodeFrontmatter, nodeBody string) string {
 	return dir
 }
 
-// A drifting node: valid type (floor passes) but missing required fields + sections.
+// A drifting node: valid type (conformance passes) but missing required fields + sections.
 const driftingFrontmatter = "title: Deploy\n"
 const driftingBody = "## Trigger\n"
 
@@ -67,7 +67,7 @@ func TestValidateTemplates_Strict(t *testing.T) {
 }
 
 func TestValidate_FloorUnchangedWithoutFlag(t *testing.T) {
-	// A drifting-but-typed node passes plain validate (floor purity, PRD §7.4).
+	// A drifting-but-typed node passes plain validate (conformance purity, PRD §7.4).
 	dir := writeOverlayBundle(t, driftingFrontmatter, driftingBody)
 	out, err := runOKF(t, "validate", dir)
 	if err != nil {
@@ -79,9 +79,9 @@ func TestValidate_FloorUnchangedWithoutFlag(t *testing.T) {
 }
 
 func TestValidateTemplates_FloorStillFails(t *testing.T) {
-	// A node whose frontmatter does not parse fails the floor (OKF v0.3 §11.1
+	// A node whose frontmatter does not parse fails conformance (OKF v0.3 §11.1
 	// rule 1) with OR without --templates. (An empty `type` is no longer a
-	// floor failure: §3.2 makes that file a non-concept.)
+	// conformance failure: §3.2 makes that file a non-concept.)
 	dir := t.TempDir()
 	p := filepath.Join(dir, "bad.md")
 	if err := os.WriteFile(p, []byte("---\ntype: [\n---\n\n# Bad\n"), 0o644); err != nil {
@@ -91,6 +91,6 @@ func TestValidateTemplates_FloorStillFails(t *testing.T) {
 		t.Fatal("unparseable frontmatter must fail plain validate")
 	}
 	if _, err := runOKF(t, "validate", dir, "--templates"); err == nil {
-		t.Fatal("unparseable frontmatter must fail validate --templates (floor is non-negotiable)")
+		t.Fatal("unparseable frontmatter must fail validate --templates (conformance is non-negotiable)")
 	}
 }

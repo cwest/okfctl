@@ -125,11 +125,11 @@ Created mykb/wine/oak.md
 $ echo 'Oak barrels add tannin to red wine.' >> mykb/wine/oak.md
 ```
 
-The skill starts with the spec floor, then the curation findings:
+The skill starts with spec conformance, then the curation findings:
 
 ```text
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl lint --json mykb
 [
   {
@@ -158,7 +158,7 @@ $ echo 'Oak barrels add [tannin](tannin.md) to red wine.' >> mykb/wine/oak.md
 $ tail -1 mykb/wine/oak.md
 Oak barrels add [tannin](tannin.md) to red wine.
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl lint --strict mykb
 OK: no lint findings
 $ okfctl index check mykb
@@ -194,7 +194,7 @@ $ printf -- '---\nname: house-rules\ndescription: Use when adding a wine node to
 ```text
 $ okfctl validate mykb
 warning skills/house-rules/SKILL.md: not a concept (frontmatter has no non-empty type); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl bundle info mykb
 nodes: 2
 reserved: 3

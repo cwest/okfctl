@@ -95,7 +95,7 @@ func newBundleImportCmd() *cobra.Command {
 			"\n" +
 			"  Links are not rewritten: the tree keeps its layout, so relative links still resolve.\n" +
 			"\n" +
-			"  validate: OK: bundle conforms to the OKF spec floor\n" +
+			"  validate: OK: bundle conforms to OKF v0.3\n" +
 			"\n" +
 			"  Next:\n" +
 			"    okfctl lint kb\n" +
@@ -280,7 +280,7 @@ func printImportReport(w io.Writer, r *okf.ImportReport) {
 			fmt.Fprintf(w, "validate: warning %s: %s\n", f.Path, f.Message)
 		}
 		if r.Validation.OK {
-			fmt.Fprintln(w, "validate: OK: bundle conforms to the OKF spec floor")
+			fmt.Fprintln(w, "validate: "+conformantBanner)
 		}
 	}
 	if r.ApplyCommand != "" {

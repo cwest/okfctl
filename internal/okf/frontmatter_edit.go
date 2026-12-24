@@ -48,7 +48,7 @@ func TouchModifiedFile(abs string, at time.Time) error {
 	}
 	// With no frontmatter block, TouchModified prepends a minimal one carrying
 	// just modified. (Validate will still flag a missing type — that is the
-	// floor's job, not this refresh's.)
+	// conformance check's job, not this refresh's.)
 	out, err := TouchModified(raw, at)
 	if errors.Is(err, errFrontmatterNotMapping) {
 		return fmt.Errorf("frontmatter of %s is not a mapping", abs)

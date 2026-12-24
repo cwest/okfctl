@@ -16,11 +16,11 @@ okfctl-search [flags]
 Flags:
 
 ```
-      --decay-floor float           lower clamp on the recency multiplier 0.5^(age/half-life) (0 = unbounded decay) (default 0.25)
       --embedder string             embedder: hash (offline default) | model2vec (local static model) (default "hash")
-      --half-life float             recency half-life in days (0 = no decay); combine with --min-relevance and --decay-floor to bound how far recency reorders results
+      --half-life float             recency half-life in days (0 = no decay); combine with --min-relevance and --min-recency-weight to bound how far recency reorders results
       --k int                       max results (default 5)
       --lexical-gate[=true|false]   gate semantic results by a term-wise lexical match, preserving lexical recall (off by default; no-op on all-stopword or over-broad queries)
+      --min-recency-weight float    lower limit on the recency multiplier 0.5^(age/half-life) (0 = unbounded decay) (default 0.25)
       --min-relevance float         drop results whose RAW cosine is below this before decay reorders (0 = admit everything)
       --model-path string           model2vec model directory (overrides the model_path config key)
       --not-path stringArray        exclude nodes whose path starts with this prefix (repeatable)

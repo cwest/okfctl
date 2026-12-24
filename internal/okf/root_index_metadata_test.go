@@ -84,7 +84,7 @@ func TestValidate_Section8_1_RootIndexEmptyBlockPasses(t *testing.T) {
 	}
 }
 
-// --- validate: positive controls (the defects the floor exists for) --------
+// --- validate: positive controls (the defects conformance exists for) --------
 
 func TestValidate_Section8_1_RootIndexConceptKeyFlagged(t *testing.T) {
 	// `type` is a concept key the spec defines (§4.1); it is neither a §8.1

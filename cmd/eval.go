@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/flagalias"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
@@ -53,7 +54,7 @@ func newEvalCmd() *cobra.Command {
 func newEvalTransparencyCmd() *cobra.Command {
 	var strict bool
 	var outFlags *outputFlags
-	var vocabFloor int
+	var minGradeVocabulary int
 	var noIgnore *bool
 	c := &cobra.Command{
 		Use:   "transparency [bundle-dir]",
@@ -64,7 +65,7 @@ func newEvalTransparencyCmd() *cobra.Command {
 			"It never edits a file.\n\n" +
 			"It has four checks:\n\n" +
 			"    grade-missing        the node has neither an epistemic nor an authority grade\n" +
-			"    grade-vocabulary     a grade value fewer than --grade-vocabulary-floor nodes\n" +
+			"    grade-vocabulary     a grade value fewer than --min-grade-vocabulary nodes\n" +
 			"                         use (likely a typo)\n" +
 			"    uncited              no sources, no # Citations section, and no link to\n" +
 			"                         another node\n" +
@@ -89,7 +90,7 @@ func newEvalTransparencyCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			findings := okf.EvalTransparency(b, okf.EvalOptions{GradeVocabularyFloor: vocabFloor})
+			findings := okf.EvalTransparency(b, okf.EvalOptions{MinGradeVocabulary: minGradeVocabulary})
 			if mode != modeText {
 				// --json prints the findings as they always were; the
 				// envelope adds each finding's rule_id.
@@ -117,7 +118,8 @@ func newEvalTransparencyCmd() *cobra.Command {
 	}
 	c.Flags().BoolVar(&strict, "strict", false, "exit non-zero if there are any findings (default: advisory, exit 0)")
 	outFlags = addOutputFlags(c, "legacy: print the findings as a bare JSON array (sorted path, then check); use --format json for the versioned envelope")
-	c.Flags().IntVar(&vocabFloor, "grade-vocabulary-floor", 0, "min nodes carrying a grade value for it to count as corpus vocabulary (default 2)")
+	c.Flags().IntVar(&minGradeVocabulary, "min-grade-vocabulary", 0, "min nodes carrying a grade value for it to count as corpus vocabulary (default 2)")
+	flagalias.Add(c.Flags(), "grade-vocabulary-floor", "min-grade-vocabulary")
 	noIgnore = addNoIgnoreFlag(c)
 	return c
 }

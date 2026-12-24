@@ -224,7 +224,7 @@ html[data-theme-choice="dark"] .theme-icon-dark{ display:block }
   .copy{ padding-inline:var(--s-3) }
   .tree .tag{ display:none }
   .tree div{ font-size:var(--f--2) }
-  /* the scaffold panel's mono content sets its own floor — let the panel
+  /* the scaffold panel's mono content sets its own minimum size — let the panel
      scroll internally rather than widening the page */
   .tree, .fm{ overflow-x:auto; font-size:var(--f--2) }
   .panel-hd{ font-size:9.5px; gap:var(--s-2) }

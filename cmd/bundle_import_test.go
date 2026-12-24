@@ -158,7 +158,7 @@ func TestBundleImportCmd_ApplyCommandWritesValidBundle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("apply: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "Wrote 3 nodes from") || !strings.Contains(out, "validate: OK: bundle conforms to the OKF spec floor") {
+	if !strings.Contains(out, "Wrote 3 nodes from") || !strings.Contains(out, "validate: OK: bundle conforms to OKF v0.3") {
 		t.Errorf("write report:\n%s", out)
 	}
 	if dirHash(t, src) != before {
