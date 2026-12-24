@@ -39,6 +39,7 @@ jobs:
               - 'docs/**/*.md'
               - 'site/public/llms.txt'
               - 'plugin.json'
+              - 'skills/**/*.md'
               - 'site/scripts/scan_page_prose.py'
               - 'site/scripts/scan_page_prose_test.py'
               - '.github/workflows/ci.yml'
@@ -248,14 +249,16 @@ jobs:
         # verbatim at okfctl.dev) and the plugin.json description (the blurb an
         # agent client shows for the plugin). Same detectors, same thresholds,
         # including the build-internals class (no CGO / CGO_ENABLED / no model
-        # runtime / no Python sold as features; allowlist in the scanner).
+        # runtime / no Python sold as features; allowlist in the scanner)
+        # and the floor class (the spec says conformant, and a numeric lower
+        # limit is a minimum). The shipped skills under skills/ are scanned too.
         # A finding fails the build; the fix is to
         # rewrite the flagged prose to a plain positive statement with every
         # technical fact preserved (never to weaken the pattern).
         if: needs.changes.outputs.prose == 'true' || github.ref == 'refs/heads/main'
         run: |
           set -euo pipefail
-          files=$(find README.md CONTRIBUTING.md docs \
+          files=$(find README.md CONTRIBUTING.md docs skills \
                     -type f -name '*.md' \
                     -not -path 'docs/PRD.md' \
                     -not -path 'docs/adr/*' \

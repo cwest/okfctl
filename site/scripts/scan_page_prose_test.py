@@ -496,7 +496,7 @@ class EmDashSpacingLegitimateFormsPass(unittest.TestCase):
         # the spaced-em-dash class; it must not trip.
         doc = CLEAN_MD.replace(
             "A knowledge base decays the moment a path changes. okfctl keeps links honest.",
-            "The floor holds across sections 6\u20138 of the spec without exception.",
+            "The rule holds across sections 6\u20138 of the spec without exception.",
         )
         r = run_md(doc)
         self.assertEqual(r.returncode, 0, f"en dash range must pass:\n{r.stdout}")
@@ -595,7 +595,7 @@ class GeneratedReferenceSuppressesEmDashOnly(unittest.TestCase):
         # A spaced em dash carried in from CLI help must NOT fail on a generated
         # reference doc — the card's rule: leave CLI help typography alone.
         doc = self.GEN_HEADER + (
-            "validate enforces the OKF spec floor \u2014 it always fails on a violation.\n"
+            "validate enforces OKF conformance \u2014 it always fails on a violation.\n"
         )
         r = run_md(doc)
         self.assertEqual(r.returncode, 0, f"generated em dash must be exempt:\n{r.stdout}")
@@ -605,7 +605,7 @@ class GeneratedReferenceSuppressesEmDashOnly(unittest.TestCase):
         # the suppression is scoped to the generated marker, not a blanket pass.
         doc = (
             "# Notes\n\n"
-            "validate enforces the OKF spec floor \u2014 it always fails on a violation.\n"
+            "validate enforces OKF conformance \u2014 it always fails on a violation.\n"
         )
         r = run_md(doc)
         self.assertEqual(r.returncode, 1, f"non-generated em dash must fail:\n{r.stdout}")
@@ -660,7 +660,7 @@ class LlmsTxtIsScannedAsMarkdown(unittest.TestCase):
     def test_spaced_em_dash_in_llms_txt_fails(self):
         # Positive control: an em-dash-dense sentence planted in llms.txt.
         doc = LLMS_CLEAN + (
-            "\nokfctl checks a corpus \u2014 every node \u2014 against the spec floor.\n"
+            "\nokfctl checks a corpus \u2014 every node \u2014 against the spec.\n"
         )
         r = run_named("llms.txt", doc)
         self.assertEqual(r.returncode, 1, f"planted em dash must fail:\n{r.stdout}")
@@ -983,7 +983,7 @@ class ShareCardImageTextIsScanned(unittest.TestCase):
         self.assertIn("5 prose strings scanned", r.stdout)
 
     def test_short_card_text_still_gets_build_internals(self):
-        # A two-word card line is under the prose floor but still copy.
+        # A two-word card line is under the prose minimum but still copy.
         r = run_named("og.svg", card_svg("No Python."))
         self.assertEqual(r.returncode, 1, f"short build-internals line must fail:\n{r.stdout}")
         self.assertIn("BUILD-INTERNALS in svg:text", r.stdout)
@@ -1001,6 +1001,70 @@ class ShareCardImageTextIsScanned(unittest.TestCase):
         r = run_named("og.svg", card_svg("Fast &amp; no CGO."))
         self.assertEqual(r.returncode, 1, f"escaped text must be decoded:\n{r.stdout}")
         self.assertIn("(Fast & no CGO.)", r.stdout)
+
+
+class FloorMetaphorFails(unittest.TestCase):
+    """'Floor' is not a word the OKF spec uses. Its word for a bundle that meets
+    its rules is 'conformant' (OKF v0.3 §11.1), and a numeric lower limit is a
+    minimum. Shipped copy must say one of those."""
+
+    def test_spec_floor_in_markdown_fails(self):
+        # Positive control: the phrase that shipped in validate's output.
+        doc = CLEAN_MD + "\n`validate` checks the bundle against the spec floor.\n"
+        r = run_md(doc)
+        self.assertEqual(r.returncode, 1, f"'spec floor' must fail:\n{r.stdout}")
+        self.assertIn("FLOOR in md:", r.stdout)
+        self.assertIn("[spec floor]", r.stdout)
+
+    def test_bare_floor_and_plural_fail(self):
+        for line in ("An unknown type never fails the floor.", "Both floors default to 0.25 here."):
+            r = run_md(CLEAN_MD + "\n" + line + "\n")
+            self.assertEqual(r.returncode, 1, f"{line!r} must fail:\n{r.stdout}")
+            self.assertIn("FLOOR", r.stdout)
+
+    def test_floor_in_html_paragraph_and_meta_fails(self):
+        page = CLEAN_PAGE.replace(
+            "okfctl keeps links honest.</p>", "okfctl checks the OKF spec floor.</p>"
+        )
+        self.assertEqual(run(page).returncode, 1)
+        page = CLEAN_PAGE.replace(
+            "Knowledge you can move without breaking.", "Holds each bundle to the floor."
+        )
+        r = run(page)
+        self.assertEqual(r.returncode, 1, f"meta floor must fail:\n{r.stdout}")
+        self.assertIn("FLOOR in meta[og:description]", r.stdout)
+
+    def test_short_fragment_floor_fails(self):
+        # A chip or a two-word bullet is copy too, as for build internals.
+        r = run_md(CLEAN_MD + "\n- spec floor\n")
+        self.assertEqual(r.returncode, 1, f"short bullet must fail:\n{r.stdout}")
+
+    def test_flooring_passes(self):
+        # Negative control: 'floor' inside a longer word is not the metaphor.
+        r = run_md(CLEAN_MD + "\nThe cellar has oak flooring and a cold stone wall.\n")
+        self.assertEqual(r.returncode, 0, f"'flooring' must pass:\n{r.stdout}")
+
+    def test_deprecated_alias_in_fenced_code_passes(self):
+        # Negative control: a fence quoting the deprecated alias is code, not prose.
+        doc = CLEAN_MD + (
+            "\nOld scripts keep working:\n\n"
+            "```sh\nokfctl-search --semantic tannin --decay-floor 0.25 ./mykb\n```\n"
+        )
+        r = run_md(doc)
+        self.assertEqual(r.returncode, 0, f"fenced alias must pass:\n{r.stdout}")
+
+    def test_deprecated_alias_in_inline_code_passes(self):
+        doc = CLEAN_MD + "\n`--isolation-floor` still works and prints a notice.\n"
+        r = run_md(doc)
+        self.assertEqual(r.returncode, 0, f"inline-code alias must pass:\n{r.stdout}")
+
+    def test_floor_in_html_code_passes(self):
+        page = CLEAN_PAGE.replace(
+            "okfctl keeps links honest.</p>",
+            "okfctl keeps links honest. <code>--decay-floor</code> still works.</p>",
+        )
+        r = run(page)
+        self.assertEqual(r.returncode, 0, f"<code> alias must pass:\n{r.stdout}")
 
 
 if __name__ == "__main__":
