@@ -17,6 +17,7 @@ package repohygiene
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -105,11 +106,7 @@ func TestNoConflictMarkersInTrackedFiles(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, ".git")); errors.Is(err, os.ErrNotExist) {
 		t.Skip("not a git checkout; the gate runs on a clone")
 	}
-	out, err := exec.Command("git", "-C", root, "ls-files", "-z").Output()
-	if err != nil {
-		t.Fatalf("git ls-files: %v", err)
-	}
-	files := strings.Split(strings.TrimRight(string(out), "\x00"), "\x00")
+	files := trackedFiles(t, root)
 	if len(files) < 500 {
 		t.Fatalf("git ls-files listed only %d files; the gate is not reaching the tree", len(files))
 	}
@@ -137,18 +134,71 @@ func TestNoConflictMarkersInTrackedFiles(t *testing.T) {
 	t.Logf("scanned %d tracked text files", scanned)
 }
 
+// trackedFiles returns the repo-relative paths git tracks under root.
+func trackedFiles(t *testing.T, root string) []string {
+	t.Helper()
+	out, err := exec.Command("git", "-C", root, "ls-files", "-z").Output()
+	if err != nil {
+		t.Fatalf("git ls-files: %v", err)
+	}
+	return strings.Split(strings.TrimRight(string(out), "\x00"), "\x00")
+}
+
+// TestExclusionProblems pins the exclusion-list rule on synthetic input: an
+// entry must name a tracked path and give a reason. An untracked file that
+// exists on disk is still a problem, because the gate never reads it.
+func TestExclusionProblems(t *testing.T) {
+	tracked := []string{"CHANGELOG.md", "testdata/conflict.txt"}
+	cases := []struct {
+		name       string
+		exclusions map[string]string
+		want       int
+	}{
+		{"empty list", map[string]string{}, 0},
+		{"tracked with reason", map[string]string{"testdata/conflict.txt": "fixture for marker handling"}, 0},
+		{"untracked path", map[string]string{"internal/repohygiene/untracked.txt": "fixture"}, 1},
+		{"missing reason", map[string]string{"CHANGELOG.md": "  "}, 1},
+		{"untracked and no reason", map[string]string{"nope.txt": ""}, 2},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := exclusionProblems(tc.exclusions, tracked)
+			if len(got) != tc.want {
+				t.Errorf("exclusionProblems = %q, want %d problems", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestMarkerExclusions_AreTrackedAndReasoned keeps the exclusion list honest:
-// every entry names a tracked file and says why it may hold markers.
+// every entry names a file in `git ls-files` and says why it may hold markers.
 func TestMarkerExclusions_AreTrackedAndReasoned(t *testing.T) {
 	root := filepath.Join("..", "..")
-	for f, reason := range markerExclusions {
+	if _, err := os.Stat(filepath.Join(root, ".git")); errors.Is(err, os.ErrNotExist) {
+		t.Skip("not a git checkout; the gate runs on a clone")
+	}
+	for _, p := range exclusionProblems(markerExclusions, trackedFiles(t, root)) {
+		t.Error(p)
+	}
+}
+
+// exclusionProblems reports each exclusion entry that names a path absent
+// from tracked or that carries no reason.
+func exclusionProblems(exclusions map[string]string, tracked []string) []string {
+	set := make(map[string]bool, len(tracked))
+	for _, f := range tracked {
+		set[f] = true
+	}
+	var problems []string
+	for f, reason := range exclusions {
 		if strings.TrimSpace(reason) == "" {
-			t.Errorf("exclusion %s has no reason", f)
+			problems = append(problems, fmt.Sprintf("exclusion %s has no reason", f))
 		}
-		if _, err := os.Stat(filepath.Join(root, f)); err != nil {
-			t.Errorf("exclusion %s: %v; drop the stale entry", f, err)
+		if !set[f] {
+			problems = append(problems, fmt.Sprintf("exclusion %s is not a tracked file; drop the stale entry", f))
 		}
 	}
+	return problems
 }
 
 func equalInts(a, b []int) bool {
