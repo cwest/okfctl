@@ -5,8 +5,8 @@
 > Go, runs offline.
 
 `okfctl node mv` renames a node and rewrites each link that pointed at it.
-`okfctl validate` exits 1 if a bundle breaks the OKF spec floor (frontmatter
-that doesn't parse is one example). `okfctl lint --strict` exits 1 on any
+`okfctl validate` exits 1 if a bundle doesn't conform to the OKF spec
+(frontmatter that doesn't parse is one example). `okfctl lint --strict` exits 1 on any
 curation finding, like a node that names another with no link to it.
 `okfctl migrate` upgrades v0.1 and v0.2 bundles to OKF v0.3 and writes what it
 won't guess to a plan file. okfctl follows the OKF spec and adds no rules of

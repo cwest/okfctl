@@ -613,7 +613,7 @@ func newNodeRefreshCmd() *cobra.Command {
 			"  refreshed tannin.md: <DATE> -> 2026-01-15\n" +
 			"  1 node(s) refreshed\n" +
 			"  $ okfctl validate ledger\n" +
-			"  OK: bundle conforms to the OKF spec floor",
+			"  OK: bundle conforms to OKF v0.3",
 		Args: cobra.RangeArgs(1, 2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := args[0]
@@ -738,7 +738,7 @@ func newNodePromoteCmd() *cobra.Command {
 			"  $ tail -n 1 handbook/tannin.md\n" +
 			"  Tannin comes from [grape](grape/grape.md) skins.\n" +
 			"  $ cd handbook && okfctl validate .\n" +
-			"  OK: bundle conforms to the OKF spec floor",
+			"  OK: bundle conforms to OKF v0.3",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			dir := args[0]

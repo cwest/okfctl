@@ -112,7 +112,7 @@ Other files, copied:
 
 Links are not rewritten: the tree keeps its layout, so relative links still resolve.
 
-validate: OK: bundle conforms to the OKF spec floor
+validate: OK: bundle conforms to OKF v0.3
 
 Next:
   okfctl lint kb

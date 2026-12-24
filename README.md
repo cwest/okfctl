@@ -35,7 +35,7 @@ $ okfctl node new concepts/oak.md --type Reference --title "Oak" --bundle mykb
 Created mykb/concepts/oak.md
 $ echo 'Oak barrels add tannin to red wine.' >> mykb/concepts/oak.md
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl lint mykb
 missing-xref: concepts/oak.md mentions "Tannin" but does not link to concepts/tannin.md
 1 lint finding(s)
@@ -45,9 +45,9 @@ missing-xref: concepts/oak.md mentions "Tannin" but does not link to concepts/ta
 okfctl: 1 lint finding(s)
 ```
 
-`validate` passes. The bundle meets the spec's floor: all the frontmatter
-parses, and the reserved `index.md` and `log.md` files are well formed (OKF
-§11.1). `lint` reads past the floor and finds the oak node talking about tannin
+`validate` passes. The bundle is conformant: all the frontmatter parses, and
+the reserved `index.md` and `log.md` files are well formed (OKF §11.1). `lint`
+looks further and finds the oak node talking about tannin
 with no link. By default it exits 0. With `--strict` it exits 1, and that is
 the line you put in CI.
 
@@ -75,7 +75,7 @@ sources:
     title: "Cork, a field guide"
 ---
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 `node edit` takes the same `--set` and `--source` flags to change a node later.
@@ -135,7 +135,7 @@ never seen. Then try to create a node with no type at all:
 ```text
 $ printf '%s\n' '---' 'type: Recipe' 'title: Mulled wine' 'x-acme-owner: casey' '---' '' 'Warm red wine with spices.' > mykb/mulled-wine.md
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl node new concepts/cork.md --title "Cork" --bundle mykb
 okfctl: --type is required: every node needs a non-empty type (OKF spec, "Frontmatter")
 ```
@@ -144,7 +144,7 @@ okfctl: --type is required: every node needs a non-empty type (OKF spec, "Frontm
 keys it doesn't know (OKF §11.2). `node new` refused the cork node with exit
 code 1 since the spec also says each concept has a non-empty `type` (§4.1).
 
-`validate` holds each bundle to that floor and no higher. If your team wants
+`validate` holds each bundle to the spec's rules and no stricter ones. If your team wants
 a stricter rule, like a `servings` field on each Recipe, put it in a type
 template. Templates run only when you call `okfctl validate --templates`.
 
@@ -171,7 +171,7 @@ To check a bundle:
 
 | Command | What it does |
 | :-- | :-- |
-| [`validate`](docs/commands/README.md#okfctl-validate) | Check the bundle against the OKF spec floor, and against your type templates with `--templates`. |
+| [`validate`](docs/commands/README.md#okfctl-validate) | Check that the bundle conforms to the OKF spec, and to your type templates with `--templates`. |
 | [`lint`](docs/commands/README.md#okfctl-lint) | Report curation findings such as orphans, broken links, and missing links. `--strict` makes findings fail CI. |
 | [`eval`](docs/commands/README.md#okfctl-eval) | Check that each node has a grade and citations (`transparency`), and draft a spot-check set for accuracy, alignment, and calibration, which a person has to judge (`sample`). |
 

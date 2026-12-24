@@ -160,7 +160,9 @@ workflow_authoring() {
   assert_contains "$out" "concepts/tannin.md" "authoring: node list"
   "$OKFCTL" index build mykb >/dev/null 2>&1 || fail "authoring: index build"
   out="$("$OKFCTL" validate mykb)"
-  assert_contains "$out" "conforms to the OKF spec floor" "authoring: validate"
+  # The job runs the latest RELEASE, which may predate the current banner
+  # wording, so assert the part every release prints.
+  assert_contains "$out" "OK: bundle conforms to" "authoring: validate"
   # After index build the node is reachable, so --strict must exit 0.
   "$OKFCTL" lint mykb --strict >/dev/null 2>&1 || fail "authoring: lint --strict exited non-zero on a clean indexed bundle"
   out="$("$OKFCTL" bundle info mykb)"

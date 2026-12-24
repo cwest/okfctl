@@ -64,7 +64,7 @@ verified: { by: "process:nightly-check", at: "2026-11-20T02:00:00Z" }
 
 A finer grind extracts faster.
 $ okfctl validate brew
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 Roast has everything this page looks for. Grind cites `kettles.md`, but the
@@ -115,13 +115,13 @@ grades. okfctl builds one from your bundle out of any value at least two notes
 use, for each of the two keys. Roast and grind each say `epistemic: verified`.
 With two notes using it, `verified` passes. Values only one note uses are probably typos,
 like `verifed`. In a bundle with five notes a legitimate grade that one note
-happens to use looks just the same. `--grade-vocabulary-floor` sets the count
+happens to use looks just the same. `--min-grade-vocabulary` sets the count
 (the default is 2). Set it to 1 and the check never fires: any value in use
-has at least one note. With the floor at 1 the two one-off grades pass and
+has at least one note. With the minimum at 1 the two one-off grades pass and
 three findings are left:
 
 ```text
-$ okfctl eval transparency --grade-vocabulary-floor 1 brew
+$ okfctl eval transparency --min-grade-vocabulary 1 brew
 grade-missing: bloom.md carries no epistemic or authority grade (provenance is invisible)
 citation-unresolved: grind.md cites kettles.md which resolves to no node in the bundle
 uncited: water.md carries no citations (no sources, no # Citations, no internal reference)

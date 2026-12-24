@@ -72,7 +72,7 @@ or no version, MAY fall back to bundle-root resolution (§12.1, §6.2).
 v0.2 was a minor bump (now v0.3 Appendix B) with two deliberate breaking renames:
 `timestamp` → `generated.at`, and the body `# Citations` list → frontmatter
 `sources`. Consumers MAY fall back to the legacy forms, so v0.1 bundles stay
-readable—a flip of the DEFAULT for new bundles, not the floor for existing ones.
+readable—a flip of the DEFAULT for new bundles, not the minimum for existing ones.
 The v0.1 fallbacks in `internal/okf` (legacy `timestamp` for `generated.at`,
 legacy body `# Citations` for `sources`) are load-bearing and MUST stay; v0.3
 §12.1 keeps them.
@@ -88,13 +88,13 @@ permissive clause into a strict one. Two failure directions, both real:
 
 - **Under-conformance**—emitting or accepting something the spec forbids.
 - **Over-conformance**—rejecting something the spec permits. §4.1 leaves `type`
-  values open, so an unknown `type` MUST pass the floor. Inventing a closed
+  values open, so an unknown `type` MUST pass `validate`. Inventing a closed
   vocabulary is a spec violation in the strict direction, and it is the easier
   one to ship by accident because it *looks* like rigor.
 
-The line the PRD draws: the tool enforces the **spec floor** for everyone, and
-puts anything beyond it behind an explicit opt-in overlay (`--templates`, PRD §9.4)
-that never leaks into the floor.
+The line the PRD draws: the tool enforces **spec conformance** (§11.1) for
+everyone, and puts anything beyond it behind an explicit opt-in overlay
+(`--templates`, PRD §9.4) that never leaks into conformance.
 
 ## The conformance gate—run it, don't assume it
 
@@ -140,7 +140,7 @@ v0.2 path and silently breaks a legacy bundle.
 
 Permissiveness is still the quiet trap in the other direction: an unrecognized
 future key or an unknown `type` MUST pass `validate` clean (§4.1 open `type`,
-§4.1 and §11.2 unknown-key tolerance). That is correct floor behavior and it is *not*
+§4.1 and §11.2 unknown-key tolerance). That is correct conformance behavior and it is *not*
 license to enum-gate an optional or unknown field. `epistemic` (§11 unknown key)
 is surfaced by `analyze`, never rejected; `status` (§5.4 optional) is soft
 lint guidance, never a `validate` failure. Never turn a permissive clause strict.

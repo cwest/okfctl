@@ -29,7 +29,7 @@
 // depend on the TZ of the machine that ran the command. OKF v0.3 section 5
 // (Provenance, trust, and lifecycle; "Timestamps") accepts an RFC 3339
 // date-time with any explicit offset, Z included, so the pinned form stays on
-// the spec floor.
+// the conformant side of the spec.
 //
 // TestNoDirectWallClockOutsideClock fails the build on any time.Now,
 // time.Since, or time.Until outside this package.

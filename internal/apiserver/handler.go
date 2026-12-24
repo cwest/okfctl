@@ -16,7 +16,7 @@
 // as plain REST + JSON under /api/v1. It is a *consumption* layer: every value
 // it returns is derived from what internal/okf already parses (okf.BuildGraph,
 // Bundle.OkfVersion), so the API can never disagree with the CLI's own view of
-// the same bundle. It invents zero OKF spec rules and stays at the spec floor —
+// the same bundle. It invents zero OKF spec rules and checks only spec conformance —
 // notably it does not promote the KB-house `authority` frontmatter convention to
 // a first-class API concept (an over-conformance trap; see AGENTS.md and §2.9 of
 // docs/plans/2026-08-02-okfctl-api.md). Testable via httptest without binding a

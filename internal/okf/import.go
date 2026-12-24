@@ -33,7 +33,7 @@ import (
 // source and decides every file's fate without writing a byte; Apply writes
 // the plan into the destination. The source is only ever read.
 //
-// The floor an importer must reach is small (OKF v0.3 §11.1): every
+// What an importer must reach is small (OKF v0.3 §11.1): every
 // frontmatter block parses as a YAML mapping and the reserved files agree with
 // §8 and §9. To make each file a concept (§3.2 rule 1) it also needs a
 // non-empty `type` (§4.1), and the type vocabulary is open, so import never
@@ -825,7 +825,7 @@ func (p *ImportPlan) Apply() error {
 	return nil
 }
 
-// ValidateImported runs the spec-floor validate on a written bundle, as
+// ValidateImported runs the conformance check on a written bundle, as
 // `okfctl validate` would, and returns its findings and warnings.
 func ValidateImported(dest string, noIgnore bool) ImportValidation {
 	var opts []LoadOption

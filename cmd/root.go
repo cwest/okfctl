@@ -22,6 +22,7 @@ import (
 
 	"github.com/cwest/okfctl/internal/clock"
 	"github.com/cwest/okfctl/internal/envelope"
+	"github.com/cwest/okfctl/internal/flagalias"
 	"github.com/cwest/okfctl/internal/plugin"
 	"github.com/spf13/cobra"
 )
@@ -41,7 +42,8 @@ func NewRootCmd() *cobra.Command {
 		// for. No subcommand defines its own PersistentPreRun, so this one
 		// always runs. It is a caller input error, so --format json reports
 		// it with the usage code.
-		PersistentPreRunE: func(*cobra.Command, []string) error {
+		PersistentPreRunE: func(c *cobra.Command, _ []string) error {
+			flagalias.Warn(c)
 			return envelope.WithCode(envelope.CodeUsage, "", clock.Check())
 		},
 	}

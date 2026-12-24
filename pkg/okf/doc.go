@@ -13,7 +13,7 @@
 // limitations under the License.
 
 // Package okf reads Open Knowledge Format bundles the way okfctl does. It
-// loads a bundle and checks it against the spec floor. It also lints it for
+// loads a bundle and checks that it conforms to the spec. It also lints it for
 // curation problems, builds the analyze report, derives the link graph, and
 // searches it. Each function calls the code under the okfctl command of the
 // same name, and you get back what that command prints.

@@ -149,7 +149,7 @@ func TestSearch_DocumentedSpellingsStillAccepted(t *testing.T) {
 		"/api/v1/search?q=wine&not-type=Playbook",
 		"/api/v1/search?q=wine&not-tag=process",
 		"/api/v1/search?q=wine&half_life=7",
-		"/api/v1/search?q=wine&decay_floor=0.5",
+		"/api/v1/search?q=wine&min_recency_weight=0.5",
 		"/api/v1/search?q=wine&min_relevance=0.1",
 	} {
 		rec := doSearch(t, h, target)
@@ -242,7 +242,7 @@ func TestSearch_ValueValidationWordingUnchanged(t *testing.T) {
 	}{
 		{"/api/v1/search?q=wine&k=notanumber", `"k" must be a non-negative integer`},
 		{"/api/v1/search?q=wine&half_life=abc", `"half_life" must be a non-negative number of days`},
-		{"/api/v1/search?q=wine&decay_floor=2", `"decay_floor" must be in [0, 1]`},
+		{"/api/v1/search?q=wine&min_recency_weight=2", `"min_recency_weight" must be in [0, 1]`},
 		{"/api/v1/search?q=wine&min_relevance=-1", `"min_relevance" must be a non-negative number`},
 	}
 	for _, c := range cases {

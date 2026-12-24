@@ -56,7 +56,7 @@ func gitBundleWithStaleModified(t *testing.T) string {
 }
 
 // validate reports git drift as an advisory warning and still exits 0 (drift is
-// advisory; it never fails the spec floor).
+// advisory; it never fails spec conformance).
 func TestValidateCmd_ReportsGitDriftAdvisory(t *testing.T) {
 	dir := gitBundleWithStaleModified(t)
 	out, err := runOKF(t, "validate", dir)

@@ -31,7 +31,7 @@ $ cp -R "$TRANSCRIPT_FIXTURES/curation-health/mykb" mykb
 -->
 ```text
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl lint mykb
 type-hygiene: near-duplicate type values likely refer to one type: Reference, reference
 status-lifecycle: wine/acidity.md has status "retired", which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
@@ -135,7 +135,7 @@ has its grade misspelled. Add `--strict` and the four lines stay the same, but
 the command exits 1.
 
 OKF has no fixed list of grades. okfctl makes one from your bundle out of any
-value at least two nodes use (`--grade-vocabulary-floor`, default 2). Two nodes
+value at least two nodes use (`--min-grade-vocabulary`, default 2). Two nodes
 here say `verified`, and the lone `verifed` stands out as a likely typo. One
 more check, `citation-unresolved`, fires if a node cites a node in the bundle
 that doesn't exist.
@@ -279,7 +279,7 @@ $ echo '# Scratch notes' > skipped/README.md
 $ okfctl validate skipped
 note: skipped 1 vendored/derived directory (node_modules); pass --no-ignore to include them
 warning README.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 The two lines ahead of `OK` name what got left out. Each command that walks a
@@ -336,7 +336,7 @@ The semantic pass adds two checks:
 | check | finding |
 |---|---|
 | `similar-unlinked` | two nodes scoring at or above `--similarity-threshold` (default `0.80`) with no link in either direction |
-| `no-semantic-neighbors` | a node whose best neighbor scores below `--isolation-floor` (default `0.20`) |
+| `no-semantic-neighbors` | a node whose best neighbor scores below `--min-neighbor-score` (default `0.20`) |
 
 Add nodes after the last `index build` and `lint --semantic` lists them in one
 `stale-index` finding.
@@ -362,7 +362,7 @@ $ printf -- '---\ntype: Attested Computation\ntitle: Margin\nruntime: bigquery\n
 -->
 ```text
 $ okfctl validate calc
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl lint calc
 computation-missing: computations/margin.md is an Attested Computation that gives a consumer nothing to run: it sets no computation path, and no section headed Computation holds a fenced code block, so consumers treat it as not attestable
 computation-parameter: computations/revenue.md parameters[0] = { name: year } has no type; a parameters entry needs both name and type, so consumers ignore it

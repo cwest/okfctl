@@ -58,7 +58,7 @@ func TestConformance_ValidateCmd_Section4_ValidNonASCIIPasses(t *testing.T) {
 	if err != nil {
 		t.Fatalf("validate: %v\n%s", err, out)
 	}
-	if !strings.Contains(out, "OK: bundle conforms to the OKF spec floor") {
+	if !strings.Contains(out, "OK: bundle conforms to OKF v0.3") {
 		t.Errorf("want OK line:\n%s", out)
 	}
 }

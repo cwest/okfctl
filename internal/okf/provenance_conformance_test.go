@@ -23,7 +23,7 @@ import (
 // §7, §11, §12, §13). The load-bearing property this closes: okfctl is the
 // consumer of a spec it does not own, so it must READ what a v0.2 producer
 // writes — not merely tolerate it. A green validate against a v0.2 bundle is
-// CORRECT floor behavior (§11 forbids rejecting unknown keys) but is NOT
+// CORRECT conformance behavior (§11 forbids rejecting unknown keys) but is NOT
 // evidence the families are understood. These tests read the families back and
 // assert their meaning, and prove the two §13.1 fallbacks and the v0.1 negative
 // control (v0.2 support must change nothing for a v0.1 bundle).
@@ -66,7 +66,7 @@ Revenue is total income for the fiscal year.
 
 func TestConformance_V02BundleValidatesAndLintsClean_Section11(t *testing.T) {
 	// §11: a v0.2 bundle carrying the full provenance families must pass the
-	// spec floor with zero findings — unknown-to-v0.1 keys are permitted, never
+	// spec conformance with zero findings — unknown-to-v0.1 keys are permitted, never
 	// rejected. This is the "passing is not understanding" control: it proves
 	// permissiveness, which the reader tests below turn into actual support.
 	b, err := Load(v02Bundle(t))

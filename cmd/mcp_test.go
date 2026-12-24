@@ -568,8 +568,15 @@ func TestMCP_SemanticSearchEqualsAPI(t *testing.T) {
 		{map[string]any{"query": "wine", "k": 2}, url.Values{"q": {"wine"}, "k": {"2"}}},
 		{map[string]any{"query": "wine", "type": []any{"Concept"}, "not_path": []any{"notes/"}},
 			url.Values{"q": {"wine"}, "type": {"Concept"}, "not-path": {"notes/"}}},
-		{map[string]any{"query": "wine", "half_life": 30, "decay_floor": 0.5, "min_relevance": 0.01},
-			url.Values{"q": {"wine"}, "half_life": {"30"}, "decay_floor": {"0.5"}, "min_relevance": {"0.01"}}},
+		{map[string]any{"query": "wine", "half_life": 30, "min_recency_weight": 0.5, "min_relevance": 0.01},
+			url.Values{"q": {"wine"}, "half_life": {"30"}, "min_recency_weight": {"0.5"}, "min_relevance": {"0.01"}}},
+		// The deprecated argument name answers what the route answers for
+		// the new parameter name.
+		{map[string]any{"query": "wine", "half_life": 30, "decay_floor": 0.5},
+			url.Values{"q": {"wine"}, "half_life": {"30"}, "min_recency_weight": {"0.5"}}},
+		// Both names: the new one wins, as on the route.
+		{map[string]any{"query": "wine", "half_life": 30, "decay_floor": 0.9, "min_recency_weight": 0},
+			url.Values{"q": {"wine"}, "half_life": {"30"}, "decay_floor": {"0.9"}, "min_recency_weight": {"0"}}},
 		{map[string]any{"query": "tannin wine", "lexical_gate": true}, url.Values{"q": {"tannin wine"}, "lexical_gate": {"true"}}},
 	} {
 		t.Run(tc.query.Encode(), func(t *testing.T) {
@@ -599,11 +606,12 @@ func TestMCP_SemanticSearchRouteErrors(t *testing.T) {
 	}
 	buildHashIndex(t, dir)
 	for args, want := range map[string]string{
-		`{"query":"wine","decay_floor":2}`:    `"decay_floor" must be in [0, 1]`,
-		`{"query":"wine","k":-1}`:             `"k" must be a non-negative integer`,
-		`{"query":"wine","half_life":-1}`:     `"half_life" must be a non-negative number of days`,
-		`{"query":"wine","min_relevance":-1}`: `"min_relevance" must be a non-negative number`,
-		`{"query":""}`:                        `missing required query parameter "q"`,
+		`{"query":"wine","min_recency_weight":2}`: `"min_recency_weight" must be in [0, 1]`,
+		`{"query":"wine","decay_floor":2}`:        `"min_recency_weight" must be in [0, 1]`,
+		`{"query":"wine","k":-1}`:                 `"k" must be a non-negative integer`,
+		`{"query":"wine","half_life":-1}`:         `"half_life" must be a non-negative number of days`,
+		`{"query":"wine","min_relevance":-1}`:     `"min_relevance" must be a non-negative number`,
+		`{"query":""}`:                            `missing required query parameter "q"`,
 	} {
 		var a map[string]any
 		_ = json.Unmarshal([]byte(args), &a)
@@ -743,7 +751,7 @@ func TestMCP_EveryToolLeavesBundleUnchanged(t *testing.T) {
 		{"okf_search", map[string]any{"query": "wine"}},
 		{"okf_search", map[string]any{"query": "wine", "field": "nope"}},
 		{"okf_semantic_search", map[string]any{"query": "wine", "lexical_gate": true, "half_life": 10}},
-		{"okf_semantic_search", map[string]any{"query": "wine", "decay_floor": 9}},
+		{"okf_semantic_search", map[string]any{"query": "wine", "min_recency_weight": 9}},
 		{"okf_stats", nil},
 	} {
 		s.toolCall(c.name, c.args)

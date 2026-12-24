@@ -59,7 +59,7 @@ func (b *Bundle) EscapedSymlinks() []string { return slices.Clone(b.b.EscapedSym
 // LoadOption changes how Load walks a bundle.
 type LoadOption = iokf.LoadOption
 
-// Finding is one spec-floor violation or warning. Path is bundle-relative.
+// Finding is one conformance violation or warning. Path is bundle-relative.
 type Finding = iokf.Finding
 
 // LintFinding is one curation finding. Check is the check name and RuleID the

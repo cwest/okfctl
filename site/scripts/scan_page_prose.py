@@ -93,6 +93,14 @@ medium's typography, not prose typography, so the gate must never fire there. Th
 en dash (–, number ranges) and the closed-up em dash (word—word) are both left
 alone; only the spaced em dash between two prose words is a finding.
 
+THE FOURTH CLASS: THE FLOOR METAPHOR. okfctl once described validate as
+checking "the OKF spec floor", and the phrase spread from its output into the
+docs. The spec never says "floor": its word for a bundle that meets its rules
+is "conformant" (OKF v0.3 §11.1), and a numeric lower limit is a minimum. Like
+the build-internals class it reads chips and short fragments too. Code stays
+exempt, so a fence or inline span that quotes a deprecated --decay-floor-style
+alias passes.
+
 THE THIRD CLASS: BUILD INTERNALS AS SELLING POINTS. "no CGO", "CGO_ENABLED"
 (outside code), "no model runtime", and "no Python" describe how the binary is
 built, not what a user gets, so shipped copy must not sell them. This class
@@ -176,6 +184,15 @@ BUILD_INTERNALS = re.compile(
     re.IGNORECASE,
 )
 
+# "Floor" as a metaphor for the spec's rules or for a numeric lower limit. The
+# OKF spec never uses the word: a bundle that meets its rules is "conformant"
+# (OKF v0.3 §11.1), and a numeric lower limit is a minimum. "spec floor" is
+# matched as a phrase so the report shows it whole; any other "floor" or
+# "floors" standing as its own word matches alone. "flooring" and the like are
+# other words and pass. The deprecated --decay-floor-style flag aliases still
+# appear in docs, but only inside code, which the extractors already drop.
+FLOOR = re.compile(r"\bspec[ -]floor\b|\bfloors?\b", re.IGNORECASE)
+
 # The prose detectors, each a (class-name, compiled-pattern) pair. find_hits
 # runs EVERY detector against EVERY extracted prose string, so both classes ride
 # the same code-block / inline-code / frontmatter exemptions the extractors give.
@@ -186,11 +203,12 @@ DETECTORS: tuple[tuple[str, "re.Pattern[str]"], ...] = (
 
 # The build-internals detector runs on a WIDER extraction than the prose
 # detectors (fragments=True): it also reads <span> chips and strings shorter
-# than the 15-character prose floor, because a spec-strip chip or a two-word
+# than the 15-character prose minimum, because a spec-strip chip or a two-word
 # bullet ("no Python") is exactly where a build internal gets sold. The
 # chip/bullet exemption exists for the negative-listing RHYTHM, not for content.
 FRAGMENT_DETECTORS: tuple[tuple[str, "re.Pattern[str]"], ...] = (
     ("build-internals", BUILD_INTERNALS),
+    ("floor", FLOOR),
 )
 
 # Sections where prose legitimately explains how okfctl is built, exempt from
@@ -226,8 +244,8 @@ def extract_prose(page: str, fragments: bool = False) -> list[tuple[str, str]]:
     Subtractive on the body: strip non-prose regions first, then take the block
     containers that remain -- so a newly-added prose element is included by
     default and only <span>/script/style/code/pre are ever exempt. With
-    fragments=True, <span> text and strings under the prose floor are kept too
-    (the build-internals pass; see FRAGMENT_DETECTORS).
+    fragments=True, <span> text and strings under the prose minimum are kept too
+    (the build-internals and floor pass; see FRAGMENT_DETECTORS).
     """
     out: list[tuple[str, str]] = []
 
@@ -259,7 +277,7 @@ def extract_prose(page: str, fragments: bool = False) -> list[tuple[str, str]]:
     for tag in NON_PROSE_TAGS:
         body = re.sub(rf"<{tag}\b.*?</{tag}>", " ", body, flags=re.S | re.I)
 
-    floor = 0 if fragments else 15
+    min_len = 0 if fragments else 15
     blocks = PROSE_BLOCKS + (("span",) if fragments else ())
     block_re = re.compile(
         rf"<({'|'.join(blocks)})\b[^>]*>(.*?)</\1>", re.S | re.I
@@ -267,7 +285,7 @@ def extract_prose(page: str, fragments: bool = False) -> list[tuple[str, str]]:
     for m in block_re.finditer(body):
         txt = html.unescape(re.sub(r"<[^>]+>", " ", m.group(2)))
         txt = re.sub(r"\s+", " ", txt).strip()
-        if len(txt) > floor:  # skip nav fragments / single words
+        if len(txt) > min_len:  # skip nav fragments / single words
             out.append((f"<{m.group(1).lower()}>", txt))
 
     # 4. Alt text and aria-labels -- prose a human reads via assistive tech.
@@ -284,7 +302,7 @@ def extract_prose_svg(doc: str) -> list[tuple[str, str]]:
     generate-share-assets.mjs composes and also writes out for this gate. Its
     <text> lines are the only words a reader sees in the image; attributes
     (font stacks, coordinates) and XML comments are not rendered and are never
-    read. No length floor: every card line is display copy, however short.
+    read. No length minimum: every card line is display copy, however short.
     """
     doc = re.sub(r"<!--.*?-->", " ", doc, flags=re.S)
     out: list[tuple[str, str]] = []
@@ -592,7 +610,8 @@ def main() -> int:
               f"negative-listing prose to plain positive statements (every fact "
               f"preserved), close up spaced em dashes to Chicago (word—word), and "
               f"replace build internals (no CGO, CGO_ENABLED, no model runtime, "
-              f"no Python) with what okfctl IS or does.")
+              f"no Python) with what okfctl IS or does, and say 'conformant' or "
+              f"'minimum' where the copy says 'floor'.")
         return 1
     print("RESULT: CLEAN")
     return 0

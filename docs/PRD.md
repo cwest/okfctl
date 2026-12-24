@@ -251,11 +251,11 @@ This distinction is central to the product and must not blur.
 
 - **`validate`** answers *"is this a well-formed OKF bundle?"*—structural
   conformance against the spec. Permissive by design: the spec requires consumers
-  to forgive almost everything, so `validate` enforces the floor, not a quality
-  bar. The floor is small and non-negotiable: parseable frontmatter, a non-empty
+  to forgive almost everything, so `validate` enforces conformance, not a quality
+  bar. Conformance asks for little and is non-negotiable: parseable frontmatter, a non-empty
   `type` on every node (§7.1), and well-formed reserved files. Pass/fail,
   machine-checkable. An optional `--templates` overlay (§9.4) adds a stricter,
-  team-chosen pass on top—never part of the spec floor.
+  team-chosen pass on top—never part of spec conformance.
 - **`lint`** answers *"is this bundle still healthy and true?"*—the curation
   loop. It surfaces judgment-worthy findings, not just format violations:
   - **Orphans**—nodes with no inbound links (unreachable by traversal).
@@ -557,7 +557,7 @@ The reference is a read-only overlay, and it is deliberately narrow:
   names the offending path, for every template command (`validate --templates`,
   `node new --type …`, `template list`, `template show`). Plain `validate`
   (without `--templates`) never consults the key, so a bundle with a broken
-  reference still passes the spec floor.
+  reference still conforms to the spec.
 
 Out of scope for this mechanism (tracked separately): git-URL/registry
 resolution, pinning, caching, and multiple referenced bundles.
@@ -567,24 +567,24 @@ resolution, pinning, caching, and multiple referenced bundles.
 When a governing template exists for a `type`, `node new --type Playbook` scaffolds
 from it: it prompts for the template's `required_fields`, stubs the
 `recommended_fields`, and lays down the `body_sections` as empty headings. The new
-node starts life conformant to both the spec floor and the team's convention. The
+node starts life conformant to both the spec and the team's convention. The
 template bundle is read via `template list`/`template show` (§6.1).
 
-### 9.4 Two-tier validation—spec floor vs. team overlay
+### 9.4 Two-tier validation—spec conformance vs. team overlay
 
 `okfctl` keeps two validation tiers strictly separate, and the PRD states the
 boundary so it cannot blur:
 
 ```mermaid
 flowchart TD
-    node["a node claims<br/>type: Playbook"] --> floor{"spec floor<br/>(core, always on)"}
-    floor -->|"type present + non-empty<br/>(spec §7 rule 2)"| floorpass["conformant to OKF"]
-    floor -->|"missing/empty type"| floorfail["validate FAILS<br/>non-negotiable"]
-    floorpass --> overlay{"template overlay<br/>(opt-in: --templates)"}
+    node["a node claims<br/>type: Playbook"] --> spec{"spec conformance<br/>(core, always on)"}
+    spec -->|"type present + non-empty<br/>(spec §7 rule 2)"| specpass["conformant to OKF"]
+    spec -->|"missing/empty type"| specfail["validate FAILS<br/>non-negotiable"]
+    specpass --> overlay{"template overlay<br/>(opt-in: --templates)"}
     overlay -->|"satisfies team's<br/>Playbook template"| overlaypass["conformant to convention"]
-    overlay -->|"missing Rollback section,<br/>missing owner field"| overlaywarn["reported: template drift<br/>a choice, not the floor"]
+    overlay -->|"missing Rollback section,<br/>missing owner field"| overlaywarn["reported: template drift<br/>a choice, not conformance"]
 
-    style floorfail fill:#5a2d2d,stroke:#c47b7b,color:#fff
+    style specfail fill:#5a2d2d,stroke:#c47b7b,color:#fff
     style overlaywarn fill:#5a5a2d,stroke:#c4c47b,color:#fff
 ```
 
@@ -593,11 +593,11 @@ flowchart TD
   types `okfctl` has never seen still passes—unknown types are fine (§7.4).
 - **Template conformance (opt-in, via `validate --templates`).** Does a
   `Playbook` node satisfy the team's `Playbook` template—its `required_fields` and
-  `body_sections`? This is a stricter overlay a team *chooses*, not the spec floor.
+  `body_sections`? This is a stricter overlay a team *chooses*, not spec conformance.
   A node that fails the overlay is reported as template drift (a `lint`
   warning-class finding in §6.2), not as a spec violation.
 
-The overlay never leaks into the floor. `validate` without `--templates` is pure
+The overlay never leaks into conformance. `validate` without `--templates` is pure
 spec conformance; `--templates` is the team's own, versioned discipline layered on
 top.
 
@@ -655,7 +655,7 @@ flowchart TD
     end
 
     subgraph CAP["Core capabilities"]
-        val["validate<br/>conformance + type floor"]
+        val["validate<br/>conformance + required type"]
         lint["lint ★<br/>curation loop"]
         gexp["graph export"]
         web["web server<br/>embedded assets"]
@@ -716,7 +716,7 @@ Design principles:
 ## 12. Cross-Cutting Requirements
 
 - **Conformance.** Strictly conformant to OKF v0.3; permissive per the spec's
-  forgiveness requirement. The required `type` floor (§7.1) and the reserved-file
+  forgiveness requirement. The required `type` (§7.1) and the reserved-file
   rules are enforced; everything else is soft. The spec version is pinned and
   surfaced in `bundle info`.
 - **Configuration.** Layered config (flags > environment > file > defaults) in the
@@ -855,7 +855,7 @@ costs as the viewer grows are recorded in
 
 1. A user can take a directory of notes to a conformant, well-maintained OKF
    bundle—and keep it that way—using only this tool.
-2. `validate` enforces the `type` floor exactly (missing/empty `type` fails;
+2. `validate` enforces the required `type` exactly (missing/empty `type` fails;
    unknown `type` values pass), and never enforces a taxonomy (§7).
 3. `lint` catches real staleness, orphans, contradictions, missing links, and
    semantic near-duplicates that `validate` alone cannot, closing the maintenance

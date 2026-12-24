@@ -120,7 +120,7 @@ func TestValidate_Section4_ValidNonASCIIPasses(t *testing.T) {
 		t.Fatal(err)
 	}
 	if f := Validate(b); len(f) != 0 {
-		t.Errorf("valid non-ASCII must pass the floor; got %v", f)
+		t.Errorf("valid non-ASCII must pass conformance; got %v", f)
 	}
 }
 
@@ -136,7 +136,7 @@ func TestValidate_Section4_NonConceptInvalidUTF8DoesNotFail(t *testing.T) {
 		t.Fatal(err)
 	}
 	if f := Validate(b); len(f) != 0 {
-		t.Errorf("a non-concept must not fail the floor; got %v", f)
+		t.Errorf("a non-concept must not fail conformance; got %v", f)
 	}
 }
 

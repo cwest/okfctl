@@ -37,7 +37,7 @@ func NewNode(root, relPath, typ, title string) (string, error) {
 	return NewNodeFromTemplate(root, relPath, typ, title, Template{})
 }
 
-// NewNodeFromTemplate creates a node conformant to both the spec floor and a
+// NewNodeFromTemplate creates a node conformant to both the spec and a
 // governing type template (PRD §9.3). Beyond the required type + title, it stubs
 // the template's required fields (with a "TODO" placeholder so the node starts
 // free of template drift) and recommended fields (empty), and lays down its
@@ -136,7 +136,7 @@ func RenderNewNode(root, relPath, typ, title string, t Template, body *string) (
 	appendKV("modified", birth)
 	// Stub the template's fields. Required fields get a "TODO" placeholder so the
 	// node starts life free of template drift (PRD §9.3: "conformant to both the spec
-	// floor and the team's convention") while still signalling the author what to
+	// and the team's convention") while still signalling the author what to
 	// fill in; recommended fields are stubbed empty (they are advisory, never
 	// drift). Skip keys already written (type, title).
 	required := map[string]bool{}

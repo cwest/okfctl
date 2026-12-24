@@ -75,11 +75,11 @@ no `--type`. The spec has no list of allowed types. Any name works:
 $ okfctl node new wine/oak --type "Barrel Note" --title Oak --bundle kb
 Created kb/wine/oak.md
 $ okfctl validate kb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
-`validate` checks the bundle against what all OKF bundles have to meet. okfctl
-calls that the **spec floor**. `Barrel Note` is a type no other bundle uses,
+`validate` checks the bundle against what all OKF bundles have to meet. The
+spec calls a bundle that meets it **conformant**. `Barrel Note` is a type no other bundle uses,
 and the bundle still passes.
 
 A Markdown file with no header (or with a header but no `type`) isn't a node.
@@ -117,7 +117,7 @@ Run `xxd -s 27 -l 16 kb/wine/latin1.md` to see the bytes at that offset. The
 usual cause is a file saved as Latin-1 or Windows-1252. Save it as UTF-8.
 
 UTF-8 text, headers that parse, and well-formed `index.md` and `log.md` files
-are the whole floor: the spec's
+are all that conformance asks for: the spec's
 [concept rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#4-concept-documents)
 and
 [conformance rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#111-bundle-conformance)
@@ -228,7 +228,7 @@ moved node's own links stay as written, and after a move to another folder
 
 ## The spec's rules, and your team's rules on top
 
-`validate` checks only the spec floor. A team may want more. Say each playbook
+`validate` checks only spec conformance. A team may want more. Say each playbook
 needs an `owner` and a `## Steps` section. You write that down as a
 **[type template](guides/templates.md)**, an ordinary node whose type is `Type Template`, stored in
 the bundle with your other notes. Templates are okfctl's idea. The spec doesn't
@@ -273,7 +273,7 @@ Now write a playbook by hand that ignores the template:
 ```text
 $ printf -- '---\ntype: Playbook\ntitle: Rollback\n---\n\n# Rollback\n' > kb/runbooks/rollback.md
 $ okfctl validate kb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl validate --templates kb
 warning runbooks/rollback.md: missing required field: owner (template Playbook)
 warning runbooks/rollback.md: missing body section: Steps (template Playbook)
@@ -285,7 +285,7 @@ warning runbooks/rollback.md: missing body section: Steps (template Playbook)
 okfctl: 2 drift warning(s)
 ```
 
-Plain `validate` passes. The spec floor never reads templates, and a header
+Plain `validate` passes. The conformance check never reads templates, and a header
 key the spec doesn't define (`x-acme-owner`, say) never fails it either.
 `--templates` reports what rollback is missing as warnings and still exits 0.
 Add `--strict` and the same warnings exit 1 (the form to use in CI).

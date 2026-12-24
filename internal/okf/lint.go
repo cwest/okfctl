@@ -23,7 +23,7 @@ import (
 )
 
 // LintFinding is one judgment-worthy observation about bundle health. Unlike a
-// validate Finding (a spec-floor violation), a lint finding is curation
+// validate Finding (a conformance violation), a lint finding is curation
 // guidance — never a format failure.
 type LintFinding struct {
 	// Check is the legacy check name. The full set, each with its stable rule

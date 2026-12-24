@@ -88,12 +88,12 @@ func mustSearch(t *testing.T, h http.Handler, target string, wantCode int) searc
 	return got
 }
 
-// TestSearch_DecayFloorDefault_KeepsStrongOldAboveFreshWeak is the card's
-// criterion 1 on the HTTP surface: with half_life set and NO decay_floor param,
-// the endpoint must apply the SAME default floor the CLI applies (0.25), so the
+// TestSearch_MinRecencyWeightDefault_KeepsStrongOldAboveFreshWeak is the card's
+// criterion 1 on the HTTP surface: with half_life set and NO min_recency_weight param,
+// the endpoint must apply the SAME default minimum the CLI applies (0.25), so the
 // strong old match ranks above the weak fresh one and is not crushed to ~0. Today
-// the endpoint leaves DecayFloor at 0 (unbounded), so this fails.
-func TestSearch_DecayFloorDefault_KeepsStrongOldAboveFreshWeak(t *testing.T) {
+// the endpoint leaves MinRecencyWeight at 0 (unbounded), so this fails.
+func TestSearch_MinRecencyWeightDefault_KeepsStrongOldAboveFreshWeak(t *testing.T) {
 	dir := decayBundleDir(t)
 	e := buildIndex(t, dir)
 	h := NewHandler(loadBundle(t, dir), e)
@@ -103,7 +103,7 @@ func TestSearch_DecayFloorDefault_KeepsStrongOldAboveFreshWeak(t *testing.T) {
 		t.Fatalf("want at least 2 results, got %d: %+v", len(got.Results), got.Results)
 	}
 	if got.Results[0].Path != "docs/old-exact.md" {
-		t.Fatalf("default decay floor must keep old-exact.md on top at half_life=90; got order %+v", got.Results)
+		t.Fatalf("default recency-weight minimum must keep old-exact.md on top at half_life=90; got order %+v", got.Results)
 	}
 	// The old match must survive with a real score, not a floored-to-zero ghost.
 	for _, r := range got.Results {
@@ -113,11 +113,11 @@ func TestSearch_DecayFloorDefault_KeepsStrongOldAboveFreshWeak(t *testing.T) {
 	}
 }
 
-// TestSearch_DecayFloorDefault_EquivalentToCLIDefault proves the endpoint's
-// defaulted floor produces the EXACT scores the CLI produces with its default
-// (--decay-floor 0.25). The oracle is cliEquivalent with the shared
-// search.DefaultDecayFloor — one mental model, proven not asserted.
-func TestSearch_DecayFloorDefault_EquivalentToCLIDefault(t *testing.T) {
+// TestSearch_MinRecencyWeightDefault_EquivalentToCLIDefault proves the endpoint's
+// defaulted minimum produces the EXACT scores the CLI produces with its default
+// (--min-recency-weight 0.25). The oracle is cliEquivalent with the shared
+// search.DefaultMinRecencyWeight — one mental model, proven not asserted.
+func TestSearch_MinRecencyWeightDefault_EquivalentToCLIDefault(t *testing.T) {
 	dir := decayBundleDir(t)
 	now := fixedNow(t)
 	e := buildIndex(t, dir)
@@ -127,57 +127,57 @@ func TestSearch_DecayFloorDefault_EquivalentToCLIDefault(t *testing.T) {
 	want := cliEquivalent(t, dir, e, decayReproQuery, 5, search.QueryOptions{
 		Meta: liveMeta(t, dir),
 		Decay: &search.DecayOptions{
-			HalfLifeDays: 90,
-			Now:          now,
-			MinRelevance: 0,
-			DecayFloor:   search.DefaultDecayFloor,
+			HalfLifeDays:     90,
+			Now:              now,
+			MinRelevance:     0,
+			MinRecencyWeight: search.DefaultMinRecencyWeight,
 		},
 	})
 	assertSameRanking(t, got.Results, want)
 }
 
-// TestSearch_DecayFloorZero_RestoresUnboundedDecay is criterion 2: decay_floor=0
+// TestSearch_MinRecencyWeightZero_RestoresUnboundedDecay is criterion 2: min_recency_weight=0
 // opts out to today's unbounded behavior. The weak fresh node overtakes the
-// strong old one exactly as the CLI's --decay-floor 0 does.
-func TestSearch_DecayFloorZero_RestoresUnboundedDecay(t *testing.T) {
+// strong old one exactly as the CLI's --min-recency-weight 0 does.
+func TestSearch_MinRecencyWeightZero_RestoresUnboundedDecay(t *testing.T) {
 	dir := decayBundleDir(t)
 	now := fixedNow(t)
 	e := buildIndex(t, dir)
 	h := NewHandler(loadBundle(t, dir), e)
 
-	got := mustSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&half_life=90&decay_floor=0", http.StatusOK)
+	got := mustSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&half_life=90&min_recency_weight=0", http.StatusOK)
 	if len(got.Results) < 2 || got.Results[0].Path != "docs/fresh-weak.md" {
-		t.Fatalf("decay_floor=0 must restore the unbounded inversion (fresh-weak.md on top); got %+v", got.Results)
+		t.Fatalf("min_recency_weight=0 must restore the unbounded inversion (fresh-weak.md on top); got %+v", got.Results)
 	}
 	want := cliEquivalent(t, dir, e, decayReproQuery, 5, search.QueryOptions{
 		Meta: liveMeta(t, dir),
 		Decay: &search.DecayOptions{
-			HalfLifeDays: 90,
-			Now:          now,
-			MinRelevance: 0,
-			DecayFloor:   0,
+			HalfLifeDays:     90,
+			Now:              now,
+			MinRelevance:     0,
+			MinRecencyWeight: 0,
 		},
 	})
 	assertSameRanking(t, got.Results, want)
 }
 
-// TestSearch_DecayFloorOutOfRange400 is criterion 3: decay_floor outside [0,1]
+// TestSearch_MinRecencyWeightOutOfRange400 is criterion 3: min_recency_weight outside [0,1]
 // is a 400, not a silently-ignored 200. Matches the CLI's #72 wording.
-func TestSearch_DecayFloorOutOfRange400(t *testing.T) {
+func TestSearch_MinRecencyWeightOutOfRange400(t *testing.T) {
 	dir := decayBundleDir(t)
 	e := buildIndex(t, dir)
 	h := NewHandler(loadBundle(t, dir), e)
 
 	for _, v := range []string{"1.5", "-0.1"} {
-		rec := doSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&half_life=90&decay_floor="+v)
+		rec := doSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&half_life=90&min_recency_weight="+v)
 		if rec.Code != http.StatusBadRequest {
-			t.Errorf("decay_floor=%s = %d, want 400 (body=%s)", v, rec.Code, rec.Body.String())
+			t.Errorf("min_recency_weight=%s = %d, want 400 (body=%s)", v, rec.Code, rec.Body.String())
 		}
 	}
 }
 
 // TestSearch_MinRelevanceNegative400 is criterion 3: a negative min_relevance is
-// a 400. min_relevance is a non-negative raw-cosine floor.
+// a 400. min_relevance is a non-negative raw-cosine minimum.
 func TestSearch_MinRelevanceNegative400(t *testing.T) {
 	dir := decayBundleDir(t)
 	e := buildIndex(t, dir)
@@ -210,30 +210,30 @@ func TestSearch_MinRelevanceDropsSubFloor(t *testing.T) {
 	if !haveWeak || weakRaw <= 0 {
 		t.Fatalf("premise broken: fresh-weak raw cosine should be > 0; results=%+v", raw.Results)
 	}
-	// A floor just above the weak node's raw cosine must drop it.
-	floor := weakRaw + (1-weakRaw)/2
-	got := mustSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&min_relevance="+ftoa(floor), http.StatusOK)
+	// A minimum just above the weak node's raw cosine must drop it.
+	minRel := weakRaw + (1-weakRaw)/2
+	got := mustSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&min_relevance="+ftoa(minRel), http.StatusOK)
 	for _, r := range got.Results {
 		if r.Path == "docs/fresh-weak.md" {
-			t.Errorf("min_relevance=%v must drop sub-floor fresh-weak.md; got %+v", floor, got.Results)
+			t.Errorf("min_relevance=%v must drop below-minimum fresh-weak.md; got %+v", minRel, got.Results)
 		}
 	}
 }
 
 // TestSearch_NoHalfLife_ByteIdenticalToToday is the load-bearing NEGATIVE control
 // (criterion 4): with half_life ABSENT, no decay is applied and the response is
-// byte-identical to a plain query — the floor must never engage without decay.
-// Even passing decay_floor without half_life changes nothing.
+// byte-identical to a plain query — the minimum must never engage without decay.
+// Even passing min_recency_weight without half_life changes nothing.
 func TestSearch_NoHalfLife_ByteIdenticalToToday(t *testing.T) {
 	dir := decayBundleDir(t)
 	e := buildIndex(t, dir)
 	h := NewHandler(loadBundle(t, dir), e)
 
 	base := doSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5").Body.String()
-	// A decay_floor with no half_life must be inert.
-	withFloor := doSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&decay_floor=0.9").Body.String()
+	// A min_recency_weight with no half_life must be inert.
+	withFloor := doSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&min_recency_weight=0.9").Body.String()
 	if base != withFloor {
-		t.Errorf("decay_floor with no half_life perturbed the response:\n base:      %s\n withFloor: %s", base, withFloor)
+		t.Errorf("min_recency_weight with no half_life perturbed the response:\n base:      %s\n withFloor: %s", base, withFloor)
 	}
 	// And it must equal the plain-Query oracle (nil Decay, no Meta).
 	want := cliEquivalent(t, dir, e, decayReproQuery, 5, search.QueryOptions{})
@@ -244,28 +244,28 @@ func TestSearch_NoHalfLife_ByteIdenticalToToday(t *testing.T) {
 	assertSameRanking(t, got.Results, want)
 }
 
-// TestSearch_EmptyDecayFloor_TakesDefault is criterion 5: an empty ?decay_floor=
+// TestSearch_EmptyMinRecencyWeight_TakesDefault is criterion 5: an empty ?min_recency_weight=
 // reads as unset and takes the default, the nonEmptyQuery contract. It must equal
-// the defaulted-floor query, NOT the decay_floor=0 unbounded query.
-func TestSearch_EmptyDecayFloor_TakesDefault(t *testing.T) {
+// the defaulted-minimum query, NOT the min_recency_weight=0 unbounded query.
+func TestSearch_EmptyMinRecencyWeight_TakesDefault(t *testing.T) {
 	dir := decayBundleDir(t)
 	fixedNow(t) // pin the clock so both requests decay against the same instant
 	e := buildIndex(t, dir)
 	h := NewHandler(loadBundle(t, dir), e)
 
-	empty := doSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&half_life=90&decay_floor=").Body.String()
+	empty := doSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&half_life=90&min_recency_weight=").Body.String()
 	def := doSearch(t, h, "/api/v1/search?q="+qesc(decayReproQuery)+"&k=5&half_life=90").Body.String()
 	if empty != def {
-		t.Errorf("?decay_floor= (empty) must equal the default; got\n empty: %s\n def:   %s", empty, def)
+		t.Errorf("?min_recency_weight= (empty) must equal the default; got\n empty: %s\n def:   %s", empty, def)
 	}
 }
 
 // TestSearch_EquivalentToCLI_DecayTable is criterion 7 — THE ANTI-DRIFT TEST. It
 // drives the HTTP endpoint and the CLI-equivalent oracle (search.QueryWith) with
-// the SAME query, bundle, index and half_life/decay_floor combinations, and
+// the SAME query, bundle, index and half_life/min_recency_weight combinations, and
 // asserts IDENTICAL score+path+snippet rankings. This is the test that would have
 // caught the original drift and stops the next one. Table-driven over
-// half_life in {0, 30, 90} x decay_floor in {default, 0, 0.5}.
+// half_life in {0, 30, 90} x min_recency_weight in {default, 0, 0.5}.
 func TestSearch_EquivalentToCLI_DecayTable(t *testing.T) {
 	dir := decayBundleDir(t)
 	now := fixedNow(t)
@@ -273,26 +273,26 @@ func TestSearch_EquivalentToCLI_DecayTable(t *testing.T) {
 	h := NewHandler(loadBundle(t, dir), e)
 
 	halfLives := []float64{0, 30, 90}
-	// floorSpec models the two ways a caller reaches a floor: omitting the param
+	// weightSpec models the two ways a caller reaches a minRel: omitting the param
 	// (nil => the shared default) or passing an explicit value.
-	type floorSpec struct {
+	type weightSpec struct {
 		name  string
 		param string  // query param value; "" means omit
-		value float64 // the DecayFloor the oracle should use
+		value float64 // the MinRecencyWeight the oracle should use
 	}
-	floors := []floorSpec{
-		{"default", "", search.DefaultDecayFloor},
+	weights := []weightSpec{
+		{"default", "", search.DefaultMinRecencyWeight},
 		{"zero", "0", 0},
 		{"half", "0.5", 0.5},
 	}
 
 	for _, hl := range halfLives {
-		for _, f := range floors {
-			name := "hl=" + ftoa(hl) + "/floor=" + f.name
+		for _, f := range weights {
+			name := "hl=" + ftoa(hl) + "/weight=" + f.name
 			t.Run(name, func(t *testing.T) {
 				target := "/api/v1/search?q=" + qesc(decayReproQuery) + "&k=5&half_life=" + ftoa(hl)
 				if f.param != "" {
-					target += "&decay_floor=" + f.param
+					target += "&min_recency_weight=" + f.param
 				}
 				got := mustSearch(t, h, target, http.StatusOK)
 
@@ -301,10 +301,10 @@ func TestSearch_EquivalentToCLI_DecayTable(t *testing.T) {
 				if hl > 0 {
 					opts.Meta = liveMeta(t, dir)
 					opts.Decay = &search.DecayOptions{
-						HalfLifeDays: hl,
-						Now:          now,
-						MinRelevance: 0,
-						DecayFloor:   f.value,
+						HalfLifeDays:     hl,
+						Now:              now,
+						MinRelevance:     0,
+						MinRecencyWeight: f.value,
 					}
 				}
 				want := cliEquivalent(t, dir, e, decayReproQuery, 5, opts)
@@ -370,7 +370,7 @@ func copyBundle(t *testing.T, src string) string {
 // TestSearch_EquivalentToCLI_RealCorpus is criterion 8: the cross-surface
 // equivalence harness run against the REAL knowledge base (a copy so no index is
 // written into the source), not only the 3-node fixture. It drives the HTTP
-// endpoint and the CLI-equivalent oracle over the same half_life x decay_floor
+// endpoint and the CLI-equivalent oracle over the same half_life x min_recency_weight
 // table and asserts IDENTICAL rankings on every node. Skipped unless
 // OKFCTL_EVAL_CORPUS points at a bundle dir (the corpus is not vendored), the same
 // guard the retrieval-quality eval uses. Uses the offline hash embedder so no
@@ -402,24 +402,24 @@ func TestSearch_EquivalentToCLI_RealCorpus(t *testing.T) {
 	k := 25
 
 	halfLives := []float64{0, 30, 90}
-	type floorSpec struct {
+	type weightSpec struct {
 		name  string
 		param string
 		value float64
 	}
-	floors := []floorSpec{
-		{"default", "", search.DefaultDecayFloor},
+	weights := []weightSpec{
+		{"default", "", search.DefaultMinRecencyWeight},
 		{"zero", "0", 0},
 		{"half", "0.5", 0.5},
 	}
 
 	for _, hl := range halfLives {
-		for _, f := range floors {
-			name := "hl=" + ftoa(hl) + "/floor=" + f.name
+		for _, f := range weights {
+			name := "hl=" + ftoa(hl) + "/weight=" + f.name
 			t.Run(name, func(t *testing.T) {
 				target := "/api/v1/search?q=" + qesc(q) + "&k=" + ftoa(float64(k)) + "&half_life=" + ftoa(hl)
 				if f.param != "" {
-					target += "&decay_floor=" + f.param
+					target += "&min_recency_weight=" + f.param
 				}
 				got := mustSearch(t, h, target, http.StatusOK)
 
@@ -427,10 +427,10 @@ func TestSearch_EquivalentToCLI_RealCorpus(t *testing.T) {
 				if hl > 0 {
 					opts.Meta = liveMeta(t, dir)
 					opts.Decay = &search.DecayOptions{
-						HalfLifeDays: hl,
-						Now:          now,
-						MinRelevance: 0,
-						DecayFloor:   f.value,
+						HalfLifeDays:     hl,
+						Now:              now,
+						MinRelevance:     0,
+						MinRecencyWeight: f.value,
 					}
 				}
 				want := cliEquivalent(t, dir, e, q, k, opts)

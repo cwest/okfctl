@@ -265,7 +265,7 @@ migrated wine/tannin.md
 hint: after committing, list that commit's SHA in .okf-drift-ignore-revs so strict drift skips the mechanical edits (like git blame --ignore-revs-file).
 bundle valid as v0.3
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl bundle info mykb
 nodes: 2
 reserved: 2

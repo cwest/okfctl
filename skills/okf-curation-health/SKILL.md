@@ -1,6 +1,6 @@
 ---
 name: okf-curation-health
-description: Use when checking an OKF bundle with okfctl. validate checks spec-floor conformance and opt-in type templates; lint reports curation findings (orphans, missing links, broken links and path fields, coverage gaps, type and tag drift, OKF v0.3 §5 frontmatter). Both gate CI.
+description: Use when checking an OKF bundle with okfctl. validate checks OKF spec conformance and opt-in type templates; lint reports curation findings (orphans, missing links, broken links and path fields, coverage gaps, type and tag drift, OKF v0.3 §5 frontmatter). Both gate CI.
 version: 2.0.0
 author: okfctl
 license: Apache-2.0
@@ -28,7 +28,7 @@ $ okfctl node new wine/oak.md --type Concept --title Oak --bundle mykb
 Created mykb/wine/oak.md
 $ echo 'Oak barrels add tannin to red wine.' >> mykb/wine/oak.md
 $ okfctl validate mykb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl lint mykb
 missing-xref: wine/oak.md mentions "Tannin" but does not link to wine/tannin.md
 1 lint finding(s)
@@ -38,7 +38,7 @@ missing-xref: wine/oak.md mentions "Tannin" but does not link to wine/tannin.md
 okfctl: 1 lint finding(s)
 ```
 
-`validate` answers one question (does the bundle meet the OKF spec floor?) and
+`validate` answers one question (does the bundle conform to the OKF spec?) and
 this one does (exit 0). `lint` asks if all the nodes are well curated. It
 found the unlinked mention and still exited 0. Lint is advisory by default.
 Pass `--strict` to turn any finding into exit 1. Neither command edits a file.
@@ -56,9 +56,9 @@ and load no model). The one exception is `lint --semantic`, covered in
 To create or move nodes, use `okf-authoring`. For similarity checks, use
 `okf-semantic-search`.
 
-## validate: the spec floor
+## validate: spec conformance
 
-A floor violation fails with exit 1 on each run, whatever flags you pass.
+A conformance failure exits 1 on each run, whatever flags you pass.
 Frontmatter that doesn't parse is one:
 
 <!-- transcript: exit 1 okfctl validate ./mykb -->
@@ -78,7 +78,7 @@ prints a warning but still exits 0:
 $ printf '# Notes\n\nNot a concept.\n' > mykb/wine/README.md
 $ okfctl validate mykb
 warning wine/README.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ rm mykb/wine/README.md
 ```
 
@@ -108,7 +108,7 @@ okfctl: 2 drift warning(s)
 $ rm mykb/wine/rollback.md mykb/templates/playbook.md
 ```
 
-Templates never change the floor. Leave off `--templates` and a missing `owner`
+Templates never change conformance. Leave off `--templates` and a missing `owner`
 is fine and an unparseable node still fails.
 
 ## lint: curation findings
@@ -240,7 +240,7 @@ Bare `lint` exits 0 even with findings. CI won't fail until you pass
 `--strict`. Unparseable frontmatter, files that aren't valid UTF-8, and
 malformed reserved files show up in
 `validate` output and never in `lint`. Drift from `--templates` is a warning
-(exit 0) until you add `--strict`. A floor violation exits 1 no matter what.
+(exit 0) until you add `--strict`. A conformance failure exits 1 no matter what.
 
 ## Verification Checklist
 

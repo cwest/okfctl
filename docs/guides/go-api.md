@@ -22,7 +22,7 @@ import.
 ## Check a bundle
 
 This program does what `okfctl validate` does. It loads the bundle in the
-directory you give it, prints each spec-floor failure, and exits 1 if there are
+directory you give it, prints each conformance failure, and exits 1 if there are
 any:
 
 ```go

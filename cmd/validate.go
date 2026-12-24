@@ -21,18 +21,23 @@ import (
 	"github.com/spf13/cobra"
 )
 
+// conformantBanner is the line a passing validate prints. OKF v0.3 §11.1
+// names a bundle that meets its rules "conformant"; the line names the spec
+// version okfctl checks against, so it moves with okf.SpecVersion.
+const conformantBanner = "OK: bundle conforms to OKF v" + okf.SpecVersion
+
 func newValidateCmd() *cobra.Command {
 	var templates, strict bool
 	var templatesFrom string
 	var noIgnore *bool
 	c := &cobra.Command{
 		Use:   "validate [bundle-dir]",
-		Short: "Check a bundle against the OKF spec floor, and optionally your team's type templates",
-		Long: "validate checks a bundle against the floor every OKF bundle has to meet. " +
+		Short: "Check that a bundle conforms to the OKF spec, and optionally to your team's type templates",
+		Long: "validate checks a bundle against the rules every conformant OKF bundle has to meet. " +
 			"Every node, index.md and log.md has to be valid UTF-8, and a FAIL names the byte " +
 			"offset of the first bad sequence. " +
 			"Every frontmatter block has to parse as a YAML mapping. Each reserved index.md and " +
-			"log.md has to follow the spec's layout for it. A floor failure prints FAIL and always exits 1.\n\n" +
+			"log.md has to follow the spec's layout for it. A conformance failure prints FAIL and always exits 1.\n\n" +
 			"It never edits a file. A .md file with no frontmatter or no type isn't a concept " +
 			"to the spec. validate warns about it and the run still passes. It also warns " +
 			"about drift: a node whose modified date disagrees with its last git commit (outside " +
@@ -42,7 +47,7 @@ func newValidateCmd() *cobra.Command {
 			"--templates checks each node against your team's type template and " +
 			"reports where a node strays as more drift. The templates can live in another " +
 			"bundle, named by the .okf templates: key or by --templates-from. An " +
-			"unknown type or an extra key never fails the floor.",
+			"unknown type or an extra key never fails conformance.",
 		Example: "  # Check the bundle in the current directory\n" +
 			"  okfctl validate\n\n" +
 			"  # Check a bundle elsewhere\n" +
@@ -101,7 +106,7 @@ func newValidateCmd() *cobra.Command {
 			// the .okf sidecar is a legacy fallback. When both declare a
 			// version and disagree, the index wins and validate warns. This is
 			// advisory like the drift warnings below (fails only under
-			// --strict), never a spec-floor failure.
+			// --strict), never a conformance failure.
 			var versionWarnings int
 			if msg, ok := okf.VersionConflict(b); ok {
 				fmt.Fprintf(out, "warning index.md: %s\n", msg)
@@ -117,7 +122,7 @@ func newValidateCmd() *cobra.Command {
 				fmt.Fprintf(out, "warning %s: %s\n", d.Path, d.Message)
 			}
 
-			// The spec floor is non-negotiable: any floor finding fails.
+			// Conformance (OKF v0.3 §11.1) is non-negotiable: any finding fails.
 			if len(findings) > 0 {
 				return fmt.Errorf("%d conformance finding(s)", len(findings))
 			}
@@ -132,9 +137,9 @@ func newValidateCmd() *cobra.Command {
 				return nil
 			}
 			if templates {
-				fmt.Fprintln(out, "OK: bundle conforms to the OKF spec floor and team templates")
+				fmt.Fprintln(out, conformantBanner+" and team templates")
 			} else {
-				fmt.Fprintln(out, "OK: bundle conforms to the OKF spec floor")
+				fmt.Fprintln(out, conformantBanner)
 			}
 			return nil
 		},

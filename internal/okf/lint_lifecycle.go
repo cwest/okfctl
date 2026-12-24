@@ -57,7 +57,7 @@ func lintStatusLifecycle(b *Bundle) []LintFinding {
 // `okf_version` on the bundle-root index.md (§12): a per-node version invites
 // drift with its own bundle. A resurrected per-node `okf_spec_version` is
 // therefore a curation defect. This is a LINT finding (soft guidance) — §11
-// permits unknown frontmatter keys at the floor, so it is never a validate
+// permits unknown frontmatter keys in a conformant bundle, so it is never a validate
 // rejection. The bundle-level `okf_version` on index.md is the sanctioned marker
 // and is never itself flagged here (index.md is reserved, not a concept node).
 func lintSpecVersion(b *Bundle) []LintFinding {

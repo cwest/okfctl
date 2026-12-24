@@ -22,7 +22,7 @@ import (
 // frontmatterTime reads a frontmatter timestamp value. yaml.v3 parses an
 // RFC3339 scalar into a time.Time, but a quoted or non-standard value stays a
 // string; accept both. Returns ok=false when the value is absent or unparseable
-// (a malformed timestamp is not this check's concern — the floor validator owns
+// (a malformed timestamp is not this check's concern — the minimum validator owns
 // format failures; here it simply means "no reliable modified to compare").
 //
 // It normalizes to UTC: its callers that do duration/day math (freshness,

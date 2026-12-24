@@ -136,7 +136,7 @@ three ways:
 ```text
 $ printf -- '---\ntype: Playbook\ntitle: Cert expiry\n---\n\n# Cert expiry\n\n## Steps\n' > oncall/playbooks/cert-expiry.md
 $ okfctl validate oncall
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 $ okfctl validate --templates oncall
 warning playbooks/cert-expiry.md: missing required field: owner (template Playbook)
 warning playbooks/cert-expiry.md: missing required field: description (template Playbook)
@@ -150,7 +150,7 @@ warning playbooks/cert-expiry.md: missing body section: Trigger (template Playbo
 okfctl: 3 drift warning(s)
 ```
 
-Plain `validate` checks the spec floor and never opens a template. The cert
+Plain `validate` checks spec conformance and never opens a template. The cert
 playbook passes it. With `--templates` you get one line for each thing the
 note lacks, and the command still exits 0. okfctl calls a note that has
 wandered from its template *drift*. Drift is advice until you add `--strict`
@@ -166,14 +166,14 @@ okfctl validate --templates --strict ./oncall
 that disagrees with the note's last git commit fails it too, and so does a
 version in an old `.okf` file that disagrees with `index.md`. The
 [index and freshness guide](index-and-freshness.md) explains those two. A
-spec-floor failure exits 1 even when you leave `--strict` off.
+conformance failure exits 1 even when you leave `--strict` off.
 
 Fill in the gaps and the check comes back clean:
 
 ```text
 $ printf -- '---\ntype: Playbook\ntitle: Cert expiry\nowner: dana\ndescription: Renew a TLS certificate before it lapses.\n---\n\n# Cert expiry\n\n## Trigger\n\n## Steps\n' > oncall/playbooks/cert-expiry.md
 $ okfctl validate --templates --strict oncall
-OK: bundle conforms to the OKF spec floor and team templates
+OK: bundle conforms to OKF v0.3 and team templates
 ```
 
 ## Share one set of templates across bundles
@@ -222,7 +222,7 @@ okfctl: templates reference "../shared" is not a readable bundle directory
 $ okfctl validate --templates vendorkb
 okfctl: templates reference "../shared" is not a readable bundle directory
 $ okfctl validate vendorkb
-OK: bundle conforms to the OKF spec floor
+OK: bundle conforms to OKF v0.3
 ```
 
 ## Limits and edge cases
@@ -240,7 +240,7 @@ Created oncall/reviews/march-outage.md
 $ okfctl template show Postmortem oncall
 okfctl: no template governs type "Postmortem"
 $ okfctl validate --templates oncall
-OK: bundle conforms to the OKF spec floor and team templates
+OK: bundle conforms to OKF v0.3 and team templates
 ```
 
 The type has to match `target_type` letter for letter. Nothing warns you that
@@ -249,7 +249,7 @@ a note typed `playbook` isn't governed by the `Playbook` template:
 ```text
 $ printf -- '---\ntype: playbook\ntitle: DNS\n---\n\n# DNS\n' > oncall/playbooks/dns.md
 $ okfctl validate --templates oncall
-OK: bundle conforms to the OKF spec floor and team templates
+OK: bundle conforms to OKF v0.3 and team templates
 $ rm oncall/playbooks/dns.md
 ```
 

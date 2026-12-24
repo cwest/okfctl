@@ -358,7 +358,7 @@ func applyImport(t *testing.T, src, dest string, opts ImportOptions) *ImportPlan
 	return plan
 }
 
-// The written bundle passes the spec floor (OKF v0.3 §11.1) with no
+// The written bundle passes spec conformance (OKF v0.3 §11.1) with no
 // not-a-concept warnings (§3.2 rule 2), and the source never changes.
 func TestImport_WriteConformsAndSourceUntouched_Section11_1(t *testing.T) {
 	pinImportClock(t)

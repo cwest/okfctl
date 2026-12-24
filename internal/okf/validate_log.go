@@ -40,7 +40,7 @@ const legacyBulletDatePrefixLen = len("- 2006-01-02 ")
 //
 // An empty log, a title-only log, and the `bundle init` scaffold (title +
 // placeholder line) are all well-formed and stay silent, so a fresh bundle never
-// trips the floor. The load-bearing invariant: Validate never rejects a log that
+// fails conformance. The load-bearing invariant: Validate never rejects a log that
 // AppendLog produced.
 func validateReservedLog(path string, n *Node) []Finding {
 	var out []Finding
