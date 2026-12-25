@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-24
+
 ### Added
 
 - `node show --format json` prints one concept node in the `okfctl.dev/v1`
@@ -40,7 +42,10 @@ tagged release, goreleaser generates the release notes from the commit log
   among them. The JSON then carries `total_nodes`, `total_edges`, and
   `truncated`, the neighborhood's size before the cut and whether anything
   was dropped; the other formats print a note on stderr when it was. The
-  three members appear only with `--limit`. There is no default limit. (#359)
+  three members appear only with `--limit`. There is no default limit. The
+  `pkg/okf` `Graph` type gains the same three fields, `TotalNodes`,
+  `TotalEdges`, and `Truncated`, which stay nil unless a limit cut the graph,
+  so `BuildGraph` returns what it did. (#359)
 - The MCP tools take bounded arguments, each the flag of the same name:
   `okf_search` takes `limit`, `neighbors`, and `depth`, and `okf_graph` takes
   `node`, `depth`, and `limit`. Measured as MCP reply lines on a 590-node
@@ -60,7 +65,7 @@ tagged release, goreleaser generates the release notes from the commit log
   a 1,584,467-byte `okf_node` reply. With `limit` 20000 it reads in 38 replies
   of at most 81,126 bytes, and the parts join back into the body byte for byte.
   `limit` bounds the body only: the reply still carries the whole frontmatter
-  twice, which is 15,951 bytes of JSON on that node.
+  twice, which is 15,951 bytes of JSON on that node. (#373)
 
 ### Changed
 
@@ -69,20 +74,24 @@ tagged release, goreleaser generates the release notes from the commit log
   calls such a bundle conformant (OKF v0.3 §11.1); it never says "floor". The
   `--templates` line reads `OK: bundle conforms to OKF v0.3 and team templates`,
   and `bundle import` prints the same line after `validate: `. A script that
-  matches the old text needs the new one.
+  matches the old text needs the new one. (#370)
 - Three flags are renamed so that none says "floor". The old names still work,
   are hidden from `--help`, and print one deprecation line to stderr; stdout
   and the exit code are unchanged, so `--format json` output stays clean:
   - `okfctl eval transparency --grade-vocabulary-floor` is now
     `--min-grade-vocabulary`.
   - `okfctl lint --semantic --isolation-floor` is now `--min-neighbor-score`.
-  - `okfctl-search --decay-floor` is now `--min-recency-weight`.
+  - `okfctl-search --decay-floor` is now `--min-recency-weight`. (#370)
 - `/api/v1/search` and `okf_semantic_search` take `min_recency_weight` in
   place of `decay_floor`. The old name still works and answers byte for byte
   what the new one does; when a request sends both, the new one wins. The
   range error now names `min_recency_weight`. `okf_semantic_search` prints a
   deprecation note to stderr when it gets `decay_floor`. Response bodies are
-  unchanged, so the schema stays `okfctl.dev/v1`.
+  unchanged, so the schema stays `okfctl.dev/v1`. (#370)
+- Usage output shows every boolean flag as `--flag[=true|false]`, and a bad
+  boolean value now fails with "must be true or false" in place of the
+  `strconv.ParseBool` message. Both come from `spf13/pflag` 1.1.0, which adds,
+  removes, and renames no flag and changes no default. (#366)
 - `node show` now writes the same stderr notes as the other commands that
   load a bundle: the vendored or derived directories it skipped, and the
   symlinks that resolve outside the bundle root that it did not read. It
@@ -108,11 +117,29 @@ tagged release, goreleaser generates the release notes from the commit log
   `okf_stats` already did, so a long-running `okfctl-api` agrees with
   `okfctl index check` after the bundle changes. (#360)
 
+### Deprecated
+
+Each of these still works in 0.19.0 and answers as its replacement does.
+
+- The flags `--grade-vocabulary-floor` (`eval transparency`),
+  `--isolation-floor` (`lint --semantic`), and `--decay-floor`
+  (`okfctl-search`). Use `--min-grade-vocabulary`, `--min-neighbor-score`, and
+  `--min-recency-weight`. Each old name is hidden from `--help` and prints a
+  deprecation line to stderr. (#370)
+- The `decay_floor` parameter of `/api/v1/search` and `okf_semantic_search`.
+  Use `min_recency_weight`. (#370)
+- The `index_healthy` field of `okf_stats` and `GET /api/v1/stats`. Read
+  `index_current` for `index.md`, or `semantic_index_present` for the
+  semantic index. It stays for one release. (#360)
+
 ### Documentation
 
 - The README, guides, command reference, shipped skills, Go package docs,
   and okfctl.dev say "conformant" or "minimum" where they said "floor". The
   prose gate fails on the word in shipped copy, and now scans the skills too.
+  (#370)
+- The install page shows install runs recorded against the published
+  v0.18.0. (#357)
 
 ### Build
 
@@ -120,6 +147,14 @@ tagged release, goreleaser generates the release notes from the commit log
   starts with `<<<<<<< ` or `>>>>>>> `, or is exactly `=======`. A rebase that
   leaves a marker behind now goes red in `build-test` instead of reaching
   review green. A marker indented or mentioned mid-line does not trip it.
+  (#372)
+- `spf13/pflag` was bumped from 1.0.9 to 1.1.0 (see Changed). CI's
+  `golangci-lint-action` (10.0.0), `upload-pages-artifact` (5.0.1), and
+  `codeql-action` (4.39.7) and the site's `astro` (7.5.2) were bumped, and the
+  site pins `css-select` 7.0.0, `domutils` 4.1.2, `css-what` 8.1.0, and
+  `postcss-selector-parser` 6.1.6 to clear 10 security alerts. Of these, only
+  the pflag bump changes the `okfctl` binary. (#362, #363, #364, #365, #366,
+  #367)
 
 ## [0.18.0] - 2026-12-21
 
@@ -1443,7 +1478,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/cwest/okfctl/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/cwest/okfctl/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/cwest/okfctl/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/cwest/okfctl/compare/v0.15.1...v0.16.0
