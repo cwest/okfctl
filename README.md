@@ -239,11 +239,12 @@ example of an agent using one to check a bundle.
 A client whose only way to reach a tool is the
 [Model Context Protocol](https://modelcontextprotocol.io) can start
 `okfctl mcp serve <bundle-dir>` as a command and talk to it over stdio. It's a
-read-only server: its tools search the bundle, read the link graph, list lint
-findings with rule IDs, and report corpus stats, each answering exactly what
-the matching okfctl command prints. Add `--embedder` to offer semantic search
-over the index `okfctl-search` builds. The [MCP guide](docs/guides/mcp.md)
-shows a client config entry and a real session.
+read-only server: its tools search the bundle, read a node, read the link
+graph, list lint findings with rule IDs, and report corpus stats, each
+answering exactly what the matching okfctl command prints. Add `--embedder` to
+offer semantic search over the index `okfctl-search` builds. The
+[MCP guide](docs/guides/mcp.md) shows a client config entry, a real session,
+and the arguments that keep a reply small.
 
 ## Use okfctl from Go
 

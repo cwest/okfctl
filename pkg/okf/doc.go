@@ -31,8 +31,8 @@
 // # Stability
 //
 // okfctl is at v0, and this package follows its release tags. Within a v0
-// minor series (v0.18.x), nothing exported here changes. A later minor
-// release (v0.19.0) may add functions, types, fields, and methods. It may
+// minor series (v0.19.x), nothing exported here changes. A later minor
+// release (v0.20.0) may add functions, types, fields, and methods. It may
 // remove or change one only after a release in which it was marked
 // Deprecated, and its notes say so. The committed file pkg/okf/api.txt lists
 // the whole exported surface, down to each field of each type, and the
