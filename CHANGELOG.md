@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-25
+
 ### Fixed
 
 - `okfctl serve` keeps the graph on screen. On a bundle with a heavily linked
@@ -21,7 +23,7 @@ tagged release, goreleaser generates the release notes from the commit log
   repulsion, caps how far a node moves in one frame, and cools to a stop
   in 300 frames, after which the page redraws only on a hover, a click, a
   resize, or a filter change. The view scales to fit every visible node, and
-  the start is the same on every load.
+  the start is the same on every load. (#376)
 
 ## [0.19.0] - 2026-12-24
 
@@ -1490,7 +1492,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/cwest/okfctl/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/cwest/okfctl/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/cwest/okfctl/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/cwest/okfctl/compare/v0.16.0...v0.17.0
