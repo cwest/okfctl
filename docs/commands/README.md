@@ -808,7 +808,8 @@ It offers these tools, each answering exactly what the matching command prints f
     okf_graph            okfctl graph export --format json, with node, depth,
                          and limit
     okf_lint             okfctl lint --format json
-    okf_node             okfctl node show --format json, with path
+    okf_node             okfctl node show --format json, with path, offset,
+                         and limit
     okf_search           okfctl search --format json, with query, field, limit,
                          neighbors, and depth
     okf_stats            GET /api/v1/stats from okfctl-api
@@ -1265,6 +1266,8 @@ show prints a node's path and type, then its Markdown body, from the bundle `--b
 
 show never writes. Any path that isn't a concept node exits 1 with "node not found", index.md and log.md included. The spec says neither is ever a concept (the two files every bundle reserves). A path outside the bundle root exits 1 without reading anything: an absolute path, one whose .. climbs out of the root, or one through a symlink that leads out of it.
 
+`--limit` N prints at most N bytes of the body, and `--offset` O starts it O bytes in, so a large node can be read a part at a time. A cut never splits a UTF-8 character. The path, type, and frontmatter always print whole. With `--format` json, data then also carries body_bytes (the whole body's size), truncated, and, when more remains, next_offset, the `--offset` for the next part. In text a note on stderr names that offset. With neither flag (or both 0) show prints the whole body, as it always has.
+
 The guide at https://okfctl.dev/guides/inspect-and-repair/ walks through show, list, refresh, and promote.
 
 ```
@@ -1296,7 +1299,9 @@ Flags:
 ```
       --bundle string            bundle directory to operate on (default ".")
       --format string            output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --limit int                print at most this many bytes of the body (0: all); --format json adds body_bytes, truncated, and next_offset
       --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --offset int               start the body this many bytes in (a next_offset okfctl printed)
 ```
 
 

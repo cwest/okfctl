@@ -294,7 +294,8 @@ sized for a subprocess with one client. EOF on stdin exits 0.
   `--embedder` and six with it.
   No other decision changes.
 - **2026-12-24, bounded replies (issue
-  [#359](https://github.com/cwest/okfctl/issues/359)).** Described below.
+  [#359](https://github.com/cwest/okfctl/issues/359)), `okf_node` included.**
+  Described below.
 
 ### Bounded replies (2026-12-24)
 
@@ -311,6 +312,7 @@ parity rule above holds unchanged:
 | `okf_search` | `neighbors` (string), `depth` (integer) | `search --neighbors P --depth N` |
 | `okf_graph` | `node` (string), `depth` (integer) | `graph export --node P --depth N` (new): `okf.ScopedGraph`, the node, every concept within N links either way, and the edges among them |
 | `okf_graph` | `limit` (integer) | `graph export --node P --limit N` (new): `okf.LimitedScopedGraph`, at most N nodes of the neighborhood, the node first and then the nearest by depth and path, the edges among them, and `total_nodes`, `total_edges`, and `truncated` |
+| `okf_node` | `offset`, `limit` (integers) | `node show --offset O --limit N` (new): at most N body bytes from byte O, cut on a UTF-8 boundary, and `body_bytes`, `truncated`, and, when bytes remain, `next_offset` in `data`; the frontmatter always returns whole |
 
 A neighborhood alone does not bound a reply: on the same corpus a depth-1
 `okf_graph` reply line with `node` alone measured a median of 36 KB and a
@@ -335,3 +337,20 @@ own error. For that reason the new integer arguments declare no `default` or
 would answer with a schema message instead of the command's error. Neither
 tool has a default limit or scope, so a call without the new arguments
 returns exactly what it returned before.
+
+`okf_node` came after issue #359 was filed and returned the whole body with no
+limit. On the same corpus `ecosystem-watch/release-watch.md` is 772,109 bytes
+on disk and its reply line was 1,584,467 bytes. Its row above follows the same
+rules: `offset` and `limit` are the flags of the same name, with no default or
+minimum, and `body_bytes`, `truncated`, and `next_offset` are optional members
+of the `node show` schema (additive under ADR 0007), present only with either
+flag. A default for MCP alone would make `okf_node` answer something
+`node show --format json` doesn't print, which breaks decision 5, and a default
+on the command would change its output. Without the arguments every reply is
+byte-identical to before (590/590 nodes on the corpus). With `limit` 20000 the
+same node reads in 38 replies of at most 81,126 bytes. `limit` bounds the body,
+not the reply: the reply cannot drop below about twice the frontmatter
+(40,114 bytes at `limit` 1 on that node), since the frontmatter always returns
+whole. The `okf_node` row reads: arguments `path` (required), `offset`,
+`limit`; equal to `okfctl node show --format json [--offset O] [--limit L]
+--bundle <dir> -- <path>`.

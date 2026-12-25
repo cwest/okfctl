@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/okf"
@@ -37,12 +38,86 @@ type nodeShowData struct {
 	// consumer rules for absent, empty, and single-item values.
 	Frontmatter map[string]any `json:"frontmatter"`
 	// Body is the Markdown after the frontmatter block, exactly as written.
+	// With --offset or --limit it is the requested slice of that Markdown.
 	Body string `json:"body"`
+	// BodyBytes is the whole body's length in bytes. Present only when
+	// --offset or --limit was given.
+	BodyBytes *int `json:"body_bytes,omitempty"`
+	// Truncated is true when bytes of the body remain after this slice.
+	// Present only when --offset or --limit was given.
+	Truncated *bool `json:"truncated,omitempty"`
+	// NextOffset is the --offset that reads the next slice. Present only
+	// when Truncated is true.
+	NextOffset *int `json:"next_offset,omitempty"`
 }
 
 // nodeShowPayload builds the data member for one loaded node.
 func nodeShowPayload(n *okf.Node) nodeShowData {
 	return nodeShowData{Path: n.Path, Type: n.Type(), Frontmatter: frontmatterJSON(n.Frontmatter), Body: n.Body}
+}
+
+// sliceBody cuts d.Body to the slice that starts offset bytes in and holds
+// at most limit bytes (0: the rest of the body), and fills in the paging
+// fields. With offset and limit both 0 it leaves d alone, so output without
+// the flags is what it was before they existed.
+//
+// The cut never splits a UTF-8 character: the slice ends on the last
+// character boundary within limit bytes, and holds at least one whole
+// character when any remain, so paging always moves forward. An offset past
+// the end or inside a character is a usage error; checkBodyWindow refuses
+// negative values before the bundle is read.
+func sliceBody(d *nodeShowData, offset, limit int) error {
+	if offset == 0 && limit == 0 {
+		return nil
+	}
+	body := d.Body
+	if offset > len(body) {
+		return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--offset must be from 0 to the body's %d bytes, not %d", len(body), offset))
+	}
+	if !charBoundary(body, offset) {
+		return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--offset %d falls inside a UTF-8 character; use the next_offset okfctl printed", offset))
+	}
+	end := len(body)
+	if limit > 0 {
+		end = offset
+		for end < len(body) {
+			_, size := utf8.DecodeRuneInString(body[end:])
+			if end > offset && end+size-offset > limit {
+				break
+			}
+			end += size
+		}
+	}
+	total, cut := len(body), end < len(body)
+	d.Body, d.BodyBytes, d.Truncated = body[offset:end], &total, &cut
+	if cut {
+		d.NextOffset = &end
+	}
+	return nil
+}
+
+// checkBodyWindow refuses a negative --offset or --limit before anything is
+// read.
+func checkBodyWindow(offset, limit int) error {
+	if limit < 0 {
+		return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--limit must be 0 (the rest of the body) or more, not %d", limit))
+	}
+	if offset < 0 {
+		return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--offset must be 0 or more, not %d", offset))
+	}
+	return nil
+}
+
+// charBoundary reports whether byte offset p of s starts a character, as
+// utf8.DecodeRuneInString steps through s (an invalid byte is a character
+// of its own).
+func charBoundary(s string, p int) bool {
+	i := 0
+	for i < p {
+		_, size := utf8.DecodeRuneInString(s[i:])
+		i += size
+	}
+	return i == p
 }
 
 // resolveNodeArg turns a node argument into a bundle-relative key, or refuses
