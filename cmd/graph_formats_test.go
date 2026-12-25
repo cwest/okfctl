@@ -389,11 +389,12 @@ func TestGraphExport_JSONAndDOTUnchanged(t *testing.T) {
 	}
 }
 
-// Negative control: serve delivers exactly what v0.17.0 delivered. The page
-// hash is the v0.17.0 embedded asset's; the exports patch a copy at export
-// time and never the asset serve writes.
-func TestServeHandler_ByteIdenticalToV0_17_0(t *testing.T) {
-	const v0170PageSHA256 = "9d6ee6393bddb72508962bbebc277caeacd9675ce67b866576bf417003098386"
+// Negative control: serve delivers exactly the pinned page. The exports patch
+// a copy at export time and never the asset serve writes, so this hash moves
+// only when a change edits assets/index.html on purpose. It was the v0.17.0
+// page until the layout fix that keeps a heavily linked graph on screen.
+func TestServeHandler_ByteIdenticalToPinnedPage(t *testing.T) {
+	const pinnedPageSHA256 = "7c65589b9b21ce4eb56dc5e6a9c62504d8c176f91911da553b26e1833c07ccf0"
 	dir := writeGraphFixture(t)
 	b, err := okf.Load(dir)
 	if err != nil {
@@ -404,8 +405,8 @@ func TestServeHandler_ByteIdenticalToV0_17_0(t *testing.T) {
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	sum := sha256.Sum256(rec.Body.Bytes())
-	if got := hex.EncodeToString(sum[:]); got != v0170PageSHA256 {
-		t.Errorf("serve / sha256 = %s, want the v0.17.0 page %s", got, v0170PageSHA256)
+	if got := hex.EncodeToString(sum[:]); got != pinnedPageSHA256 {
+		t.Errorf("serve / sha256 = %s, want the pinned page %s", got, pinnedPageSHA256)
 	}
 	if ct := rec.Header().Get("Content-Type"); ct != "text/html; charset=utf-8" {
 		t.Errorf("serve / Content-Type = %q", ct)

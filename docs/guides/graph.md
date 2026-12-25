@@ -61,8 +61,9 @@ okfctl serve: http://127.0.0.1:8080 (Ctrl-C to stop)
 The count in the top bar reads `4 nodes · 3 edges`. Each note is a dot with
 its `title` beside it (or its file name, if it has no title), and a dashed pink
 ring marks an orphan. The layout pushes dots apart and pulls linked ones
-close from a random start, and the picture comes out a little different
-every time you load it.
+close, then slows to a stop within a few seconds and scales the drawing to
+fit the window. It starts from the same place every time, so the same
+bundle draws the same picture on every load.
 
 Click a dot to open a panel on the right. It shows the note's path, its type,
 its folder, the word *orphan* when that applies, and two lists (the notes it

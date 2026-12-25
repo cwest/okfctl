@@ -56,7 +56,7 @@ function resize() {
   canvas.height = window.innerHeight - 44;
   canvas.style.marginTop = '44px';
 }
-window.addEventListener('resize', resize);
+window.addEventListener('resize', () => { resize(); schedule(); });
 resize();
 
 function visible(n) {
@@ -64,89 +64,190 @@ function visible(n) {
          (!filterHood || n.neighborhood === filterHood);
 }
 
-function initSim() {
-  sim = G.nodes.map((n, i) => ({
-    node: n,
-    x: canvas.width / 2 + Math.cos(i) * 120 + (Math.random() - 0.5) * 40,
-    y: canvas.height / 2 + Math.sin(i) * 120 + (Math.random() - 0.5) * 40,
-    vx: 0, vy: 0,
-  }));
-  byPath = {};
+// layout:begin
+// createLayout holds the force layout in layout coordinates centred on 0,0.
+// It touches no DOM, so the Go tests run this block under node as-is.
+//
+// It stays stable on any graph shape, including a hub with 1,000+ links:
+//   - each link's pull is scaled by 1/min(degree) and split between its two
+//     ends by degree, so a hub is not yanked by the sum of all its links;
+//   - repulsion uses a minimum distance, so overlapping nodes cannot produce
+//     an unbounded push;
+//   - a node moves at most MAX_MOVE per step;
+//   - every force is scaled by alpha, which cools to ALPHA_MIN, and then
+//     step() stops moving anything and returns false.
+function createLayout(nodes, edges, opts) {
+  nodes = nodes || [];
+  edges = edges || [];
+  const visible = (opts && opts.visible) || (() => true);
+  const LINK_DIST = 40, CHARGE = 60, MIN_DIST = 8, GRAVITY = 0.04;
+  const DECAY = 0.6, MAX_MOVE = 25, ALPHA_MIN = 0.001;
+  const ALPHA_DECAY = 1 - Math.pow(ALPHA_MIN, 1 / 300);
+
+  // Deterministic start: a sunflower spiral, so no two nodes coincide.
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const sim = nodes.map((n, i) => {
+    const r = 10 * Math.sqrt(i + 0.5), a = i * golden;
+    return { node: n, x: r * Math.cos(a), y: r * Math.sin(a), vx: 0, vy: 0 };
+  });
+  const byPath = {};
   sim.forEach(s => byPath[s.node.path] = s);
+
+  // Links between two distinct, known nodes, with each end's degree.
+  const links = [];
+  const deg = new Map();
+  for (const e of edges) {
+    const a = byPath[e.from], b = byPath[e.to];
+    if (!a || !b || a === b) continue;
+    links.push([a, b]);
+    deg.set(a, (deg.get(a) || 0) + 1);
+    deg.set(b, (deg.get(b) || 0) + 1);
+  }
+
+  let alpha = 1;
+
+  function step() {
+    if (alpha < ALPHA_MIN) return false;
+    const vis = sim.filter(s => visible(s.node));
+
+    for (const [a, b] of links) {
+      if (!visible(a.node) || !visible(b.node)) continue;
+      let dx = b.x + b.vx - a.x - a.vx, dy = b.y + b.vy - a.y - a.vy;
+      const d = Math.max(Math.hypot(dx, dy), MIN_DIST / 4);
+      const da = deg.get(a), db = deg.get(b);
+      const l = (d - LINK_DIST) / d * alpha / Math.min(da, db);
+      const bias = da / (da + db);
+      dx *= l; dy *= l;
+      b.vx -= dx * bias; b.vy -= dy * bias;
+      a.vx += dx * (1 - bias); a.vy += dy * (1 - bias);
+    }
+
+    for (let i = 0; i < vis.length; i++) {
+      const a = vis[i];
+      for (let j = i + 1; j < vis.length; j++) {
+        const b = vis[j];
+        let dx = a.x - b.x, dy = a.y - b.y;
+        let d2 = dx * dx + dy * dy;
+        if (d2 === 0) { dx = (i - j) * 0.01; dy = 0.01; d2 = dx * dx + dy * dy; }
+        const d = Math.sqrt(d2), dd = Math.max(d, MIN_DIST);
+        const f = CHARGE * alpha / (dd * dd);
+        const fx = dx / d * f, fy = dy / d * f;
+        a.vx += fx; a.vy += fy;
+        b.vx -= fx; b.vy -= fy;
+      }
+      a.vx -= a.x * GRAVITY * alpha;
+      a.vy -= a.y * GRAVITY * alpha;
+    }
+
+    for (const s of vis) {
+      s.vx *= DECAY; s.vy *= DECAY;
+      const v = Math.hypot(s.vx, s.vy);
+      if (v > MAX_MOVE) { s.vx *= MAX_MOVE / v; s.vy *= MAX_MOVE / v; }
+      s.x += s.vx; s.y += s.vy;
+    }
+
+    alpha -= alpha * ALPHA_DECAY;
+    if (alpha < ALPHA_MIN) {
+      for (const s of sim) { s.vx = 0; s.vy = 0; }
+      return false;
+    }
+    return true;
+  }
+
+  // reheat restarts a cooled layout, for example after a filter change.
+  function reheat(a) { alpha = Math.max(alpha, a || 0.3); }
+
+  // fit returns the scale and offset that put every visible node inside a
+  // w x h canvas with a margin: screen = layout * k + t.
+  function fit(w, h) {
+    const PAD = 30;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const s of sim) {
+      if (!visible(s.node)) continue;
+      x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x);
+      y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+    }
+    if (x0 > x1) return { k: 1, tx: w / 2, ty: h / 2 };
+    const bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
+    const k = Math.min(Math.max(w - 2 * PAD, 1) / bw, Math.max(h - 2 * PAD, 1) / bh, 2);
+    return { k, tx: w / 2 - (x0 + x1) / 2 * k, ty: h / 2 - (y0 + y1) / 2 * k };
+  }
+
+  return { sim, byPath, step, fit, reheat, running: () => alpha >= ALPHA_MIN };
+}
+// layout:end
+
+let layout = null;
+let view = { k: 1, tx: 0, ty: 0 };
+let frame = 0;
+
+function initSim() {
+  layout = createLayout(G.nodes, G.edges, { visible: n => visible(n) });
+  sim = layout.sim;
+  byPath = layout.byPath;
 }
 
-function step() {
-  const k = 0.01, rep = 2400, cx = canvas.width / 2, cy = canvas.height / 2;
-  for (let i = 0; i < sim.length; i++) {
-    const a = sim[i];
-    if (!visible(a.node)) continue;
-    a.vx += (cx - a.x) * k * 0.06;
-    a.vy += (cy - a.y) * k * 0.06;
-    for (let j = 0; j < sim.length; j++) {
-      if (i === j) continue;
-      const b = sim[j];
-      if (!visible(b.node)) continue;
-      let dx = a.x - b.x, dy = a.y - b.y;
-      let d2 = dx * dx + dy * dy || 1;
-      const f = rep / d2;
-      a.vx += dx / Math.sqrt(d2) * f;
-      a.vy += dy / Math.sqrt(d2) * f;
-    }
-  }
-  for (const e of G.edges) {
-    const a = byPath[e.from], b = byPath[e.to];
-    if (!a || !b || !visible(a.node) || !visible(b.node)) continue;
-    let dx = b.x - a.x, dy = b.y - a.y;
-    a.vx += dx * k; a.vy += dy * k;
-    b.vx -= dx * k; b.vy -= dy * k;
-  }
-  for (const s of sim) {
-    s.vx *= 0.85; s.vy *= 0.85;
-    s.x += s.vx; s.y += s.vy;
-  }
+// schedule asks for one frame. A frame steps the layout only while it is
+// still cooling; once it rests, frames come only from interaction.
+function schedule() { if (!frame) frame = requestAnimationFrame(tick); }
+
+function tick() {
+  frame = 0;
+  if (!layout) return;
+  const running = layout.step();
+  view = layout.fit(canvas.width, canvas.height);
+  draw();
+  if (running) schedule();
 }
+
+// sx and sy map a node's layout position to the screen. Only positions are
+// scaled; dots and labels keep their pixel size at any zoom.
+function sx(s) { return s.x * view.k + view.tx; }
+function sy(s) { return s.y * view.k + view.ty; }
 
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.strokeStyle = '#45475a';
   ctx.lineWidth = 1;
+  ctx.beginPath();
   for (const e of G.edges) {
     const a = byPath[e.from], b = byPath[e.to];
     if (!a || !b || !visible(a.node) || !visible(b.node)) continue;
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+    ctx.moveTo(sx(a), sy(a)); ctx.lineTo(sx(b), sy(b));
   }
+  ctx.stroke();
   for (const s of sim) {
     if (!visible(s.node)) continue;
-    const r = 7;
-    ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
+    const r = 7, x = sx(s), y = sy(s);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fillStyle = s === selected ? '#f9e2af' : (s === hover ? '#89b4fa' : '#a6e3a1');
     ctx.fill();
     if (s.node.orphan) { ctx.strokeStyle = '#f38ba8'; ctx.setLineDash([3, 2]);
       ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); }
     ctx.fillStyle = '#cdd6f4'; ctx.font = '11px sans-serif';
-    ctx.fillText(s.node.title, s.x + 10, s.y + 4);
+    ctx.fillText(s.node.title, x + 10, y + 4);
   }
 }
-
-function loop() { step(); draw(); requestAnimationFrame(loop); }
 
 function nodeAt(mx, my) {
   for (const s of sim) {
     if (!visible(s.node)) continue;
-    if ((s.x - mx) ** 2 + (s.y - my) ** 2 < 100) return s;
+    if ((sx(s) - mx) ** 2 + (sy(s) - my) ** 2 < 100) return s;
   }
   return null;
 }
 
 canvas.addEventListener('mousemove', e => {
-  hover = nodeAt(e.clientX, e.clientY - 44);
-  canvas.style.cursor = hover ? 'pointer' : 'default';
+  const h = nodeAt(e.clientX, e.clientY - 44);
+  canvas.style.cursor = h ? 'pointer' : 'default';
+  if (h !== hover) { hover = h; schedule(); }
 });
 
 canvas.addEventListener('click', e => {
   const s = nodeAt(e.clientX, e.clientY - 44);
   if (!s) return;
   selected = s;
+  schedule();
   const n = s.node;
   const outs = G.edges.filter(x => x.from === n.path).map(x => x.to);
   const ins = G.edges.filter(x => x.to === n.path).map(x => x.from);
@@ -166,6 +267,7 @@ canvas.addEventListener('click', e => {
 document.getElementById('pClose').onclick = () => {
   document.getElementById('panel').classList.remove('open');
   selected = null;
+  schedule();
 };
 
 function esc(s) { return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
@@ -176,9 +278,13 @@ function populateFilters() {
   const ft = document.getElementById('fType'), fh = document.getElementById('fHood');
   types.forEach(t => ft.add(new Option(t, t)));
   hoods.forEach(h => fh.add(new Option(h, h)));
-  ft.onchange = () => filterType = ft.value;
-  fh.onchange = () => filterHood = fh.value;
+  ft.onchange = () => { filterType = ft.value; refilter(); };
+  fh.onchange = () => { filterHood = fh.value; refilter(); };
 }
+
+// refilter warms the layout back up so the remaining nodes spread out, and
+// refits the view to them.
+function refilter() { if (layout) layout.reheat(0.3); schedule(); }
 
 fetch('/graph.json').then(r => r.json()).then(data => {
   G = data;
@@ -186,7 +292,7 @@ fetch('/graph.json').then(r => r.json()).then(data => {
     G.nodes.length + ' nodes · ' + G.edges.length + ' edges';
   populateFilters();
   initSim();
-  loop();
+  schedule();
 });
 </script>
 </body>
