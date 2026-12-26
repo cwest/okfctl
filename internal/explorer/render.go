@@ -39,7 +39,8 @@ func NodeHref(path string) string { return "#node=" + url.PathEscape(path) }
 //
 //   - Raw HTML in the body is never passed through: goldmark's safe mode
 //     drops HTML blocks and inline tags, and text in code renders escaped.
-//   - A link is resolved with Bundle.ResolveLink, the §6 resolver the graph's
+//   - A link (inline, reference, or autolink, including a GFM bare URL) is
+//     resolved with Bundle.ResolveLink, the §6 resolver the graph's
 //     link edges come from (strict v0.3 §6.1 for body links under every
 //     declared version, per §12.1), from the file fromFile. A link to a
 //     concept gets NodeHref and a data-node attribute naming the concept; an
@@ -79,6 +80,24 @@ type linkRenderer struct {
 func (r *linkRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(ast.KindLink, r.renderLink)
 	reg.Register(ast.KindImage, r.renderImage)
+	reg.Register(ast.KindAutoLink, r.renderAutoLink)
+}
+
+// renderAutoLink sends an autolink (`<https://…>`, `<who@host>`, or a GFM bare
+// URL or address) through linkTags, so it is resolved and rewritten exactly
+// like an inline link with the same destination.
+func (r *linkRenderer) renderAutoLink(w util.BufWriter, source []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	n := node.(*ast.AutoLink)
+	dest := string(n.URL(source))
+	if n.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(strings.ToLower(dest), "mailto:") {
+		dest = "mailto:" + dest
+	}
+	open, closeTag := r.linkTags(dest, nil)
+	_, _ = w.WriteString(open + esc(string(n.Label(source))) + closeTag)
+	return ast.WalkSkipChildren, nil
 }
 
 func (r *linkRenderer) renderLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {

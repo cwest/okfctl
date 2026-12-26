@@ -30,13 +30,11 @@ import (
 	"strings"
 )
 
-// Cache-Control values. NoCache makes a client revalidate on every use, which
-// with an ETag is a cheap 304; Immutable lets a client keep the bytes for a
-// year without asking.
-const (
-	NoCache   = "no-cache"
-	Immutable = "public, max-age=31536000, immutable"
-)
+// NoCache is the Cache-Control value for every route serve has: the client
+// revalidates on each use, which with an ETag is a cheap 304. serve has no
+// fingerprinted asset URL, so no route may tell a client to keep its bytes
+// without asking; a new page would never reach a browser holding the old one.
+const NoCache = "no-cache"
 
 // representation is one encoding of an Asset's content.
 type representation struct {

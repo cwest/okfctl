@@ -134,3 +134,33 @@ func TestRenderBody_GFMExtensions(t *testing.T) {
 		t.Errorf("targets %v", targets)
 	}
 }
+
+// Autolinks (`<https://…>`, `<x@y>`) and GFM bare URLs go through the same
+// link path as inline links: an absolute URL opens with no referrer, a
+// script URL is not linked, and none of them is a concept edge.
+func TestRenderBody_AutoLinksUseResolver(t *testing.T) {
+	b := writeBundle(t, map[string]string{
+		"index.md": "# KB\n",
+		"wine/auto.md": node("Auto", "Angle <https://angle.example/x?a=1&b=2>, bare https://bare.example/y and www.www.example/z, "+
+			"mail <who@mail.example>, bare mail me@bare.example, script <javascript:alert(1)>.\n"),
+	})
+	out, targets := RenderBody(b, "wine/auto.md", b.Nodes["wine/auto.md"].Body)
+	if len(targets) != 0 {
+		t.Errorf("autolinks produced concept targets %v", targets)
+	}
+	for _, want := range []string{
+		`<a href="https://angle.example/x?a=1&amp;b=2" rel="noopener noreferrer">https://angle.example/x?a=1&amp;b=2</a>`,
+		`<a href="https://bare.example/y" rel="noopener noreferrer">https://bare.example/y</a>`,
+		`<a href="http://www.www.example/z" rel="noopener noreferrer">www.www.example/z</a>`,
+		`<a href="mailto:who@mail.example" rel="noopener noreferrer">who@mail.example</a>`,
+		`<a href="mailto:me@bare.example" rel="noopener noreferrer">me@bare.example</a>`,
+		`<span class="okf-unresolved" title="javascript:alert(1)">javascript:alert(1)</span>`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %s in:\n%s", want, out)
+		}
+	}
+	if strings.Contains(strings.ToLower(out), `href="javascript`) || strings.Contains(out, `href=""`) {
+		t.Errorf("script autolink linked:\n%s", out)
+	}
+}

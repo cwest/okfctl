@@ -24,8 +24,9 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ### Changed
 
-- `okfctl serve` builds its answers once at startup instead of on every
-  request. Every route now gzips for a client that accepts it and carries an
+- `okfctl serve` builds the page, `/graph.json`, and `/api/graph` once at
+  startup instead of on every request. It renders each note on its first
+  request and keeps the result; a search runs per request. Every route now gzips for a client that accepts it and carries an
   `ETag`, so a reload with nothing new is a 304. `/graph.json` and `/` send the
   same bytes as before. Gzipped, `/graph.json` goes from 1,771,801 bytes on the
   wire to 126,124.

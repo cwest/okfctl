@@ -166,12 +166,13 @@ func TestAsset_TinyBodyStaysIdentity(t *testing.T) {
 }
 
 func TestAsset_HeadAndMethods(t *testing.T) {
-	a := New("application/json", Immutable, body)
+	const longLived = "public, max-age=31536000, immutable"
+	a := New("application/json", longLived, body)
 	rec := get(t, a, http.MethodHead, map[string]string{"Accept-Encoding": "gzip"})
 	if rec.Code != http.StatusOK || rec.Body.Len() != 0 {
 		t.Fatalf("HEAD = %d with %d body bytes", rec.Code, rec.Body.Len())
 	}
-	if rec.Header().Get("Content-Length") == "" || rec.Header().Get("Cache-Control") != Immutable {
+	if rec.Header().Get("Content-Length") == "" || rec.Header().Get("Cache-Control") != longLived {
 		t.Errorf("HEAD headers: %v", rec.Header())
 	}
 	rec = get(t, a, http.MethodPost, nil)

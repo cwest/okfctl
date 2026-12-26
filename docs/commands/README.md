@@ -1638,7 +1638,7 @@ Besides the page, serve answers these read-only routes, which a script can use t
   `/api/node?path=<node-path>`  one node: its facts, its body as safe HTML, and its links
   `/api/search?q=<text>`        the nodes okfctl search finds (field= and limit= work too)
 
-serve builds every answer it can once, at startup. Each one is gzipped for a browser that accepts it and carries an ETag, so a reload that finds nothing new costs a 304 and no data.
+serve builds the page, /graph.json, and /api/graph once, at startup. It renders a node the first time someone asks for it and keeps the result, and it runs each search when it arrives. Every answer is gzipped for a browser that accepts it and carries an ETag, so a reload that finds nothing new costs a 304 and no data.
 
 The web view is okfctl's own feature, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows what it draws and how to read it.
 

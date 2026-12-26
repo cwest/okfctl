@@ -104,9 +104,11 @@ path. `serve` resolves it the same way it draws the arrows, so the links in a
 note and its arrows in the graph always agree. A path outside the bundle gets a
 403 and nothing is read. Any other path gets a 404.
 
-`serve` builds each answer once, at startup. It gzips them for a browser that
-asks, and tags each with an `ETag`, so a reload that finds nothing new is a 304
-with no body.
+`serve` builds the page, `/graph.json`, and `/api/graph` once, at startup. It
+renders a note the first time someone asks for it and keeps the result, and it
+runs each search when the request arrives. Every answer is gzipped for a
+browser that asks and tagged with an `ETag`, so a reload that finds nothing new
+is a 304 with no body.
 
 ## Export the graph
 
