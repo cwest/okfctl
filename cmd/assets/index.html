@@ -421,6 +421,37 @@ function clipWords(s, max) {
   return (sp > 0 ? s.slice(0, sp) : s.slice(0, max - 1)).replace(/[\s,;:.&\u2013\u2014-]+$/, '') + '\u2026';
 }
 
+// fitWords cuts text on a word boundary to fit `lines` lines of `width`, as
+// measure reports it, dropping a trailing ",;:" before the ellipsis; text
+// that fits is returned as is. It wraps only at spaces, so never fits more
+// on a line than the browser does. A word wider than a line is cut.
+function fitWords(text, width, lines, measure) {
+  const s = String(text == null ? '' : text).trim();
+  if (!s || width <= 0) return s;
+  const fit = (w, end) => {
+    const out = [];
+    let k = 0;
+    while (k < w.length && out.length < lines) {
+      const e = out.length < lines - 1 ? '' : end;
+      let l = '';
+      while (k < w.length && measure(l + w[k] + e) <= width) l += w[k++] + ' ';
+      if (!l) break;
+      out.push(l.trim());
+    }
+    return { out, k };
+  };
+  const all = s.split(/\s+/);
+  if (fit(all, '').k === all.length) return s;
+  const w = s.replace(/\u2026$/, '').split(/\s+/), r = fit(w, '\u2026');
+  if (r.out.length < lines && r.k < w.length) {
+    const x = w[r.k];
+    let n = x.length - 1;
+    while (n > 1 && measure(x.slice(0, n) + '\u2026') > width) n--;
+    r.out.push(x.slice(0, n));
+  }
+  return r.out.join(' ').replace(/[\s,;:.&\u2013\u2014-]+$/, '') + '\u2026';
+}
+
 // moreLabel is the outline's paging button: how many the next page adds,
 // and how many of the chapter are already on screen.
 function moreLabel(shown, total, page) {
@@ -706,7 +737,24 @@ function readColors() {
     fail: g('--fail'), halo: g('--halo'), dotL: g('--dot-l'), dotS: g('--dot-s') });
   col.font = '12px ' + g('--font-ui');
   col.fontB = '600 13px ' + g('--font-ui');
+  // Outline rows are --f--1 (13px), trail chips --f--2 (11px).
+  col.fontRow = '13px ' + g('--font-ui');
+  col.fontCrumb = '11px ' + g('--font-ui');
+  fitted.clear();
 }
+// fitRow and fitCrumb fit a title to its outline row (two lines; 50px of
+// padding) or trail chip (148px), so CSS never cuts mid-word; the full title
+// stays the tooltip and accessible name. rowW is set by a ResizeObserver.
+const tctx = document.createElement('canvas').getContext('2d'), fitted = new Map();
+let rowW = 0;
+function fitText(t, width, lines, font) {
+  const key = font + width + lines + t;
+  let s = fitted.get(key);
+  if (s == null) { tctx.font = font; fitted.set(key, s = fitWords(t, width, lines, x => tctx.measureText(x).width)); }
+  return s;
+}
+function fitRow(t) { return fitText(t, rowW - 50, 2, col.fontRow); }
+function fitCrumb(t) { return fitText(t, 148, 1, col.fontCrumb); }
 // hue spreads any number of neighborhoods round the wheel by the golden
 // angle, skipping violet. Nothing is keyed to a fixed list: types and
 // neighborhoods are open vocabularies (OKF §4.1).
@@ -787,10 +835,10 @@ function renderOutline() {
       const lim = Math.max(S.shown.get(h) || PAGE, PAGE);
       html.push('<div class="items">');
       for (let k = 0; k < Math.min(lim, items.length); k++) {
-        const i = items[k];
+        const i = items[k], meta = (c.types[c.ty[i]] || 'untyped') + ' · ' + plural(c.d[i], 'neighbor') + (c.o[i] ? ' · orphan' : '');
         html.push('<button type="button" class="item" data-i="' + i + '"' + (i === S.focus ? ' aria-current="true"' : '') +
-          ' title="' + esc(S.title[i]) + '"><span class="t">' + esc(S.title[i]) + '</span><span class="m">' +
-          esc(c.types[c.ty[i]] || 'untyped') + ' · ' + plural(c.d[i], 'neighbor') + (c.o[i] ? ' · orphan' : '') + '</span></button>');
+          ' title="' + esc(S.title[i]) + '" aria-label="' + esc(S.title[i] + ', ' + meta) + '"><span class="t">' + esc(fitRow(S.title[i])) + '</span><span class="m">' +
+          esc(meta) + '</span></button>');
       }
       if (items.length > lim) html.push('<button type="button" class="btn more" data-more="' + h + '">' + moreLabel(lim, items.length, PAGE) + '</button>');
       html.push('</div>');
@@ -801,6 +849,13 @@ function renderOutline() {
   $('chapters').innerHTML = html.join('');
   outlineStale = false;
 }
+// The outline refits its rows when its width changes.
+new ResizeObserver(es => {
+  const w = Math.floor(es[0].contentRect.width);
+  if (!w || w === rowW) return;
+  rowW = w; fitted.clear();
+  if (S.c) renderOutline();
+}).observe($('outline'));
 // revealInOutline opens the focused note's chapter, pages it into view, and
 // scrolls to it, so the outline always follows the selection. When the
 // note's row is already rendered it only moves the highlight; the scroll
@@ -967,8 +1022,8 @@ function applyRoute(opts) {
 function renderTrail() {
   const t = S.trail, show = t.slice(-4), skip = t.length - show.length;
   $('trail').innerHTML = '<span class="eyebrow">Trail</span>' + (skip ? '<span class="sep">…</span>' : '') +
-    show.map((i, k) => (k ? '<span class="sep" aria-hidden="true">›</span>' : '') + '<button type="button" class="crumb" data-i="' + i + '" title="' + esc(S.title[i]) + '"' +
-      (i === S.focus ? ' aria-current="page"' : '') + '>' + esc(S.short[i]) + '</button>').join('');
+    show.map((i, k) => (k ? '<span class="sep" aria-hidden="true">›</span>' : '') + '<button type="button" class="crumb" data-i="' + i + '" title="' + esc(S.title[i]) + '" aria-label="' + esc(S.title[i]) + '"' +
+      (i === S.focus ? ' aria-current="page"' : '') + '>' + esc(fitCrumb(S.short[i])) + '</button>').join('');
 }
 $('trail').addEventListener('click', e => { const b = e.target.closest('.crumb'); if (b) go(S.c.p[+b.dataset.i]); });
 
@@ -1494,13 +1549,13 @@ function draw() {
     }
   }
   const placed = packLabels(cands, { width: W, height: visH, cell: 6, obstacles: obst, segments: segs, dots: extra, dotR: R, overSegments: phone });
-  // Labels sit on an opaque backdrop, so the faint 2-hop halo never shows
-  // through the text.
+  // One opaque, bordered pill for every label.
+  ctx.lineWidth = 1;
   for (const p of placed) {
     const s = slots[p.i];
-    ctx.fillStyle = p.over ? col.surface2 : col.bg; roundRect(p.x, p.y, p.w, p.h, p.over ? 8 : 4); ctx.fill();
-    if (p.over) { ctx.strokeStyle = col.border; ctx.lineWidth = 1; ctx.stroke(); }
-    ctx.fillStyle = s === S.hover || p.over ? col.fg : col.muted; ctx.fillText(lab[L.id[s]], p.x + 4, p.y + p.h / 2 + 0.5);
+    ctx.fillStyle = col.surface2; roundRect(p.x, p.y, p.w, p.h, 8); ctx.fill();
+    ctx.strokeStyle = col.border; ctx.stroke();
+    ctx.fillStyle = s === S.hover ? col.fg : col.muted; ctx.fillText(lab[L.id[s]], p.x + 4, p.y + p.h / 2 + 0.5);
   }
   S.placed = placed.length; S.offered = cands.length;
   ctx.fillStyle = col.surface2; roundRect(pill.x, pill.y, pill.w, pill.h, 12); ctx.fill();

@@ -511,6 +511,71 @@ func TestExplorer_ClipWords(t *testing.T) {
 	}
 }
 
+// fitWords fits a title into the lines a chip or outline row has room for,
+// cut on a word boundary the way shortLabel and clipWords cut, with no
+// trailing comma, semicolon, or colon before the ellipsis. The harness
+// measures one unit per character, so widths read as character counts.
+func TestExplorer_FitWords(t *testing.T) {
+	const long = "Least privilege & separation of duty, the cross-cutting authorization principle every model serves"
+	var got struct {
+		Long, Comma, Short, Exact, OneLine, Word, Empty, Elided string
+	}
+	runLayoutJS(t, `const m = s => s.length;
+console.log(JSON.stringify({
+  Long: fitWords(input, 30, 2, m),
+  Comma: fitWords('Workspace data, enclosure, and the rest of it', 16, 1, m),
+  Short: fitWords('Tannin', 30, 2, m),
+  Exact: fitWords('Release watch log', 17, 1, m),
+  OneLine: fitWords(input, 30, 1, m),
+  Word: fitWords('Supercalifragilisticexpialidocious', 10, 1, m),
+  Empty: fitWords('', 30, 2, m),
+  Elided: fitWords('Least privilege & separation\u2026', 22, 1, m),
+}));`, long, &got)
+
+	// Positive control: a long title is cut on a word boundary, inside the
+	// room it has, with an ellipsis.
+	for name, s := range map[string]string{"Long": got.Long, "OneLine": got.OneLine} {
+		body, ok := strings.CutSuffix(s, "…")
+		if !ok {
+			t.Errorf("%s: fitWords(long) = %q, want a trailing ellipsis", name, s)
+			continue
+		}
+		if !strings.HasPrefix(long, body) || (long[len(body)] != ' ' && long[len(body)] != ',') {
+			t.Errorf("%s: fitWords cut mid-word: %q", name, s)
+		}
+	}
+	if got.Long != "Least privilege & separation of duty, the cross-cutting…" {
+		t.Errorf("fitWords(long, 30, 2) = %q", got.Long)
+	}
+	if got.OneLine != "Least privilege & separation…" {
+		t.Errorf("fitWords(long, 30, 1) = %q", got.OneLine)
+	}
+	// A trailing ",;:" never sits before the ellipsis.
+	if got.Comma != "Workspace data…" {
+		t.Errorf("fitWords kept the trailing comma: %q", got.Comma)
+	}
+	// Negative control: a title that fits is returned untouched, even when it
+	// fills the line exactly.
+	if got.Short != "Tannin" {
+		t.Errorf("fitWords changed a short title: %q", got.Short)
+	}
+	if got.Exact != "Release watch log" {
+		t.Errorf("fitWords changed a title that fits exactly: %q", got.Exact)
+	}
+	if got.Empty != "" {
+		t.Errorf("fitWords(\"\") = %q", got.Empty)
+	}
+	// One word wider than the room is cut at the room, as clipWords does.
+	if got.Word != "Supercali…" {
+		t.Errorf("fitWords on one long word = %q", got.Word)
+	}
+	// A short label that already ends in an ellipsis is cut again on a word
+	// boundary, never left with two.
+	if got.Elided != "Least privilege…" {
+		t.Errorf("fitWords on an elided label = %q", got.Elided)
+	}
+}
+
 // The outline's paging button says how many more it adds and how many are
 // already shown, so "Show 115 more" never reads as if nothing is visible.
 func TestExplorer_MoreLabel(t *testing.T) {
