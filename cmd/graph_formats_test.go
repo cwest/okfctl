@@ -422,11 +422,11 @@ func TestGraphExport_JSONAndDOTUnchanged(t *testing.T) {
 
 // Negative control: serve delivers exactly the pinned page. The exports patch
 // a copy at export time and never the asset serve writes, so this hash moves
-// only when a change edits assets/index.html on purpose. It moved last for
-// the Focus explorer, which replaced the whole-graph drawing with one note's
-// neighborhood, a reading pane, and an outline, and reads /api/graph.
+// only when a change edits assets/index.html on purpose. It moved last when
+// the outline rows and trail chips began cutting titles on a word boundary
+// and every canvas label took the same pill.
 func TestServeHandler_ByteIdenticalToPinnedPage(t *testing.T) {
-	const pinnedPageSHA256 = "cb73913889361b8cd0469f95ebf3c76d2a24e957fa1270745abb845e5dd1746e"
+	const pinnedPageSHA256 = "e57cadd77e2e61c5cdb5023bfdde2d4415efc8e2783fd684a6d8cd269602bac7"
 	dir := writeGraphFixture(t)
 	b, err := okf.Load(dir)
 	if err != nil {
