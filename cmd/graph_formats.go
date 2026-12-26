@@ -96,8 +96,8 @@ func xmlEscape(s string) string {
 	return sb.String()
 }
 
-// The HTML export is the serve page with its one network read swapped for an
-// inlined data element. These are the exact strings swapped; graphHTML refuses
+// The HTML export is the serve page with its graph read swapped for an
+// inlined data element and its live-reload block removed. These are the exact strings swapped; graphHTML refuses
 // to build a page if the embedded asset stops carrying the anchor once.
 //
 // The element holds the compact explorer payload (explorer.CompactGraph, the
@@ -112,6 +112,11 @@ const (
 		"neighborhood: c.hoods[c.h[i]], orphan: c.o[i] === 1})), " +
 		"edges: c.m.flatMap((n, k) => Array.from({length: n}, () => ({from: c.p[c.e[2 * k]], to: c.p[c.e[2 * k + 1]]})))}))"
 	htmlScriptOpen = "<script>"
+	// htmlLiveBegin and htmlLiveEnd mark the page's live-reload poll of
+	// /api/version. The export has no server to ask, so graphHTML cuts the
+	// block out, markers included.
+	htmlLiveBegin = "// live:begin\n"
+	htmlLiveEnd   = "// live:end\n"
 )
 
 // graphHTML builds one self-contained page: the embedded serve visualizer
@@ -127,6 +132,11 @@ func graphHTML(g okf.Graph) (string, error) {
 	if strings.Count(page, htmlFetchAnchor) != 1 || !strings.Contains(page, htmlScriptOpen) {
 		return "", fmt.Errorf("embedded visualizer no longer loads /graph.json the way the html export expects")
 	}
+	begin, end := strings.Index(page, htmlLiveBegin), strings.Index(page, htmlLiveEnd)
+	if begin < 0 || end < begin || strings.Count(page, htmlLiveBegin) != 1 {
+		return "", fmt.Errorf("embedded visualizer no longer marks its live-reload block the way the html export expects")
+	}
+	page = page[:begin] + page[end+len(htmlLiveEnd):]
 	raw, err := explorer.CompactJSON(g)
 	if err != nil {
 		return "", fmt.Errorf("marshal compact graph: %w", err)
