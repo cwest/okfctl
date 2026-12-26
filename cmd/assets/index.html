@@ -2,316 +2,1689 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>okfctl graph</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>okfctl explorer</title>
 <style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.4 -apple-system, system-ui, sans-serif;
-         background: #1e1e2e; color: #cdd6f4; overflow: hidden; }
-  #bar { position: fixed; top: 0; left: 0; right: 0; height: 44px; display: flex;
-         align-items: center; gap: 12px; padding: 0 14px; background: #181825;
-         border-bottom: 1px solid #313244; z-index: 10; }
-  #bar h1 { font-size: 14px; font-weight: 600; margin: 0; color: #89b4fa; }
-  #bar label { font-size: 12px; color: #a6adc8; }
-  select { background: #313244; color: #cdd6f4; border: 1px solid #45475a;
-           border-radius: 4px; padding: 3px 6px; }
-  #stats { margin-left: auto; font-size: 12px; color: #6c7086; }
-  canvas { display: block; }
-  #panel { position: fixed; right: 0; top: 44px; bottom: 0; width: 320px;
-           background: #181825; border-left: 1px solid #313244; padding: 16px;
-           overflow: auto; transform: translateX(100%); transition: transform .15s;
-           z-index: 10; }
-  #panel.open { transform: translateX(0); }
-  #panel h2 { font-size: 15px; margin: 0 0 4px; color: #f9e2af; }
-  #panel .meta { font-size: 12px; color: #a6adc8; margin-bottom: 10px; }
-  #panel .k { color: #6c7086; }
-  #panel ul { padding-left: 18px; margin: 6px 0; }
-  #panel .close { float: right; cursor: pointer; color: #6c7086; }
-  .legend { font-size: 11px; color: #6c7086; }
-  .legend .orphan { color: #f38ba8; }
+/* Tokens copied from site/src/styles/tokens.css (gold accent, hue 41). Font
+   stacks fall back to system faces; the page fetches no fonts. */
+:root{
+  --h-ink: 222; --h-accent: 41; --h-ok: 162; --h-fail: 356; --h-info: 199;
+  --f--2: 0.6875rem; --f--1: 0.8125rem; --f-0: 1rem;
+  --font-display: "Newsreader", ui-serif, Georgia, serif;
+  --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --r-sm: 4px; --r-md: 8px; --r-lg: 12px; --r-full: 999px;
+  --ease: cubic-bezier(.2,.7,.3,1); --dur: 220ms;
+  color-scheme: dark;
+  --bg:          hsl(var(--h-ink) 26% 6.5%);
+  --bg-sunken:   hsl(var(--h-ink) 30% 4.5%);
+  --surface:     hsl(var(--h-ink) 22% 9.5%);
+  --surface-2:   hsl(var(--h-ink) 19% 13%);
+  --surface-3:   hsl(var(--h-ink) 17% 17%);
+  --border:      hsl(var(--h-ink) 16% 19%);
+  --border-soft: hsl(var(--h-ink) 18% 14%);
+  --border-loud: hsl(var(--h-ink) 14% 30%);
+  --fg:          hsl(var(--h-ink) 24% 96%);
+  --fg-muted:    hsl(var(--h-ink) 12% 70%);
+  --fg-subtle:   hsl(var(--h-ink) 11% 62%);
+  --accent:      hsl(var(--h-accent) 94% 60%);
+  --accent-wash: hsl(var(--h-accent) 90% 60% / 0.10);
+  --ok:          hsl(var(--h-ok) 58% 52%);
+  --fail:        hsl(var(--h-fail) 78% 68%);
+  --info:        hsl(var(--h-info) 74% 66%);
+  --halo:        hsl(var(--h-ink) 12% 50% / 0.55);
+  --dot-l: 64%; --dot-s: 60%;
+  --dock-h: 0px; --top-h: 56px;
+}
+@media (prefers-color-scheme: light){
+  :root{
+    color-scheme: light;
+    --bg:          hsl(var(--h-ink) 34% 97.5%);
+    --bg-sunken:   hsl(var(--h-ink) 30% 94.5%);
+    --surface:     hsl(0 0% 100%);
+    --surface-2:   hsl(var(--h-ink) 34% 98.5%);
+    --surface-3:   hsl(var(--h-ink) 28% 95%);
+    --border:      hsl(var(--h-ink) 20% 87%);
+    --border-soft: hsl(var(--h-ink) 22% 91%);
+    --border-loud: hsl(var(--h-ink) 16% 74%);
+    --fg:          hsl(var(--h-ink) 34% 12%);
+    --fg-muted:    hsl(var(--h-ink) 14% 36%);
+    --fg-subtle:   hsl(var(--h-ink) 12% 40%);
+    --accent:      hsl(34 92% 32%);
+    --accent-wash: hsl(var(--h-accent) 90% 50% / 0.13);
+    --ok:          hsl(var(--h-ok) 78% 26%);
+    --fail:        hsl(var(--h-fail) 72% 42%);
+    --info:        hsl(var(--h-info) 82% 32%);
+    --halo:        hsl(var(--h-ink) 12% 52% / 0.45);
+    --dot-l: 42%; --dot-s: 62%;
+  }
+}
+*{ box-sizing: border-box; }
+html, body{ height: 100%; }
+body{ margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--font-ui);
+  overflow: hidden; -webkit-text-size-adjust: 100%; }
+button{ font: inherit; color: inherit; }
+.btn{ min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: var(--r-md);
+  border: 1px solid var(--border); background: var(--surface-2); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: var(--f--1); }
+.btn:hover{ border-color: var(--border-loud); }
+.btn:disabled{ opacity: .5; cursor: default; }
+.btn[aria-pressed="true"], .btn[aria-checked="true"], .btn[aria-expanded="true"]{
+  border-color: var(--accent); background: var(--accent-wash); }
+:focus-visible{ outline: 2px solid var(--accent); outline-offset: 2px; }
+.eyebrow{ font: 600 var(--f--2)/1.2 var(--font-mono); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--fg-subtle); margin: 0; }
+.num{ font-variant-numeric: tabular-nums; }
+.dot{ display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+kbd{ font: var(--f--2) var(--font-mono); border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 1px 6px; color: var(--fg-subtle); }
+
+/* top bar */
+#top{ position: fixed; inset: 0 0 auto 0; height: var(--top-h); display: flex; align-items: center;
+  gap: 14px; padding: 0 12px 0 6px; background: var(--surface); border-bottom: 1px solid var(--border); z-index: 30; }
+#home{ border: 0; background: none; min-height: 44px; display: flex; align-items: center; gap: 8px;
+  padding: 0 8px; cursor: pointer; font-weight: 600; font-size: var(--f--1); border-radius: var(--r-md); flex: none; }
+#home .mark{ width: 14px; height: 14px; border-radius: 3px; background: var(--accent); }
+#facts{ display: flex; gap: 14px; font: var(--f--1) var(--font-mono); color: var(--fg-muted);
+  white-space: nowrap; overflow: hidden; min-width: 0; }
+#facts b{ color: var(--fg); font-weight: 600; }
+#dock{ margin-left: auto; display: flex; gap: 8px; align-items: center; }
+#searchBox{ position: relative; }
+#q{ width: min(380px, 30vw); height: 44px; border-radius: var(--r-md); border: 1px solid var(--border);
+  background: var(--bg-sunken); color: var(--fg); padding: 0 40px 0 14px; font: inherit; font-size: var(--f--1); }
+#q::placeholder{ color: var(--fg-subtle); }
+#searchBox kbd{ position: absolute; right: 10px; top: 12px; pointer-events: none; }
+#results{ position: absolute; right: 0; top: 50px; width: min(520px, 92vw); max-height: 70vh; overflow: auto;
+  background: var(--surface-2); border: 1px solid var(--border-loud); border-radius: var(--r-lg);
+  padding: 6px; z-index: 40; box-shadow: 0 24px 60px -30px #000; }
+#results[hidden]{ display: none; }
+.res{ display: block; width: 100%; text-align: left; border: 0; background: none; border-radius: var(--r-md);
+  padding: 8px 10px; min-height: 44px; cursor: pointer; }
+.res[aria-selected="true"], .res:hover{ background: var(--surface-3); }
+.res .t{ display: block; font-size: var(--f--1); color: var(--fg); }
+.res .p{ display: block; font: var(--f--2) var(--font-mono); color: var(--fg-subtle); margin-top: 2px; }
+.res .m{ color: var(--info); }
+.rhead{ padding: 6px 10px; }
+#filterBtn .n{ color: var(--accent); }
+
+/* filters */
+#filters{ position: fixed; right: 12px; top: calc(var(--top-h) + 8px); width: min(560px, calc(100vw - 24px));
+  max-height: calc(100vh - var(--top-h) - 24px); overflow: auto; background: var(--surface-2);
+  border: 1px solid var(--border-loud); border-radius: var(--r-lg); padding: 14px; z-index: 35;
+  box-shadow: 0 24px 60px -30px #000; }
+#filters[hidden]{ display: none; }
+#filters h3{ margin: 14px 0 8px; }
+#filters h3:first-child{ margin-top: 0; }
+.chips{ display: flex; flex-wrap: wrap; gap: 6px; }
+.chip{ min-height: 44px; padding: 0 12px; border-radius: var(--r-full); border: 1px solid var(--border);
+  background: var(--surface); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+  font-size: var(--f--1); }
+.chip .c{ color: var(--fg-subtle); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"]{ border-color: var(--accent); background: var(--accent-wash); }
+.frow{ display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 8px; }
+.hint{ font-size: var(--f--2); color: var(--fg-subtle); }
+
+/* main grid */
+#app{ position: fixed; inset: var(--top-h) 0 var(--dock-h) 0; display: grid;
+  grid-template-columns: 300px minmax(0, 1fr) 0; }
+#app[data-mode="focus"]{ grid-template-columns: 300px minmax(0, 1fr) min(560px, 38vw); }
+#outline{ border-right: 1px solid var(--border); background: var(--surface); overflow: auto;
+  overscroll-behavior: contain; contain: strict; }
+.ohead{ position: sticky; top: 0; background: var(--surface); padding: 8px 10px 8px 14px; z-index: 1;
+  border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seg{ display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; flex: none; }
+.seg button{ border: 0; background: none; min-height: 44px; min-width: 52px; padding: 0 10px; cursor: pointer;
+  font-size: var(--f--1); color: var(--fg-muted); }
+.seg button[aria-pressed="true"]{ background: var(--surface-3); color: var(--fg); }
+.chap{ border-bottom: 1px solid var(--border-soft); }
+.chap > button{ width: 100%; min-height: 48px; display: flex; align-items: center; gap: 10px; border: 0;
+  background: none; padding: 0 14px; cursor: pointer; text-align: left; }
+.chap > button .tw{ width: 10px; color: var(--fg-subtle); }
+.chap > button .nm{ flex: 1; font-weight: 600; font-size: var(--f--1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chap > button .c{ color: var(--fg-subtle); font: var(--f--2) var(--font-mono); }
+.items{ padding: 0 0 8px; content-visibility: auto; contain-intrinsic-size: auto 600px; }
+.item{ display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer;
+  padding: 7px 14px 7px 31px; min-height: 48px; border-left: 3px solid transparent; }
+.item:hover{ background: var(--surface-2); }
+.item[aria-current="true"]{ background: var(--accent-wash); border-left-color: var(--accent); }
+.item .t{ display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: var(--f--1); line-height: 1.35; }
+.item .m{ display: block; font-size: var(--f--2); color: var(--fg-subtle); margin-top: 3px; }
+.more{ margin: 4px 14px 8px 34px; }
+
+/* stage */
+#stage{ position: relative; overflow: hidden; background: var(--bg); touch-action: none; }
+#c{ position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#c:focus-visible{ outline-offset: -3px; }
+.ov{ position: absolute; z-index: 5; }
+#trail{ left: 12px; top: 12px; max-width: calc(100% - 140px); display: flex; align-items: center; gap: 4px;
+  overflow: hidden; }
+#trail .crumb{ border: 0; background: var(--surface); border-radius: var(--r-md); min-height: 44px; padding: 0 10px;
+  font-size: var(--f--2); color: var(--fg-muted); cursor: pointer; max-width: 170px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; flex: none; }
+#trail .crumb[aria-current="page"]{ color: var(--fg); background: var(--surface-3); }
+#trail .sep{ color: var(--fg-subtle); flex: none; }
+#trail .eyebrow{ margin-right: 4px; flex: none; }
+#tools{ right: 12px; top: 12px; display: flex; gap: 8px; }
+#legend{ right: 12px; top: 64px; min-width: 200px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--r-md); padding: 8px 10px; font-size: var(--f--2); color: var(--fg-muted); display: grid; gap: 4px; }
+#legend .sw{ display: inline-block; width: 18px; height: 2px; vertical-align: middle; margin-right: 6px; }
+#legend .sum{ color: var(--fg-subtle); font-family: var(--font-mono); white-space: nowrap; }
+#mini{ left: 12px; bottom: 12px; width: 220px; height: 150px; border: 1px solid var(--border);
+  border-radius: var(--r-md); background: var(--surface); cursor: pointer; }
+#zoom{ right: 12px; bottom: 12px; display: grid; gap: 6px; }
+#zoom .btn{ width: 44px; padding: 0; font-size: var(--f-0); }
+#tip{ position: absolute; z-index: 8; pointer-events: none; max-width: 340px; background: var(--surface-3);
+  border: 1px solid var(--border-loud); border-radius: var(--r-md); padding: 8px 10px; font-size: var(--f--1); }
+#tip[hidden]{ display: none; }
+#tip .m{ display: block; font-size: var(--f--2); color: var(--fg-subtle); margin-top: 2px; }
+#app[data-mode="home"] .focusonly{ display: none; }
+#atlasHint{ left: 12px; top: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md);
+  padding: 8px 10px; font-size: var(--f--2); color: var(--fg-muted); }
+#app[data-mode="focus"] #atlasHint{ display: none; }
+
+/* reading pane */
+#pane{ border-left: 1px solid var(--border); background: var(--surface); overflow: hidden; display: flex;
+  flex-direction: column; min-width: 0; contain: strict; }
+#app[data-mode="home"] #pane{ display: none; }
+#grab{ display: none; }
+.phead{ padding: 8px 16px 0; }
+.prow{ display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.badge{ font: 600 var(--f--2)/1 var(--font-mono); letter-spacing: .1em; text-transform: uppercase;
+  border: 1px solid var(--border-loud); border-radius: var(--r-sm); padding: 4px 6px; color: var(--fg-muted);
+  max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.hood{ display: inline-flex; align-items: center; gap: 6px; font-size: var(--f--1); color: var(--fg-muted);
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.orph{ color: var(--fail); font-size: var(--f--2); border: 1px dashed var(--fail); border-radius: var(--r-sm); padding: 2px 6px; }
+.prow .sp{ flex: 1; }
+#paneClose, #pcopy{ flex: none; }
+#ptitle{ margin: 2px 0 0; font: 600 1.375rem/1.22 var(--font-display); letter-spacing: -0.01em; cursor: pointer;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  border: 0; background: none; padding: 0; text-align: left; width: 100%; color: var(--fg); }
+#ptitle.open{ display: block; }
+#ppath{ font: var(--f--2) var(--font-mono); color: var(--info); margin-top: 4px; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap; }
+#pfacts{ margin-top: 4px; font-size: var(--f--2); color: var(--fg-subtle); display: flex; flex-wrap: wrap; gap: 0 12px; align-items: center; }
+#pfacts b{ color: var(--fg-muted); font-weight: 600; }
+#pfacts button{ border: 0; background: none; padding: 0 2px; cursor: pointer; color: var(--accent); font-size: inherit;
+  text-decoration: underline; text-underline-offset: 2px; min-height: 44px; min-width: 44px; }
+#pscroll{ flex: 1; overflow: auto; padding: 0 16px 24px; overscroll-behavior: contain; border-top: 1px solid var(--border-soft); margin-top: 8px; }
+#pdesc{ margin: 10px 0 0; font-size: var(--f--1); color: var(--fg-muted); cursor: pointer;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#pdesc.open{ display: block; }
+#pdesc[hidden]{ display: none; }
+#pbody{ font-size: 0.9375rem; line-height: 1.65; max-width: 68ch; }
+/* A long note (the largest real one renders to over a megabyte) lays out
+   only the blocks on screen. */
+#pbody > *{ content-visibility: auto; contain-intrinsic-size: auto 3em; }
+#pbody > :first-child{ margin-top: 10px; }
+#pbody h1, #pbody h2, #pbody h3, #pbody h4{ font-family: var(--font-display); line-height: 1.25; margin: 1.1em 0 .4em; }
+#pbody h1{ font-size: 1.3rem; } #pbody h2{ font-size: 1.18rem; } #pbody h3{ font-size: 1.05rem; }
+#pbody a{ color: var(--accent); text-underline-offset: 2px; }
+#pbody a[data-node]{ color: var(--info); }
+#pbody pre{ background: var(--bg-sunken); border: 1px solid var(--border-soft); border-radius: var(--r-md);
+  padding: 10px; overflow: auto; font: var(--f--1)/1.5 var(--font-mono); }
+#pbody code{ font-family: var(--font-mono); font-size: .9em; }
+#pbody table{ border-collapse: collapse; display: block; overflow: auto; font-size: var(--f--1); }
+#pbody th, #pbody td{ border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
+#pbody blockquote{ margin: 0; padding-left: 12px; border-left: 3px solid var(--border-loud); color: var(--fg-muted); }
+#pbody img{ max-width: 100%; }
+.note{ margin: 14px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--surface-2); font-size: var(--f--1); color: var(--fg-muted); }
+.note code{ font-family: var(--font-mono); color: var(--fg); }
+#plinks{ margin-top: 24px; border-top: 1px solid var(--border); padding-top: 12px; scroll-margin-top: 8px; }
+#plinks .more{ margin: 8px 0 0; }
+.tabs{ display: flex; gap: 6px; }
+.tabs .btn{ flex: 1; }
+.lsum{ font-size: var(--f--2); color: var(--fg-subtle); margin: 8px 0 4px; }
+.links{ list-style: none; margin: 0; padding: 0; }
+.links button{ width: 100%; display: flex; align-items: center; gap: 8px; border: 0; background: none;
+  min-height: 44px; padding: 6px 4px; cursor: pointer; text-align: left; border-bottom: 1px solid var(--border-soft); }
+.links button:hover{ background: var(--surface-2); }
+.links .t{ flex: 1; font-size: var(--f--1); min-width: 0; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.links .x{ font: var(--f--2) var(--font-mono); color: var(--accent); }
+.links .ty{ font-size: var(--f--2); color: var(--fg-subtle); max-width: 30%; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; }
+.extra h3{ margin: 20px 0 8px; }
+.tags{ display: flex; flex-wrap: wrap; gap: 6px; }
+.tag{ font: var(--f--2) var(--font-mono); border: 1px solid var(--border); border-radius: var(--r-full);
+  padding: 3px 8px; color: var(--fg-muted); }
+.srcs{ margin: 0; padding-left: 18px; font-size: var(--f--1); color: var(--fg-muted); }
+.srcs a{ color: var(--accent); word-break: break-all; }
+
+/* mid widths: the outline shows on the home screen; a note gets the room */
+@media (max-width: 1180px) and (min-width: 721px){
+  /* The outline leaves the grid (display: none), so the template has two
+     columns, not three: a 0-wide first track would take the canvas. */
+  #app[data-mode="focus"]{ grid-template-columns: minmax(0, 1fr) min(480px, 46vw); }
+  #app[data-mode="focus"] #outline{ display: none; }
+}
+
+/* phone */
+@media (max-width: 720px){
+  :root{ --dock-h: 68px; --top-h: 52px; }
+  #facts{ gap: 10px; font-size: var(--f--2); }
+  #facts .wide{ display: none; }
+  #dock{ position: fixed; left: 0; right: 0; bottom: 0; height: var(--dock-h); padding: 12px 12px
+    calc(12px + env(safe-area-inset-bottom)); background: var(--surface); border-top: 1px solid var(--border);
+    margin: 0; z-index: 30; }
+  #searchBox{ flex: 1; }
+  #q{ width: 100%; }
+  #searchBox kbd{ display: none; }
+  #results{ position: fixed; left: 8px; right: 8px; top: auto; bottom: calc(var(--dock-h) + 6px); width: auto; max-height: 62vh; }
+  #filters{ top: auto; bottom: calc(var(--dock-h) + 6px); right: 8px; left: 8px; width: auto; max-height: 70vh; }
+  #app, #app[data-mode="focus"]{ grid-template-columns: 1fr; }
+  #app[data-mode="home"] #stage{ display: none; }
+  #app[data-mode="focus"] #outline{ display: none; }
+  #outline{ border-right: 0; }
+  #trail{ right: auto; top: 8px; max-width: calc(100% - 24px); }
+  #tools{ top: 60px; left: 12px; right: auto; }
+  #hop2{ width: 84px; }
+  #zoom{ left: 104px; right: auto; top: 60px; bottom: auto; display: flex; }
+  #legend{ left: 12px; right: auto; top: 110px; display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 4px 8px; width: 250px; }
+  #legend .sw{ width: 12px; margin-right: 4px; }
+  #mini{ left: auto; right: 12px; top: 60px; bottom: auto; width: 104px; height: 76px; }
+  #pane{ position: fixed; left: 0; right: 0; bottom: var(--dock-h); height: var(--sheet-h, 50vh);
+    border-left: 0; border-top: 1px solid var(--border-loud); border-radius: 16px 16px 0 0; z-index: 20;
+    box-shadow: 0 -18px 40px -24px #000; }
+  #pane.anim{ transition: height var(--dur) var(--ease); }
+  #grab{ display: flex; justify-content: center; align-items: center; height: 22px; cursor: grab; touch-action: none; flex: none; }
+  #grab::before{ content: ""; width: 40px; height: 4px; border-radius: 2px; background: var(--border-loud); }
+  .phead{ padding-top: 0; touch-action: none; }
+  #ptitle{ font-size: 1.18rem; }
+  #pcopy{ display: none; }
+}
+@media (prefers-reduced-motion: reduce){ #pane.anim{ transition: none; } }
 </style>
 </head>
 <body>
-<div id="bar">
-  <h1>okfctl graph</h1>
-  <label>type <select id="fType"><option value="">all</option></select></label>
-  <label>neighborhood <select id="fHood"><option value="">all</option></select></label>
-  <span class="legend">nodes: click to inspect · <span class="orphan">dashed = orphan</span></span>
-  <span id="stats"></span>
-</div>
-<canvas id="c"></canvas>
-<div id="panel"><span class="close" id="pClose">✕</span><div id="pBody"></div></div>
+<header id="top">
+  <button id="home" type="button" title="Outline (Esc)"><span class="mark"></span>okfctl</button>
+  <div id="facts"></div>
+  <div id="dock">
+    <div id="searchBox">
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search by title or path"
+        aria-label="Search notes by title or path" aria-controls="results" aria-autocomplete="list" role="combobox" aria-expanded="false">
+      <kbd>/</kbd>
+      <div id="results" role="listbox" aria-label="Search results" hidden></div>
+    </div>
+    <button id="filterBtn" class="btn" type="button" aria-expanded="false" aria-controls="filters">Filters <span class="n"></span></button>
+  </div>
+</header>
+<div id="filters" role="dialog" aria-label="Filters" hidden></div>
+<main id="app" data-mode="home">
+  <nav id="outline" aria-label="Outline">
+    <div class="ohead">
+      <h2 class="eyebrow" id="ocount">Outline</h2>
+      <div class="seg" role="group" aria-label="Sort notes">
+        <button type="button" data-sort="links" aria-pressed="true">Links</button>
+        <button type="button" data-sort="az" aria-pressed="false">A–Z</button>
+      </div>
+    </div>
+    <div id="chapters"></div>
+  </nav>
+  <section id="stage" aria-label="Graph">
+    <canvas id="c" tabindex="0" aria-label="Link graph. Arrow keys pan, plus and minus zoom, 0 fits."></canvas>
+    <div id="atlasHint" class="ov">Each region is a neighborhood. Click one to open its most-linked note.</div>
+    <div id="trail" class="ov focusonly" aria-label="Trail"></div>
+    <div id="tools" class="ov focusonly">
+      <button id="hop2" class="btn" type="button" role="switch" aria-checked="true">2-hop</button>
+    </div>
+    <div id="legend" class="ov focusonly" aria-label="Legend"></div>
+    <canvas id="mini" class="ov focusonly" aria-label="Bundle map. Click a neighborhood to open its most-linked note."></canvas>
+    <div id="zoom" class="ov focusonly">
+      <button id="zin" class="btn" type="button" aria-label="Zoom in">+</button>
+      <button id="zout" class="btn" type="button" aria-label="Zoom out">−</button>
+      <button id="zfit" class="btn" type="button" aria-label="Fit">⤢</button>
+    </div>
+    <div id="tip" hidden></div>
+  </section>
+  <aside id="pane" aria-label="Reading pane">
+    <div id="grab" aria-hidden="true"></div>
+    <div class="phead">
+      <div class="prow">
+        <span class="badge" id="ptype"></span><span class="hood" id="phood"></span><span id="porph"></span>
+        <span class="sp"></span>
+        <button id="pcopy" class="btn" type="button">Copy link</button>
+        <button id="paneClose" class="btn" type="button" aria-label="Close">✕</button>
+      </div>
+      <button id="ptitle" type="button" aria-expanded="false"></button>
+      <div id="ppath"></div>
+      <div id="pfacts"></div>
+    </div>
+    <div id="pscroll">
+      <p id="pdesc" hidden></p>
+      <div id="pbody"></div>
+      <section id="plinks"></section>
+      <div id="pextra" class="extra"></div>
+    </div>
+  </aside>
+</main>
 <script>
-const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
-let G = { nodes: [], edges: [] };
-let sim = [];        // {node, x, y, vx, vy}
-let byPath = {};
-let filterType = '', filterHood = '';
-let hover = null, selected = null;
-
-function resize() {
-  canvas.width = window.innerWidth;
-  canvas.height = window.innerHeight - 44;
-  canvas.style.marginTop = '44px';
-}
-window.addEventListener('resize', () => { resize(); schedule(); });
-resize();
-
-function visible(n) {
-  return (!filterType || n.type === filterType) &&
-         (!filterHood || n.neighborhood === filterHood);
-}
-
 // layout:begin
-// createLayout holds the force layout in layout coordinates centred on 0,0.
-// It touches no DOM, so the Go tests run this block under node as-is.
-//
-// It stays stable on any graph shape, including a hub with 1,000+ links:
-//   - each link's pull is scaled by 1/min(degree) and split between its two
-//     ends by degree, so a hub is not yanked by the sum of all its links;
-//   - repulsion uses a minimum distance, so overlapping nodes cannot produce
-//     an unbounded push;
-//   - a node moves at most MAX_MOVE per step;
-//   - every force is scaled by alpha, which cools to ALPHA_MIN, and then
-//     step() stops moving anything and returns false.
-function createLayout(nodes, edges, opts) {
-  nodes = nodes || [];
-  edges = edges || [];
-  const visible = (opts && opts.visible) || (() => true);
-  const LINK_DIST = 40, CHARGE = 60, MIN_DIST = 8, GRAVITY = 0.04;
-  const DECAY = 0.6, MAX_MOVE = 25, ALPHA_MIN = 0.001;
-  const ALPHA_DECAY = 1 - Math.pow(ALPHA_MIN, 1 / 300);
+// The DOM-free half of the explorer. The Go tests extract this block and run
+// it under node, so nothing here may touch the DOM.
 
-  // Deterministic start: a sunflower spiral, so no two nodes coincide.
-  const golden = Math.PI * (3 - Math.sqrt(5));
-  const sim = nodes.map((n, i) => {
-    const r = 10 * Math.sqrt(i + 0.5), a = i * golden;
-    return { node: n, x: r * Math.cos(a), y: r * Math.sin(a), vx: 0, vy: 0 };
-  });
-  const byPath = {};
-  sim.forEach(s => byPath[s.node.path] = s);
-
-  // Links between two distinct, known nodes, with each end's degree.
-  const links = [];
-  const deg = new Map();
-  for (const e of edges) {
-    const a = byPath[e.from], b = byPath[e.to];
-    if (!a || !b || a === b) continue;
-    links.push([a, b]);
-    deg.set(a, (deg.get(a) || 0) + 1);
-    deg.set(b, (deg.get(b) || 0) + 1);
+// shortLabel derives a canvas label from a title: cut at the first " — ",
+// " (", or ": ", then truncate on a word boundary. The same title always
+// draws the same label; the full title shows on hover, in the reading pane,
+// and in search results.
+function shortLabel(title, max) {
+  max = max || 30;
+  let s = String(title == null ? '' : title).trim();
+  let cut = -1;
+  for (const sep of [' \u2014 ', ' (', ': ']) {
+    const i = s.indexOf(sep);
+    if (i > 0 && (cut < 0 || i < cut)) cut = i;
   }
+  if (cut > 0) s = s.slice(0, cut).trim();
+  if (s.length > max) {
+    const sp = s.lastIndexOf(' ', max - 1);
+    s = (sp >= Math.floor(max * 0.4) ? s.slice(0, sp) : s.slice(0, max - 1)).replace(/[\s,;:.&\u2013\u2014-]+$/, '') + '\u2026';
+  }
+  return s;
+}
 
-  let alpha = 1;
-
-  function step() {
-    if (alpha < ALPHA_MIN) return false;
-    const vis = sim.filter(s => visible(s.node));
-
-    for (const [a, b] of links) {
-      if (!visible(a.node) || !visible(b.node)) continue;
-      let dx = b.x + b.vx - a.x - a.vx, dy = b.y + b.vy - a.y - a.vy;
-      const d = Math.max(Math.hypot(dx, dy), MIN_DIST / 4);
-      const da = deg.get(a), db = deg.get(b);
-      const l = (d - LINK_DIST) / d * alpha / Math.min(da, db);
-      const bias = da / (da + db);
-      dx *= l; dy *= l;
-      b.vx -= dx * bias; b.vy -= dy * bias;
-      a.vx += dx * (1 - bias); a.vy += dy * (1 - bias);
+// buildIndex turns the compact payload (c.p paths, c.e pairs, c.m counts)
+// into adjacency arrays: for node i, its distinct outbound targets (outNb,
+// with outM links each), its distinct inbound sources (inNb, inM), and its
+// distinct neighbors either way (nb, with nbDir 1 = links to, 2 = linked
+// from, 3 = both). outLinks and inLinks total the multiplicities, so the
+// distinct counts and the link counts always reconcile.
+function buildIndex(c) {
+  const n = c.p.length, P = c.m.length;
+  const outStart = new Int32Array(n + 1), inStart = new Int32Array(n + 1);
+  for (let k = 0; k < P; k++) { outStart[c.e[2 * k] + 1]++; inStart[c.e[2 * k + 1] + 1]++; }
+  for (let i = 0; i < n; i++) { outStart[i + 1] += outStart[i]; inStart[i + 1] += inStart[i]; }
+  const outNb = new Int32Array(P), outM = new Int32Array(P), inNb = new Int32Array(P), inM = new Int32Array(P);
+  const oc = outStart.slice(0, n), ic = inStart.slice(0, n);
+  const outLinks = new Int32Array(n), inLinks = new Int32Array(n);
+  for (let k = 0; k < P; k++) {
+    const a = c.e[2 * k], b = c.e[2 * k + 1], m = c.m[k];
+    outNb[oc[a]] = b; outM[oc[a]++] = m; inNb[ic[b]] = a; inM[ic[b]++] = m;
+    outLinks[a] += m; inLinks[b] += m;
+  }
+  // serve lists pairs by from, then to, so every segment arrives sorted; a
+  // hand-built payload might not, so check and sort when needed.
+  const sortSeg = (start, nb, mm) => {
+    for (let i = 0; i < n; i++) {
+      const s = start[i], e = start[i + 1];
+      let sorted = true;
+      for (let k = s + 1; k < e; k++) if (nb[k] < nb[k - 1]) { sorted = false; break; }
+      if (sorted) continue;
+      const pairs = [];
+      for (let k = s; k < e; k++) pairs.push([nb[k], mm[k]]);
+      pairs.sort((x, y) => x[0] - y[0]);
+      pairs.forEach((v, j) => { nb[s + j] = v[0]; mm[s + j] = v[1]; });
     }
-
-    for (let i = 0; i < vis.length; i++) {
-      const a = vis[i];
-      for (let j = i + 1; j < vis.length; j++) {
-        const b = vis[j];
-        let dx = a.x - b.x, dy = a.y - b.y;
-        let d2 = dx * dx + dy * dy;
-        if (d2 === 0) { dx = (i - j) * 0.01; dy = 0.01; d2 = dx * dx + dy * dy; }
-        const d = Math.sqrt(d2), dd = Math.max(d, MIN_DIST);
-        const f = CHARGE * alpha / (dd * dd);
-        const fx = dx / d * f, fy = dy / d * f;
-        a.vx += fx; a.vy += fy;
-        b.vx -= fx; b.vy -= fy;
-      }
-      a.vx -= a.x * GRAVITY * alpha;
-      a.vy -= a.y * GRAVITY * alpha;
+  };
+  sortSeg(outStart, outNb, outM); sortSeg(inStart, inNb, inM);
+  const nbStart = new Int32Array(n + 1), nb = new Int32Array(2 * P), nbDir = new Uint8Array(2 * P);
+  let w = 0;
+  for (let i = 0; i < n; i++) {
+    let a = outStart[i], b = inStart[i];
+    const ae = outStart[i + 1], be = inStart[i + 1];
+    while (a < ae || b < be) {
+      const x = a < ae ? outNb[a] : Infinity, y = b < be ? inNb[b] : Infinity;
+      if (x === y) { nb[w] = x; nbDir[w++] = 3; a++; b++; }
+      else if (x < y) { nb[w] = x; nbDir[w++] = 1; a++; }
+      else { nb[w] = y; nbDir[w++] = 2; b++; }
     }
+    nbStart[i + 1] = w;
+  }
+  return { n, outStart, outNb, outM, inStart, inNb, inM, outLinks, inLinks,
+    nbStart, nb: nb.subarray(0, w), nbDir: nbDir.subarray(0, w) };
+}
 
-    for (const s of vis) {
-      s.vx *= DECAY; s.vy *= DECAY;
-      const v = Math.hypot(s.vx, s.vy);
-      if (v > MAX_MOVE) { s.vx *= MAX_MOVE / v; s.vy *= MAX_MOVE / v; }
-      s.x += s.vx; s.y += s.vy;
+// focusRings places count items, already in display order, on concentric
+// rings around the origin, with any two items at least gap apart: on a ring
+// the chord between neighbors is at least gap, and rings sit ringGap >= gap
+// apart. Items keep their order around the circle across rings, so a run of
+// items (one neighborhood) fills one arc. Same input, same picture.
+function focusRings(count, opts) {
+  const gap = opts.gap, ringGap = Math.max(opts.ringGap || gap, gap), r0 = Math.max(opts.r0 || 0, gap);
+  const start = opts.start == null ? -Math.PI / 2 : opts.start;
+  const x = new Float32Array(count), y = new Float32Array(count), ring = new Uint16Array(count);
+  if (!count) return { x, y, ring, rings: 0, outer: r0 };
+  const cap = r => Math.max(1, Math.floor(Math.PI / Math.asin(Math.min(1, gap / (2 * r)))));
+  const radii = [], caps = [];
+  let total = 0;
+  while (total < count) { const r = r0 + radii.length * ringGap, c = cap(r); radii.push(r); caps.push(c); total += c; }
+  const R = radii.length;
+  const quota = caps.map(c => Math.floor(count * c / total));
+  let left = count - quota.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0; i = (i + 1) % R) if (quota[i] < caps[i]) { quota[i]++; left--; }
+  const assigned = new Array(R).fill(0), members = radii.map(() => []);
+  for (let j = 0; j < count; j++) {
+    let best = -1, bestD = -Infinity;
+    for (let i = 0; i < R; i++) {
+      if (assigned[i] >= quota[i]) continue;
+      const d = quota[i] * (j + 1) / count - assigned[i];
+      if (d > bestD + 1e-9) { bestD = d; best = i; }
     }
+    members[best].push(j); assigned[best]++;
+  }
+  for (let i = 0; i < R; i++) {
+    const ms = members[i], ni = ms.length;
+    if (!ni) continue;
+    const step = 2 * Math.PI / ni, off = start + 2 * Math.PI * (ms[0] + 0.5) / count;
+    for (let q = 0; q < ni; q++) {
+      const a = off + q * step, j = ms[q];
+      x[j] = radii[i] * Math.cos(a); y[j] = radii[i] * Math.sin(a); ring[j] = i;
+    }
+  }
+  return { x, y, ring, rings: R, outer: radii[R - 1] };
+}
 
-    alpha -= alpha * ALPHA_DECAY;
-    if (alpha < ALPHA_MIN) {
-      for (const s of sim) { s.vx = 0; s.vy = 0; }
-      return false;
+// packLabels places labels greedily, highest prio first, against a
+// screen-space occupancy grid. Obstacles (the overlays), every candidate's
+// dot, and segments (the drawn edges) are marked first; each label takes the
+// first free spot round its dot, outward side first, or is not drawn.
+// Marking is conservative (whole cells), so no placed box overlaps another,
+// an obstacle, a dot, or a segment.
+//
+// Segments sit in a grid of their own. With opts.overSegments (the phone,
+// where a dense ring leaves no gap between spokes wide enough for a label),
+// a label with no spot clear of every spoke may take one clear of everything
+// else. It comes back with over: true and is drawn in a pill with an opaque
+// backdrop, so it can sit across a spoke but never across another label, a
+// dot, or an overlay.
+function packLabels(cands, opts) {
+  const cell = opts.cell || 6, W = opts.width, H = opts.height;
+  const cols = Math.max(1, Math.ceil(W / cell)), rows = Math.max(1, Math.ceil(H / cell));
+  const hard = new Uint8Array(cols * rows), soft = new Uint8Array(cols * rows);
+  const markRect = (g, x, y, w, h) => {
+    const x0 = Math.max(0, Math.floor(x / cell)), y0 = Math.max(0, Math.floor(y / cell));
+    const x1 = Math.min(cols - 1, Math.floor((x + w) / cell)), y1 = Math.min(rows - 1, Math.floor((y + h) / cell));
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) g[cy * cols + cx] = 1;
+  };
+  const freeRect = (x, y, w, h, useSoft) => {
+    if (x < 0 || y < 0 || x + w > W || y + h > H) return false;
+    const x0 = Math.floor(x / cell), y0 = Math.floor(y / cell);
+    const x1 = Math.min(cols - 1, Math.floor((x + w) / cell)), y1 = Math.min(rows - 1, Math.floor((y + h) / cell));
+    for (let cy = y0; cy <= y1; cy++) for (let cx = x0; cx <= x1; cx++) {
+      const k = cy * cols + cx;
+      if (hard[k] || (useSoft && soft[k])) return false;
     }
     return true;
-  }
-
-  // reheat restarts a cooled layout, for example after a filter change.
-  function reheat(a) { alpha = Math.max(alpha, a || 0.3); }
-
-  // fit returns the scale and offset that put every visible node inside a
-  // w x h canvas with a margin: screen = layout * k + t.
-  function fit(w, h) {
-    const PAD = 30;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const s of sim) {
-      if (!visible(s.node)) continue;
-      x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x);
-      y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+  };
+  const set = (cx, cy) => { if (cx >= 0 && cy >= 0 && cx < cols && cy < rows) soft[cy * cols + cx] = 1; };
+  // Mark every cell a segment passes through (Amanatides & Woo), after
+  // clipping it to the canvas (Liang-Barsky), so a long spoke off screen
+  // costs nothing.
+  const markSeg = (x0, y0, x1, y1) => {
+    let t0 = 0, t1 = 1;
+    const ddx = x1 - x0, ddy = y1 - y0;
+    for (const [p, q] of [[-ddx, x0], [ddx, W - x0], [-ddy, y0], [ddy, H - y0]]) {
+      if (p === 0) { if (q < 0) return; continue; }
+      const r = q / p;
+      if (p < 0) { if (r > t1) return; if (r > t0) t0 = r; } else { if (r < t0) return; if (r < t1) t1 = r; }
     }
-    if (x0 > x1) return { k: 1, tx: w / 2, ty: h / 2 };
-    const bw = Math.max(x1 - x0, 1), bh = Math.max(y1 - y0, 1);
-    const k = Math.min(Math.max(w - 2 * PAD, 1) / bw, Math.max(h - 2 * PAD, 1) / bh, 2);
-    return { k, tx: w / 2 - (x0 + x1) / 2 * k, ty: h / 2 - (y0 + y1) / 2 * k };
+    if (t0 > 0 || t1 < 1) { const ax = x0 + t0 * ddx, ay = y0 + t0 * ddy; x1 = x0 + t1 * ddx; y1 = y0 + t1 * ddy; x0 = ax; y0 = ay; }
+    let cx = Math.floor(x0 / cell), cy = Math.floor(y0 / cell);
+    const ex = Math.floor(x1 / cell), ey = Math.floor(y1 / cell);
+    const dx = x1 - x0, dy = y1 - y0, sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1;
+    const tdx = dx ? Math.abs(cell / dx) : Infinity, tdy = dy ? Math.abs(cell / dy) : Infinity;
+    let tmx = dx ? (sx > 0 ? (cx + 1) * cell - x0 : x0 - cx * cell) / Math.abs(dx) : Infinity;
+    let tmy = dy ? (sy > 0 ? (cy + 1) * cell - y0 : y0 - cy * cell) / Math.abs(dy) : Infinity;
+    const steps = Math.abs(ex - cx) + Math.abs(ey - cy) + 2;
+    for (let s = 0; s < steps; s++) {
+      set(cx, cy);
+      if (cx === ex && cy === ey) break;
+      if (tmx < tmy) { tmx += tdx; cx += sx; } else if (tmy < tmx) { tmy += tdy; cy += sy; }
+      else { set(cx + sx, cy); set(cx, cy + sy); tmx += tdx; tmy += tdy; cx += sx; cy += sy; }
+    }
+  };
+  for (const o of opts.obstacles || []) markRect(hard, o.x, o.y, o.w, o.h);
+  for (const c of cands) markRect(hard, c.x - c.r, c.y - c.r, 2 * c.r, 2 * c.r);
+  // dots are other drawn dots with no label on offer, as flat x, y pairs of
+  // radius opts.dotR; no label covers them either.
+  const dots = opts.dots || [], dr = opts.dotR || 0;
+  for (let p = 0; p + 1 < dots.length; p += 2) markRect(hard, dots[p] - dr, dots[p + 1] - dr, 2 * dr, 2 * dr);
+  const seg = opts.segments || [];
+  for (let s = 0; s + 3 < seg.length; s += 4) markSeg(seg[s], seg[s + 1], seg[s + 2], seg[s + 3]);
+  const order = cands.map((_, i) => i).sort((a, b) => (cands[b].prio - cands[a].prio) || (a - b));
+  const placed = [];
+  for (const i of order) {
+    const c = cands[i];
+    if (!c.w || !c.h) continue;
+    // Spots nearest the outside of the ring first (away from the spoke that
+    // reaches the dot from the center), then beside it, then above and below
+    // it, centered or flush with either side of the dot.
+    const g = c.r + cell, cs = Math.cos(c.a || 0), sn = Math.sin(c.a || 0);
+    const ox = cs >= 0 ? c.x + g * 0.7 : c.x - g * 0.7 - c.w, oy = sn >= 0 ? c.y + g * 0.7 : c.y - g * 0.7 - c.h;
+    const side = cs >= 0 ? [c.x + g, c.x - g - c.w] : [c.x - g - c.w, c.x + g];
+    const vert = sn >= 0 ? [c.y + g, c.y - g - c.h] : [c.y - g - c.h, c.y + g];
+    const tries = [[ox, oy], [side[0], c.y - c.h / 2]];
+    for (const vy of vert) tries.push([c.x - c.w / 2, vy], [c.x - c.r, vy], [c.x + c.r - c.w, vy]);
+    tries.push([side[1], c.y - c.h / 2]);
+    let spot = tries.find(t => freeRect(t[0], t[1], c.w, c.h, true)), over = false;
+    if (!spot && opts.overSegments) { spot = tries.find(t => freeRect(t[0], t[1], c.w, c.h, false)); over = !!spot; }
+    if (!spot) continue;
+    markRect(hard, spot[0], spot[1], c.w, c.h);
+    placed.push({ i, x: spot[0], y: spot[1], w: c.w, h: c.h, over });
   }
+  return placed;
+}
 
-  return { sim, byPath, step, fit, reheat, running: () => alpha >= ALPHA_MIN };
+// atlasLayout is a squarified treemap: sizes, largest first, become
+// rectangles that tile a W x H box, in the same order. The bundle map draws
+// each neighborhood as one region.
+function atlasLayout(sizes, W, H) {
+  const n = sizes.length, out = new Array(n);
+  const total = sizes.reduce((a, b) => a + b, 0);
+  if (!n || total <= 0 || W <= 0 || H <= 0) return sizes.map(() => ({ x: 0, y: 0, w: 0, h: 0 }));
+  const area = sizes.map(s => s * W * H / total);
+  const worst = (s, mn, mx, side) => Math.max(side * side * mx / (s * s), (s * s) / (side * side * mn));
+  let x = 0, y = 0, w = W, h = H, i = 0;
+  while (i < n) {
+    const side = Math.max(Math.min(w, h), 1e-9);
+    let j = i, s = 0, mn = Infinity, mx = 0, cur = Infinity;
+    while (j < n) {
+      const a = area[j], s2 = s + a, mn2 = Math.min(mn, a), mx2 = Math.max(mx, a);
+      const r = worst(s2, mn2, mx2, side);
+      if (j > i && r > cur) break;
+      s = s2; mn = mn2; mx = mx2; cur = r; j++;
+    }
+    const thick = s / side;
+    let off = 0;
+    for (let k = i; k < j; k++) {
+      const len = area[k] / thick;
+      out[k] = w >= h ? { x, y: y + off, w: thick, h: len } : { x: x + off, y, w: len, h: thick };
+      off += len;
+    }
+    if (w >= h) { x += thick; w = Math.max(0, w - thick); } else { y += thick; h = Math.max(0, h - thick); }
+    i = j;
+  }
+  return out;
+}
+
+// searchRank matches every word of q against lower-cased titles, then
+// paths, and ranks a title prefix > a word start > anywhere in the title >
+// the path only, then by distinct neighbors, then bundle order.
+function searchRank(q, lowT, lowP, deg, limit) {
+  const toks = String(q).toLowerCase().split(/\s+/).filter(Boolean);
+  if (!toks.length) return [];
+  const idx = [], score = [];
+  for (let i = 0; i < lowT.length; i++) {
+    const t = lowT[i];
+    let s = 0;
+    for (let k = 0; k < toks.length; k++) {
+      const ti = t.indexOf(toks[k]);
+      if (ti === 0) s += 4;
+      else if (ti > 0) s += ' -/(:\u2014\u2013'.indexOf(t[ti - 1]) >= 0 ? 3 : 2;
+      else if (lowP[i].indexOf(toks[k]) >= 0) s += 1;
+      else { s = -1; break; }
+    }
+    if (s > 0) { idx.push(i); score[i] = s; }
+  }
+  idx.sort((a, b) => (score[b] - score[a]) || (deg[b] - deg[a]) || (a - b));
+  return limit ? idx.slice(0, limit) : idx;
 }
 // layout:end
 
-let layout = null;
-let view = { k: 1, tx: 0, ty: 0 };
+const $ = id => document.getElementById(id);
+const PERF = /[?&]perf\b/.test(location.search), SWEEP = /[?&]perf=sweep\b/.test(location.search);
+const now = () => performance.now();
+// perf records a timing as a performance.measure (visible in a DevTools
+// trace) and, with ?perf in the URL, on the console.
+function perf(name, ms) {
+  try { performance.measure('okfctl:' + name, { start: now() - ms, duration: ms }); } catch (e) {}
+  if (PERF) console.info('okfctl perf ' + name + ' ' + ms.toFixed(2) + 'ms');
+}
+// api holds the routes only serve answers. The live block fills it in; the
+// html export has no server, so there the pane shows what the graph says.
+const api = { node: null, search: null };
+const mqTouch = matchMedia('(pointer: coarse)'), mqPhone = matchMedia('(max-width: 720px)');
+const mqReduce = matchMedia('(prefers-reduced-motion: reduce)'), mqLight = matchMedia('(prefers-color-scheme: light)');
+
+const S = {
+  c: null, ix: null, n: 0, focus: -1, trail: [], hover: -1, hop2: true, sort: 'links',
+  filt: { types: new Set(), hoods: new Set(), orphan: false },
+  open: new Set(), shown: new Map(), view: { k: 1, tx: 0, ty: 0 }, L: null, linkTab: 'out',
+};
+const col = {};
+function readColors() {
+  const cs = getComputedStyle(document.documentElement), g = v => cs.getPropertyValue(v).trim();
+  Object.assign(col, { bg: g('--bg'), surface: g('--surface'), surface2: g('--surface-2'), border: g('--border'),
+    fg: g('--fg'), muted: g('--fg-muted'), subtle: g('--fg-subtle'), accent: g('--accent'), info: g('--info'),
+    fail: g('--fail'), halo: g('--halo'), dotL: g('--dot-l'), dotS: g('--dot-s') });
+  col.font = '12px ' + g('--font-ui');
+  col.fontB = '600 13px ' + g('--font-ui');
+}
+// hue spreads any number of neighborhoods round the wheel by the golden
+// angle, skipping violet. Nothing is keyed to a fixed list: types and
+// neighborhoods are open vocabularies (OKF §4.1).
+function hue(i) { let h = (i * 137.508 + 199) % 360; if (h > 250 && h < 320) h = (h + 80) % 360; return h; }
+function hoodColor(h) { return 'hsl(' + hue(h).toFixed(1) + ' ' + col.dotS + ' ' + col.dotL + ')'; }
+// esc escapes text for HTML. Every string from the bundle passes through it
+// before it reaches innerHTML; only serve's sanitized body HTML goes in as is.
+function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]); }
+function fmt(n) { return n.toLocaleString('en-US'); }
+function plural(n, one, many) { return fmt(n) + ' ' + (n === 1 ? one : (many || one + 's')); }
+function enc(p) { return encodeURIComponent(p).replace(/%2F/g, '/'); }
+
+// ingest derives everything the page needs from one graph payload.
+function ingest(c) {
+  S.c = c; S.n = c.p.length; S.ix = buildIndex(c);
+  S.short = c.t.map(t => shortLabel(t));
+  S.shortN = c.t.map(t => shortLabel(t, 20));
+  S.lowT = c.t.map(t => String(t).toLowerCase());
+  S.lowP = c.p.map(p => p.toLowerCase());
+  S.pathIdx = new Map(c.p.map((p, i) => [p, i]));
+  S.hoodName = c.hoods.map(h => h || '(bundle root)');
+  S.byHood = c.hoods.map(() => []);
+  for (let i = 0; i < S.n; i++) S.byHood[c.h[i]].push(i);
+  S.hubOf = S.byHood.map(list => list.reduce((b, i) => (b < 0 || c.d[i] > c.d[b]) ? i : b, -1));
+  S.links = c.m.reduce((a, b) => a + b, 0);
+  S.orphans = c.o.reduce((a, b) => a + b, 0);
+  S.orderDeg = S.byHood.map(l => l.slice().sort((a, b) => (c.d[b] - c.d[a]) || (a - b)));
+  S.orderAZ = S.byHood.map(l => l.slice().sort((a, b) => S.lowT[a] < S.lowT[b] ? -1 : S.lowT[a] > S.lowT[b] ? 1 : a - b));
+  S.typeCount = c.types.map(() => 0); S.hoodCount = c.hoods.map(() => 0);
+  for (let i = 0; i < S.n; i++) { S.typeCount[c.ty[i]]++; S.hoodCount[c.h[i]]++; }
+  S.stamp = new Uint32Array(S.n); S.gen = 0;
+  S.slot = new Int32Array(S.n).fill(-1);
+  for (const t of [...S.filt.types]) if (!c.types.includes(t)) S.filt.types.delete(t);
+  for (const h of [...S.filt.hoods]) if (!c.hoods.includes(h)) S.filt.hoods.delete(h);
+}
+function matches(i) {
+  const c = S.c, f = S.filt;
+  if (f.orphan && !c.o[i]) return false;
+  if (f.types.size && !f.types.has(c.types[c.ty[i]])) return false;
+  if (f.hoods.size && !f.hoods.has(c.hoods[c.h[i]])) return false;
+  return true;
+}
+function filtersOn() { return S.filt.orphan || S.filt.types.size > 0 || S.filt.hoods.size > 0; }
+
+function renderFacts() {
+  // okf is the version the bundle declares (§8.1, §12); "" means it declares none.
+  const v = S.c.okf ? 'OKF ' + esc(S.c.okf) : 'no OKF version declared';
+  $('facts').innerHTML = '<span><b class="num">' + fmt(S.n) + '</b> notes</span>' +
+    '<span><b class="num">' + fmt(S.links) + '</b> links</span>' +
+    '<span class="wide"><b class="num">' + fmt(S.orphans) + '</b> ' + (S.orphans === 1 ? 'orphan' : 'orphans') + '</span>' +
+    '<span class="wide">' + v + '</span>';
+  $('q').placeholder = 'Search ' + fmt(S.n) + ' notes by title or path';
+}
+
+// ── outline: neighborhoods as chapters ─────────────────────────────────
+const PAGE = 150;
+function chapterOrder() {
+  return S.c.hoods.map((_, h) => h).sort((a, b) => (S.c.hoods[a] === '' ? -1 : S.c.hoods[b] === '' ? 1 : S.c.hoods[a] < S.c.hoods[b] ? -1 : 1));
+}
+function chapterItems(h) {
+  const list = (S.sort === 'az' ? S.orderAZ : S.orderDeg)[h];
+  return filtersOn() ? list.filter(matches) : list;
+}
+function renderOutline() {
+  const c = S.c, on = filtersOn(), html = [];
+  let shown = 0;
+  for (const h of chapterOrder()) {
+    const items = chapterItems(h), all = S.byHood[h].length;
+    if (on && !items.length) continue;
+    shown++;
+    const open = S.open.has(h);
+    html.push('<div class="chap"><button type="button" aria-expanded="' + open + '" data-chap="' + h + '">' +
+      '<span class="tw" aria-hidden="true">' + (open ? '▾' : '▸') + '</span><span class="dot" style="background:' + hoodColor(h) + '"></span>' +
+      '<span class="nm">' + esc(S.hoodName[h]) + '</span><span class="c">' + (on ? fmt(items.length) + ' of ' + fmt(all) : fmt(all)) + '</span></button>');
+    if (open) {
+      const lim = Math.max(S.shown.get(h) || PAGE, PAGE);
+      html.push('<div class="items">');
+      for (let k = 0; k < Math.min(lim, items.length); k++) {
+        const i = items[k];
+        html.push('<button type="button" class="item" data-i="' + i + '"' + (i === S.focus ? ' aria-current="true"' : '') +
+          ' title="' + esc(c.t[i]) + '"><span class="t">' + esc(c.t[i]) + '</span><span class="m">' +
+          esc(c.types[c.ty[i]] || 'untyped') + ' · ' + plural(c.d[i], 'neighbor') + (c.o[i] ? ' · orphan' : '') + '</span></button>');
+      }
+      if (items.length > lim) html.push('<button type="button" class="btn more" data-more="' + h + '">Show ' + Math.min(PAGE, items.length - lim) + ' more of ' + fmt(items.length - lim) + '</button>');
+      html.push('</div>');
+    }
+    html.push('</div>');
+  }
+  $('ocount').textContent = 'Outline · ' + plural(shown, 'neighborhood');
+  $('chapters').innerHTML = html.join('');
+  outlineStale = false;
+}
+// revealInOutline opens the focused note's chapter, pages it into view, and
+// scrolls to it, so the outline always follows the selection. When the
+// note's row is already rendered it only moves the highlight; the scroll
+// waits for the next frame, so it never forces a layout inside a focus
+// change.
+let outlineStale = false, revealFrame = 0;
+const mqWide = matchMedia('(min-width: 1181px)');
+// outlineShown says whether the outline column is on screen, from the same
+// media queries the stylesheet uses, so asking never forces a layout.
+function outlineShown() { return !mqPhone.matches && ($('app').dataset.mode === 'home' || mqWide.matches); }
+function revealInOutline(i) {
+  if (!outlineShown()) { outlineStale = true; return; }
+  const h = S.c.h[i], box = $('chapters');
+  let el = !outlineStale && S.open.has(h) ? box.querySelector('.item[data-i="' + i + '"]') : null;
+  if (el) {
+    const was = box.querySelector('.item[aria-current="true"]');
+    if (was) was.removeAttribute('aria-current');
+    el.setAttribute('aria-current', 'true');
+  } else {
+    // A chapter opened only to show the focused note closes again when the
+    // focus leaves it, so the outline never accumulates every chapter
+    // visited; a chapter the reader opened stays open.
+    if (S.autoOpen != null && S.autoOpen !== h) S.open.delete(S.autoOpen);
+    S.autoOpen = S.open.has(h) ? null : h;
+    S.open.add(h);
+    const at = chapterItems(h).indexOf(i);
+    if (at >= (S.shown.get(h) || PAGE)) S.shown.set(h, at + 1);
+    renderOutline();
+  }
+  cancelAnimationFrame(revealFrame);
+  revealFrame = requestAnimationFrame(() => {
+    const row = box.querySelector('.item[data-i="' + S.focus + '"]');
+    if (row) row.scrollIntoView({ block: 'nearest' });
+  });
+}
+$('chapters').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.chap != null) { const h = +b.dataset.chap; if (S.autoOpen === h) S.autoOpen = null; if (S.open.has(h)) S.open.delete(h); else S.open.add(h); renderOutline(); }
+  else if (b.dataset.more != null) { const h = +b.dataset.more; S.shown.set(h, (S.shown.get(h) || PAGE) + PAGE); renderOutline(); }
+  else if (b.dataset.i != null) go(S.c.p[+b.dataset.i]);
+});
+document.querySelectorAll('[data-sort]').forEach(b => b.addEventListener('click', () => {
+  S.sort = b.dataset.sort;
+  document.querySelectorAll('[data-sort]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.sort === S.sort)));
+  renderOutline();
+}));
+
+// ── filters: dim, never re-layout ──────────────────────────────────────
+function renderFilters() {
+  const c = S.c, f = S.filt;
+  const types = c.types.map((t, k) => k).sort((a, b) => S.typeCount[b] - S.typeCount[a] || (c.types[a] < c.types[b] ? -1 : 1));
+  const chip = (kind, val, label, n, on, dot) => '<button type="button" class="chip" data-kind="' + kind + '" data-val="' + esc(val) +
+    '" aria-pressed="' + on + '">' + (dot ? '<span class="dot" style="background:' + dot + '"></span>' : '') + esc(label) +
+    ' <span class="c">' + fmt(n) + '</span></button>';
+  $('filters').innerHTML =
+    '<h3 class="eyebrow">Type</h3><div class="chips">' + types.map(k => chip('type', c.types[k], c.types[k] || 'untyped', S.typeCount[k], f.types.has(c.types[k]))).join('') + '</div>' +
+    '<h3 class="eyebrow">Neighborhood</h3><div class="chips">' + chapterOrder().map(h => chip('hood', c.hoods[h], S.hoodName[h], S.hoodCount[h], f.hoods.has(c.hoods[h]), hoodColor(h))).join('') + '</div>' +
+    '<h3 class="eyebrow">Links</h3><div class="chips">' + chip('orphan', '1', 'Orphans only', S.orphans, f.orphan) + '</div>' +
+    '<div class="frow"><span class="hint">Filters dim the graph and narrow the outline. Nothing moves.</span><button type="button" class="btn" data-kind="clear"' + (filtersOn() ? '' : ' disabled') + '>Clear</button></div>';
+  const n = f.types.size + f.hoods.size + (f.orphan ? 1 : 0);
+  $('filterBtn').querySelector('.n').textContent = n ? '· ' + n : '';
+}
+$('filters').addEventListener('click', e => {
+  const b = e.target.closest('button[data-kind]');
+  if (!b) return;
+  const f = S.filt, v = b.dataset.val, flip = (set) => { if (set.has(v)) set.delete(v); else set.add(v); };
+  if (b.dataset.kind === 'type') flip(f.types);
+  else if (b.dataset.kind === 'hood') flip(f.hoods);
+  else if (b.dataset.kind === 'orphan') f.orphan = !f.orphan;
+  else if (b.dataset.kind === 'clear') { f.types.clear(); f.hoods.clear(); f.orphan = false; }
+  renderFilters(); renderOutline(); dirty();
+});
+function toggleFilters(open) {
+  const el = $('filters'), want = open == null ? el.hidden : open;
+  el.hidden = !want;
+  $('filterBtn').setAttribute('aria-expanded', String(want));
+  if (want) { hideResults(); renderFilters(); }
+}
+$('filterBtn').addEventListener('click', () => toggleFilters());
+
+// ── search: an in-page title and path index, plus serve's matches ──────
+let resIdx = -1, resList = [], serverTimer = 0, serverSeq = 0;
+function runSearch(q) {
+  const t0 = now();
+  resList = searchRank(q, S.lowT, S.lowP, S.c.d, 50);
+  resIdx = resList.length ? 0 : -1;
+  renderResults(q, []);
+  perf('search', now() - t0);
+  clearTimeout(serverTimer);
+  if (api.search && q.trim()) {
+    const my = ++serverSeq;
+    serverTimer = setTimeout(() => api.search(q).then(r => {
+      if (my !== serverSeq || $('q').value !== q) return;
+      const have = new Set(resList);
+      const extra = (r.results || []).map(x => ({ i: S.pathIdx.get(x.path), on: x.matched_on || [] }))
+        .filter(x => x.i != null && !have.has(x.i));
+      if (extra.length) renderResults(q, extra);
+    }, () => {}), 180);
+  }
+}
+function renderResults(q, extra) {
+  const box = $('results'), c = S.c;
+  if (!q.trim()) { hideResults(); return; }
+  const row = (i, k, m) => '<button type="button" class="res" role="option" id="res' + k + '" data-i="' + i + '" aria-selected="' + (k === resIdx) + '">' +
+    '<span class="t">' + esc(c.t[i]) + '</span><span class="p">' + esc(c.p[i]) + ' · ' + esc(c.types[c.ty[i]] || 'untyped') +
+    (m ? ' · <span class="m">matched in ' + esc(m) + '</span>' : '') + '</span></button>';
+  let html = '<p class="rhead eyebrow">' + (resList.length ? plural(resList.length, 'title or path match', 'title or path matches') + (resList.length === 50 ? ' (top 50)' : '') : 'No title or path matches') + '</p>';
+  html += resList.map((i, k) => row(i, k, '')).join('');
+  if (extra.length) {
+    html += '<p class="rhead eyebrow">Also found in the notes</p>';
+    html += extra.map((x, k) => row(x.i, resList.length + k, x.on.join(', '))).join('');
+    resList = resList.concat(extra.map(x => x.i));
+  }
+  box.innerHTML = html;
+  box.hidden = false;
+  $('q').setAttribute('aria-expanded', 'true');
+  $('q').setAttribute('aria-activedescendant', resIdx >= 0 ? 'res' + resIdx : '');
+  toggleFilters(false);
+}
+function hideResults() { $('results').hidden = true; resIdx = -1; $('q').setAttribute('aria-expanded', 'false'); }
+function moveRes(d) {
+  if (!resList.length) return;
+  resIdx = (resIdx + d + resList.length) % resList.length;
+  $('results').querySelectorAll('.res').forEach((b, k) => b.setAttribute('aria-selected', String(k === resIdx)));
+  const el = $('res' + resIdx);
+  if (el) el.scrollIntoView({ block: 'nearest' });
+  $('q').setAttribute('aria-activedescendant', 'res' + resIdx);
+}
+$('q').addEventListener('input', e => runSearch(e.target.value));
+$('q').addEventListener('focus', e => { if (e.target.value.trim()) runSearch(e.target.value); });
+$('q').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown') { e.preventDefault(); moveRes(1); }
+  else if (e.key === 'ArrowUp') { e.preventDefault(); moveRes(-1); }
+  else if (e.key === 'Enter' && resIdx >= 0) { e.preventDefault(); pickResult(resList[resIdx]); }
+  else if (e.key === 'Escape') { e.stopPropagation(); hideResults(); e.target.blur(); }
+});
+$('results').addEventListener('pointerdown', e => e.preventDefault());
+$('results').addEventListener('click', e => { const b = e.target.closest('.res'); if (b) pickResult(+b.dataset.i); });
+$('q').addEventListener('blur', () => setTimeout(hideResults, 120));
+function pickResult(i) { hideResults(); $('q').blur(); go(S.c.p[i]); }
+
+// ── routing: #/<bundle-relative path>; Back and Forward walk the trail ─
+function routePath() {
+  const h = location.hash;
+  try {
+    if (h.startsWith('#/')) return decodeURIComponent(h.slice(2));
+    // serve's rendered bodies link notes as #node=<path>.
+    if (h.startsWith('#node=')) return decodeURIComponent(h.slice(6));
+  } catch (e) {}
+  return '';
+}
+function go(path) {
+  const h = path ? '#/' + enc(path) : '#/';
+  if (location.hash === h) applyRoute(); else location.hash = h;
+}
+window.addEventListener('hashchange', () => applyRoute());
+function applyRoute(opts) {
+  if (!S.c) return;
+  const p = routePath(), i = p ? S.pathIdx.get(p) : undefined;
+  setFocus(i === undefined ? -1 : i, opts);
+}
+
+function renderTrail() {
+  const t = S.trail, show = t.slice(-4), skip = t.length - show.length;
+  $('trail').innerHTML = '<span class="eyebrow">Trail</span>' + (skip ? '<span class="sep">…</span>' : '') +
+    show.map((i, k) => (k ? '<span class="sep" aria-hidden="true">›</span>' : '') + '<button type="button" class="crumb" data-i="' + i + '" title="' + esc(S.c.t[i]) + '"' +
+      (i === S.focus ? ' aria-current="page"' : '') + '>' + esc(S.short[i]) + '</button>').join('');
+}
+$('trail').addEventListener('click', e => { const b = e.target.closest('.crumb'); if (b) go(S.c.p[+b.dataset.i]); });
+
+// ── focus ──────────────────────────────────────────────────────────────
+function setFocus(i, opts) {
+  const t0 = now(), app = $('app'), prev = S.focus;
+  S.focus = i;
+  S.hover = -1; $('tip').hidden = true;
+  if (i < 0) {
+    app.dataset.mode = 'home';
+    document.title = 'okfctl explorer';
+    S.L = null;
+    renderOutline();
+    resize();
+    dirty();
+    return;
+  }
+  const wasHome = app.dataset.mode !== 'focus';
+  app.dataset.mode = 'focus';
+  document.title = S.short[i] + ' · okfctl explorer';
+  const at = S.trail.indexOf(i);
+  if (at >= 0) S.trail.length = at + 1; else { S.trail.push(i); if (S.trail.length > 30) S.trail.shift(); }
+  if (wasHome) resize();
+  S.L = layoutFocus(i);
+  if (!(opts && opts.keepSheet)) setSheet(wasHome || !S.sheet ? 'half' : S.sheet, false);
+  S.view = homeView();
+  S.anim = (!mqReduce.matches && !(opts && opts.noAnim) && prev !== i) ? { t0: now(), dur: 220 } : null;
+  const t1 = now();
+  renderTrail(); renderLegend(); renderPane(i);
+  const t2 = now();
+  revealInOutline(i);
+  const t3 = now();
+  // The canvas redraws in the next frame, after the browser's own layout of
+  // the pane just rewritten; the overlays it keeps labels off are already
+  // measured (see obstacles), so the draw forces no layout. A focus change
+  // costs this synchronous work plus that draw; the draw reports the sum
+  // (perf 'focus') once it lands.
+  S.focusSync = now() - t0;
+  if (PERF) console.info('okfctl perf focus-parts layout=' + (t1 - t0).toFixed(1) + ' pane=' + (t2 - t1).toFixed(1) + ' outline=' + (t3 - t2).toFixed(1));
+  dirty();
+}
+// layoutFocus builds one note's picture: its distinct neighbors on rings,
+// grouped into arcs by neighborhood (its own first) and heaviest first within
+// an arc, and its 2-hop neighbors as a halo beyond. It reads only the graph,
+// so the same note always draws the same picture.
+function layoutFocus(f) {
+  const c = S.c, ix = S.ix, gen = ++S.gen, stamp = S.stamp;
+  stamp[f] = gen;
+  const one = [];
+  for (let k = ix.nbStart[f]; k < ix.nbStart[f + 1]; k++) { const j = ix.nb[k]; if (j !== f) { one.push(k); stamp[j] = gen; } }
+  const hf = c.h[f], grp = j => c.h[j] === hf ? -1 : c.h[j];
+  one.sort((a, b) => { const ja = ix.nb[a], jb = ix.nb[b]; return (grp(ja) - grp(jb)) || (c.d[jb] - c.d[ja]) || (ja - jb); });
+  const two = [];
+  for (const k of one) {
+    const j = ix.nb[k];
+    for (let q = ix.nbStart[j]; q < ix.nbStart[j + 1]; q++) { const x = ix.nb[q]; if (stamp[x] !== gen) { stamp[x] = gen; two.push(x); } }
+  }
+  two.sort((a, b) => (grp(a) - grp(b)) || (c.d[b] - c.d[a]) || (a - b));
+  // Touch spacing keeps adjacent dots 44px apart at default zoom.
+  const gap = mqTouch.matches ? 44 : 26;
+  const R1 = focusRings(one.length, { gap, ringGap: gap, r0: 96 });
+  const R2 = focusRings(two.length, { gap: 9, ringGap: 9, r0: R1.outer + 40 });
+  const n1 = one.length, n2 = two.length, total = 1 + n1 + n2;
+  const L = { id: new Int32Array(total), x: new Float32Array(total), y: new Float32Array(total),
+    dir: new Uint8Array(total), n1, n2, outer1: R1.outer, outer2: n2 ? R2.outer : R1.outer };
+  L.id[0] = f;
+  for (let k = 0; k < n1; k++) { L.id[1 + k] = ix.nb[one[k]]; L.dir[1 + k] = ix.nbDir[one[k]]; L.x[1 + k] = R1.x[k]; L.y[1 + k] = R1.y[k]; }
+  for (let k = 0; k < n2; k++) { const s = 1 + n1 + k; L.id[s] = two[k]; L.x[s] = R2.x[k]; L.y[s] = R2.y[k]; }
+  // A spatial hash for hit-testing: a pointer checks the cells around it,
+  // never every node.
+  L.cell = 24; L.grid = new Map();
+  for (let s = 0; s < total; s++) {
+    const key = Math.floor(L.x[s] / L.cell) + ',' + Math.floor(L.y[s] / L.cell);
+    const b = L.grid.get(key);
+    if (b) b.push(s); else L.grid.set(key, [s]);
+  }
+  if (S.L) for (let s = 0; s < S.L.id.length; s++) S.slot[S.L.id[s]] = -1;
+  for (let s = 0; s < total; s++) S.slot[L.id[s]] = s;
+  // Label priority order, fixed per focus: distinct-neighbor degree, then
+  // ring order. draw walks it and offers the packer only the first
+  // LABEL_CAP on screen, so a frame never sorts and never offers thousands.
+  L.order = new Int32Array(n1);
+  for (let s = 0; s < n1; s++) L.order[s] = s + 1;
+  L.order.sort((a, b) => (c.d[L.id[b]] - c.d[L.id[a]]) || (a - b));
+  return L;
+}
+// LABEL_CAP bounds the label candidates per frame. No screen fits more
+// labels than this, so the cap changes what is offered, never what is drawn,
+// on any real ring (the largest real one has 115 neighbors).
+const LABEL_CAP = 160;
+function renderLegend() {
+  const L = S.L;
+  $('legend').innerHTML =
+    '<span><span class="sw" style="background:' + col.accent + '"></span>links to</span>' +
+    '<span><span class="sw" style="background:' + col.info + '"></span>linked from</span>' +
+    '<span><span class="sw" style="background:' + col.muted + '"></span>both ways</span>' +
+    '<span class="sum">' + plural(L.n1, 'neighbor') + (S.hop2 ? ' · ' + fmt(L.n2) + ' at 2 hops' : '') + '</span>';
+}
+$('hop2').addEventListener('click', () => {
+  S.hop2 = !S.hop2;
+  $('hop2').setAttribute('aria-checked', String(S.hop2));
+  if (S.L) renderLegend();
+  dirty();
+});
+
+// ── reading pane ───────────────────────────────────────────────────────
+let nodeSeq = 0;
+const nodeCache = new Map();
+function renderPane(i) {
+  const c = S.c;
+  // Swap in an empty body before anything else: replacing the element is one
+  // detach, where clearing it would tear down the old note's text node by
+  // node (the largest real note renders to over a megabyte), and nothing
+  // below lays out the old text.
+  const ob = $('pbody'), nb = ob.cloneNode(false);
+  ob.replaceWith(nb);
+  $('ptype').textContent = c.types[c.ty[i]] || 'untyped';
+  $('ptype').title = c.types[c.ty[i]] || 'untyped';
+  $('phood').innerHTML = '<span class="dot" style="background:' + hoodColor(c.h[i]) + '"></span>' + esc(S.hoodName[c.h[i]]);
+  $('porph').innerHTML = c.o[i] ? '<span class="orph" title="No other note links here">orphan</span>' : '';
+  const t = $('ptitle');
+  t.textContent = c.t[i]; t.classList.remove('open'); t.setAttribute('aria-expanded', 'false'); t.title = c.t[i];
+  $('ppath').textContent = c.p[i]; $('ppath').title = c.p[i];
+  setFactsLine(i, null);
+  // Open the side that has links: a note nothing links out from shows who
+  // links to it, rather than an empty tab.
+  const outN = S.ix.outStart[i + 1] - S.ix.outStart[i], inN = S.ix.inStart[i + 1] - S.ix.inStart[i];
+  if (S.linkTab === 'out' && !outN && inN) S.linkTab = 'in';
+  else if (S.linkTab === 'in' && !inN && outN) S.linkTab = 'out';
+  $('pdesc').textContent = ''; $('pdesc').hidden = true;
+  $('pextra').innerHTML = '';
+  renderLinks(i);
+  // Reset the scroll in the next frame, with the layout the browser does
+  // anyway, rather than forcing one here.
+  requestAnimationFrame(() => { $('pscroll').scrollTop = 0; });
+  if (!api.node) {
+    $('pbody').innerHTML = '<div class="note">This page carries the graph, not the notes’ text. Run <code>okfctl serve</code> on the bundle to read each note here.</div>';
+    return;
+  }
+  // Only the note on screen is fetched, once per load. Even a cached body is
+  // filled in the next frame, so parsing a long note (the largest real one
+  // is over a megabyte of HTML) never sits inside the focus change itself.
+  const p = c.p[i], my = ++nodeSeq;
+  if (nodeCache.has(p)) { requestAnimationFrame(() => { if (my === nodeSeq && S.focus === i) fillNode(i, nodeCache.get(p)); }); return; }
+  $('pbody').innerHTML = '<p class="eyebrow" aria-busy="true">Loading…</p>';
+  api.node(p).then(d => { nodeCache.set(p, d); if (my === nodeSeq && S.focus === i) fillNode(i, d); },
+    () => { if (my === nodeSeq && S.focus === i) $('pbody').innerHTML = '<div class="note">serve did not return this note’s text.</div>'; });
+}
+// setFactsLine renders the facts as one line, each once and verbatim, with
+// the two link counts as jumps to the link lists.
+function setFactsLine(i, d) {
+  const ix = S.ix, f = [];
+  if (d) {
+    if (d.status) f.push('<span>status <b>' + esc(d.status) + '</b></span>');
+    if (d.generated) f.push('<span>generated' + (d.generated.by ? ' by <b>' + esc(d.generated.by) + '</b>' : '') + (d.generated.at ? ' <b>' + esc(d.generated.at) + '</b>' : '') + '</span>');
+    if (d.sources && d.sources.length) f.push('<span>' + plural(d.sources.length, 'source') + '</span>');
+  }
+  f.push('<button type="button" data-tab="out">Links to ' + fmt(ix.outStart[i + 1] - ix.outStart[i]) + '</button>');
+  f.push('<button type="button" data-tab="in">Linked from ' + fmt(ix.inStart[i + 1] - ix.inStart[i]) + '</button>');
+  $('pfacts').innerHTML = f.join('');
+}
+$('pfacts').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  S.linkTab = b.dataset.tab; renderLinks(S.focus);
+  if (S.sheet === 'peek') setSheet('half', true);
+  $('plinks').scrollIntoView({ block: 'start', behavior: mqReduce.matches ? 'auto' : 'smooth' });
+});
+function fillNode(i, d) {
+  setFactsLine(i, d);
+  const desc = $('pdesc');
+  desc.textContent = d.description || ''; desc.hidden = !d.description; desc.classList.remove('open');
+  // d.html is serve's rendered body: raw HTML dropped, links resolved (§6).
+  $('pbody').innerHTML = d.html || '<p class="eyebrow">This note has no body.</p>';
+  let x = '';
+  if (d.tags && d.tags.length) x += '<h3 class="eyebrow">Tags</h3><div class="tags">' + d.tags.map(t => '<span class="tag">' + esc(t) + '</span>').join('') + '</div>';
+  if (d.sources && d.sources.length) x += '<h3 class="eyebrow">Sources</h3><ol class="srcs">' + d.sources.map((s, k) => '<li data-k="' + k + '"></li>').join('') + '</ol>';
+  $('pextra').innerHTML = x;
+  (d.sources || []).forEach((s, k) => {
+    const li = $('pextra').querySelector('li[data-k="' + k + '"]'), label = s.title || s.text || s.resource;
+    if (s.node) { const a = document.createElement('a'); a.textContent = label; a.dataset.node = s.node; a.setAttribute('href', '#/' + enc(s.node)); li.appendChild(a); }
+    else if (/^https?:\/\//i.test(s.resource || '')) { const a = document.createElement('a'); a.textContent = label; a.setAttribute('href', s.resource); a.rel = 'noopener noreferrer'; a.target = '_blank'; li.appendChild(a); }
+    else li.textContent = label;
+    if (s.legacy) li.appendChild(document.createTextNode(' (from the body’s Citations list)'));
+  });
+}
+function renderLinks(i, all) {
+  const c = S.c, ix = S.ix, out = S.linkTab === 'out';
+  const st = out ? ix.outStart : ix.inStart, nbA = out ? ix.outNb : ix.inNb, mA = out ? ix.outM : ix.inM;
+  const outN = ix.outStart[i + 1] - ix.outStart[i], inN = ix.inStart[i + 1] - ix.inStart[i];
+  const rows = [];
+  for (let k = st[i]; k < st[i + 1]; k++) rows.push([nbA[k], mA[k]]);
+  rows.sort((a, b) => (b[1] - a[1]) || (S.lowT[a[0]] < S.lowT[b[0]] ? -1 : S.lowT[a[0]] > S.lowT[b[0]] ? 1 : a[0] - b[0]));
+  const total = out ? ix.outLinks[i] : ix.inLinks[i];
+  // The sum reconciles: N notes, ×k on each note linked more than once,
+  // and the ×k values add up to the link total.
+  const sum = rows.length ? plural(total, 'link') + (out ? ' to ' : ' from ') + plural(rows.length, 'note') + (total > rows.length ? '; ×N marks a note linked more than once' : '')
+    : (out ? 'This note links to no other note.' : 'No note links here.');
+  // A hub links to hundreds of notes: the list renders a page at a time,
+  // heaviest first, and the counts above always cover them all.
+  const lim = all ? rows.length : Math.min(rows.length, LINK_PAGE);
+  $('plinks').innerHTML = '<div class="tabs" role="tablist" aria-label="Links">' +
+    '<button type="button" class="btn" role="tab" data-ltab="out" aria-selected="' + out + '" aria-pressed="' + out + '">Links to ' + fmt(outN) + '</button>' +
+    '<button type="button" class="btn" role="tab" data-ltab="in" aria-selected="' + !out + '" aria-pressed="' + !out + '">Linked from ' + fmt(inN) + '</button></div>' +
+    '<p class="lsum">' + sum + '</p><ul class="links" role="tabpanel">' + rows.slice(0, lim).map(r => '<li><button type="button" data-i="' + r[0] + '" title="' + esc(c.t[r[0]]) + '">' +
+      '<span class="dot" style="background:' + hoodColor(c.h[r[0]]) + '"></span><span class="t">' + esc(c.t[r[0]]) + '</span>' +
+      (r[1] > 1 ? '<span class="x">×' + r[1] + '</span>' : '') + '<span class="ty">' + esc(c.types[c.ty[r[0]]] || '') + '</span></button></li>').join('') + '</ul>' +
+    (lim < rows.length ? '<button type="button" class="btn more" data-lall="1">Show all ' + fmt(rows.length) + ' notes</button>' : '');
+}
+const LINK_PAGE = 40;
+$('plinks').addEventListener('click', e => {
+  const t = e.target.closest('[data-ltab]');
+  if (t) { S.linkTab = t.dataset.ltab; renderLinks(S.focus); return; }
+  if (e.target.closest('[data-lall]')) { renderLinks(S.focus, true); return; }
+  const b = e.target.closest('button[data-i]');
+  if (b) go(S.c.p[+b.dataset.i]);
+});
+// A link to another note, in a body or a source, opens it in the explorer.
+$('pscroll').addEventListener('click', e => {
+  const a = e.target.closest('a[data-node]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+  e.preventDefault(); go(a.dataset.node);
+});
+$('ptitle').addEventListener('click', () => { const t = $('ptitle'), o = t.classList.toggle('open'); t.setAttribute('aria-expanded', String(o)); });
+$('pdesc').addEventListener('click', () => $('pdesc').classList.toggle('open'));
+$('paneClose').addEventListener('click', () => go(''));
+$('home').addEventListener('click', () => go(''));
+$('pcopy').addEventListener('click', () => {
+  const u = location.href, b = $('pcopy');
+  const done = () => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1200); };
+  if (navigator.clipboard) navigator.clipboard.writeText(u).then(done, () => {});
+});
+
+// ── phone bottom sheet: peek, half, full ───────────────────────────────
+function sheetHeights() {
+  const cs = getComputedStyle(document.documentElement), vh = window.innerHeight;
+  const top = parseFloat(cs.getPropertyValue('--top-h')) || 52, dock = parseFloat(cs.getPropertyValue('--dock-h')) || 0;
+  return { peek: 136, half: Math.round((vh - dock) * 0.52), full: vh - dock - top - 8 };
+}
+function setSheet(snap, animate) {
+  S.sheet = snap;
+  const pane = $('pane');
+  if (!mqPhone.matches) { pane.style.removeProperty('--sheet-h'); return; }
+  pane.classList.toggle('anim', !!animate && !mqReduce.matches);
+  S.sheetPx = sheetHeights()[snap];
+  pane.style.setProperty('--sheet-h', S.sheetPx + 'px');
+  pane.dataset.snap = snap;
+  S.obst = null; dirty();
+}
+(function sheetDrag() {
+  let y0 = 0, h0 = 0, drag = false, moved = false;
+  const start = e => {
+    if (!mqPhone.matches || e.target.closest('button:not(#ptitle)')) return;
+    drag = true; moved = false; y0 = e.clientY; h0 = $('pane').getBoundingClientRect().height;
+    $('pane').classList.remove('anim');
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const move = e => {
+    if (!drag) return;
+    const dy = y0 - e.clientY;
+    if (Math.abs(dy) > 6) moved = true;
+    if (!moved) return;
+    const hs = sheetHeights();
+    $('pane').style.setProperty('--sheet-h', Math.max(hs.peek - 40, Math.min(hs.full, h0 + dy)) + 'px');
+  };
+  const end = e => {
+    if (!drag) return;
+    drag = false;
+    if (!moved) { if (e.currentTarget.id === 'grab') setSheet(S.sheet === 'peek' ? 'half' : S.sheet === 'half' ? 'full' : 'peek', true); return; }
+    e.preventDefault();
+    const hs = sheetHeights(), h = $('pane').getBoundingClientRect().height;
+    setSheet(['peek', 'half', 'full'].reduce((b, k) => Math.abs(hs[k] - h) < Math.abs(hs[b] - h) ? k : b, 'half'), true);
+  };
+  for (const el of [$('grab'), document.querySelector('.phead')]) {
+    el.addEventListener('pointerdown', start); el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  }
+})();
+
+// ── canvas: one loop, draws only when dirty, devicePixelRatio-aware ────
+const cv = $('c'), ctx = cv.getContext('2d'), mini = $('mini'), mctx = mini.getContext('2d');
 let frame = 0;
-
-function initSim() {
-  layout = createLayout(G.nodes, G.edges, { visible: n => visible(n) });
-  sim = layout.sim;
-  byPath = layout.byPath;
-}
-
-// schedule asks for one frame. A frame steps the layout only while it is
-// still cooling; once it rests, frames come only from interaction.
-function schedule() { if (!frame) frame = requestAnimationFrame(tick); }
-
-function tick() {
-  frame = 0;
-  if (!layout) return;
-  const running = layout.step();
-  view = layout.fit(canvas.width, canvas.height);
-  draw();
-  if (running) schedule();
-}
-
-// sx and sy map a node's layout position to the screen. Only positions are
-// scaled; dots and labels keep their pixel size at any zoom.
-function sx(s) { return s.x * view.k + view.tx; }
-function sy(s) { return s.y * view.k + view.ty; }
-
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = '#45475a';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  for (const e of G.edges) {
-    const a = byPath[e.from], b = byPath[e.to];
-    if (!a || !b || !visible(a.node) || !visible(b.node)) continue;
-    ctx.moveTo(sx(a), sy(a)); ctx.lineTo(sx(b), sy(b));
+function dirty() { if (!frame) frame = requestAnimationFrame(() => { frame = 0; draw(); }); }
+function resize() {
+  const r = $('stage').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  if (r.width && r.height) {
+    const W = Math.round(r.width), H = Math.round(r.height);
+    if (W !== S.W || H !== S.H || dpr !== S.dpr) {
+      if (S.L && S.W) { S.view.tx += (W - S.W) / 2; S.view.ty += (H - S.H) / 2; }
+      S.W = W; S.H = H; S.dpr = dpr;
+      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      S.atlasBig = null;
+    }
   }
-  ctx.stroke();
-  for (const s of sim) {
-    if (!visible(s.node)) continue;
-    const r = 7, x = sx(s), y = sy(s);
-    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fillStyle = s === selected ? '#f9e2af' : (s === hover ? '#89b4fa' : '#a6e3a1');
-    ctx.fill();
-    if (s.node.orphan) { ctx.strokeStyle = '#f38ba8'; ctx.setLineDash([3, 2]);
-      ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); }
-    ctx.fillStyle = '#cdd6f4'; ctx.font = '11px sans-serif';
-    ctx.fillText(s.node.title, x + 10, y + 4);
+  const mr = mini.getBoundingClientRect();
+  if (mr.width && (Math.round(mr.width) !== S.mw || Math.round(mr.height) !== S.mh || dpr !== S.mdpr)) {
+    S.mw = Math.round(mr.width); S.mh = Math.round(mr.height); S.mdpr = dpr; S.atlasMini = null;
+    mini.width = Math.round(S.mw * dpr); mini.height = Math.round(S.mh * dpr);
   }
+  S.obst = null;
+  if (S.sheet) setSheet(S.sheet, false);
+  dirty();
 }
+new ResizeObserver(resize).observe($('stage'));
 
-function nodeAt(mx, my) {
-  for (const s of sim) {
-    if (!visible(s.node)) continue;
-    if ((sx(s) - mx) ** 2 + (sy(s) - my) ** 2 < 100) return s;
-  }
+// buildAtlas draws the whole bundle as neighborhood regions (a treemap by
+// note count), each region's notes as dots, heaviest first, into an
+// offscreen canvas. It runs once per data version and size; a frame only
+// copies the result.
+function buildAtlas(W, H, dpr, labels) {
+  const order = S.c.hoods.map((_, h) => h).sort((a, b) => S.hoodCount[b] - S.hoodCount[a] || (a - b));
+  const rects = atlasLayout(order.map(h => S.hoodCount[h]), W, H);
+  const off = document.createElement('canvas');
+  off.width = Math.max(1, Math.round(W * dpr)); off.height = Math.max(1, Math.round(H * dpr));
+  const g = off.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = labels ? col.bg : col.surface; g.fillRect(0, 0, W, H);
+  const pos = new Float32Array(2 * S.n), regions = [];
+  order.forEach((h, k) => {
+    const r = rects[k], list = S.orderDeg[h], m = list.length;
+    regions.push({ h, x: r.x, y: r.y, w: r.w, h2: r.h });
+    g.fillStyle = hoodColor(h); g.globalAlpha = labels ? 0.08 : 0.12; g.fillRect(r.x, r.y, r.w, r.h); g.globalAlpha = 1;
+    g.strokeStyle = labels ? col.border : col.bg; g.lineWidth = 1; g.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    const pad = labels ? 8 : 2, top = labels && r.h > 40 && r.w > 48 ? 26 : pad;
+    const iw = Math.max(1, r.w - 2 * pad), ih = Math.max(1, r.h - pad - top);
+    const cols = Math.max(1, Math.ceil(Math.sqrt(m * iw / ih))), rows = Math.max(1, Math.ceil(m / cols));
+    const sx = iw / cols, sy = ih / rows, rad = Math.max(0.6, Math.min(4, Math.min(sx, sy) * 0.32));
+    g.fillStyle = hoodColor(h);
+    g.beginPath();
+    for (let q = 0; q < m; q++) {
+      const i = list[q], px = r.x + pad + (q % cols + 0.5) * sx, py = r.y + top + (Math.floor(q / cols) + 0.5) * sy;
+      pos[2 * i] = px; pos[2 * i + 1] = py;
+      g.moveTo(px + rad, py); g.arc(px, py, rad, 0, Math.PI * 2);
+    }
+    g.fill();
+    if (labels && top > pad) {
+      g.font = col.fontB; g.fillStyle = col.fg; g.textBaseline = 'middle';
+      let name = S.hoodName[h];
+      const cnt = '  ' + fmt(m), room = r.w - 16;
+      if (g.measureText(name + cnt).width <= room) name += cnt;
+      while (name.length > 1 && g.measureText(name).width > room) name = name.slice(0, -2) + '…';
+      g.fillText(name, r.x + 8, r.y + 14);
+    }
+  });
+  return { off, pos, regions, W, H };
+}
+function regionAt(A, x, y) {
+  for (const r of A.regions) if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h2) return r;
   return null;
 }
 
-canvas.addEventListener('mousemove', e => {
-  const h = nodeAt(e.clientX, e.clientY - 44);
-  canvas.style.cursor = h ? 'pointer' : 'default';
-  if (h !== hover) { hover = h; schedule(); }
+function draw() {
+  if (!S.c || !S.W) return;
+  const t0 = now(), W = S.W, H = S.H, dpr = S.dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (S.focus < 0) {
+    if (!S.atlasBig) S.atlasBig = buildAtlas(W, H, dpr, true);
+    ctx.drawImage(S.atlasBig.off, 0, 0, W, H);
+    if (S.hoverRegion) { const r = S.hoverRegion; ctx.strokeStyle = col.accent; ctx.lineWidth = 2; ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h2 - 2); }
+    markFirstPaint();
+    return;
+  }
+  const L = S.L, v = S.view, c = S.c;
+  let e = 1;
+  if (S.anim) {
+    const t = Math.min(1, (now() - S.anim.t0) / S.anim.dur);
+    e = 1 - Math.pow(1 - t, 3);
+    if (t >= 1) S.anim = null; else dirty();
+  }
+  const k = v.k * e, cx = v.tx, cy = v.ty;
+  const X = s => L.x[s] * k + cx, Y = s => L.y[s] * k + cy;
+  const on = filtersOn();
+  // The 2-hop halo: one batched path, culled to the viewport.
+  if (S.hop2 && L.n2) {
+    ctx.fillStyle = col.halo;
+    ctx.beginPath();
+    for (let s = 1 + L.n1; s < 1 + L.n1 + L.n2; s++) {
+      const x = X(s), y = Y(s);
+      if (x < -4 || y < -4 || x > W + 4 || y > H + 4) continue;
+      if (on && !matches(L.id[s])) continue;
+      ctx.rect(x - 1.5, y - 1.5, 3, 3);
+    }
+    ctx.fill();
+  }
+  // Spokes, batched by direction; filtered-out neighbors dim.
+  const dirCol = [null, col.accent, col.info, col.muted], segs = [];
+  for (const dim of [true, false]) {
+    for (let d = 1; d <= 3; d++) {
+      ctx.beginPath();
+      let any = false;
+      for (let s = 1; s <= L.n1; s++) {
+        if (L.dir[s] !== d) continue;
+        if ((!on || matches(L.id[s])) === dim) continue;
+        ctx.moveTo(cx, cy); ctx.lineTo(X(s), Y(s)); any = true;
+        if (!dim) segs.push(cx, cy, X(s), Y(s));
+      }
+      if (!any) continue;
+      ctx.strokeStyle = dirCol[d]; ctx.globalAlpha = dim ? 0.1 : (d === 3 ? 0.32 : 0.7); ctx.lineWidth = d === 3 ? 1 : 1.25;
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  // The hovered neighbor's own links among the drawn notes.
+  if (S.hover > 0 && S.hover <= L.n1) {
+    const j = L.id[S.hover], ix = S.ix;
+    ctx.beginPath();
+    for (let q = ix.nbStart[j]; q < ix.nbStart[j + 1]; q++) {
+      const s = S.slot[ix.nb[q]];
+      if (s > 0 && (s <= L.n1 || S.hop2)) { ctx.moveTo(X(S.hover), Y(S.hover)); ctx.lineTo(X(s), Y(s)); }
+    }
+    ctx.strokeStyle = col.fg; ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  const R = mqTouch.matches ? 7 : 5.5;
+  // Dots batched into one path per neighborhood color (and per dim state),
+  // so a ring of thousands is a dozen fills, not thousands.
+  const batch = new Map(), orph = [];
+  for (let s = 1; s <= L.n1; s++) {
+    const i = L.id[s], x = X(s), y = Y(s);
+    if (x < -10 || y < -10 || x > W + 10 || y > H + 10) continue;
+    const key = c.h[i] * 2 + (on && !matches(i) ? 1 : 0);
+    let a = batch.get(key);
+    if (!a) batch.set(key, a = []);
+    a.push(x, y, s === S.hover ? R + 2 : R);
+    if (c.o[i]) orph.push(x, y, s === S.hover ? R + 2 : R);
+  }
+  for (const [key, a] of batch) {
+    ctx.globalAlpha = key & 1 ? 0.18 : 1;
+    ctx.beginPath();
+    for (let q = 0; q < a.length; q += 3) { ctx.moveTo(a[q] + a[q + 2], a[q + 1]); ctx.arc(a[q], a[q + 1], a[q + 2], 0, Math.PI * 2); }
+    ctx.fillStyle = hoodColor(key >> 1); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  if (orph.length) {
+    ctx.beginPath();
+    for (let q = 0; q < orph.length; q += 3) { ctx.moveTo(orph[q] + orph[q + 2], orph[q + 1]); ctx.arc(orph[q], orph[q + 1], orph[q + 2], 0, Math.PI * 2); }
+    ctx.setLineDash([3, 2]); ctx.strokeStyle = col.fail; ctx.lineWidth = 1.5; ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.globalAlpha = 1;
+  if (S.hover > L.n1) { ctx.beginPath(); ctx.arc(X(S.hover), Y(S.hover), 4, 0, Math.PI * 2); ctx.fillStyle = col.fg; ctx.fill(); }
+  const f = L.id[0];
+  ctx.beginPath(); ctx.arc(cx, cy, 14, 0, Math.PI * 2); ctx.fillStyle = col.accent; ctx.globalAlpha = 0.18; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fillStyle = hoodColor(c.h[f]); ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = col.accent; ctx.stroke();
+  if (c.o[f]) { ctx.setLineDash([3, 2]); ctx.strokeStyle = col.fail; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); }
+  // Labels. The focused note's label sits in a pill with a backdrop below
+  // its dot; neighbors are packed by priority (the hovered one first, then
+  // by distinct neighbors), so no label ever overlaps another label, a dot,
+  // an edge, or an overlay. A label that does not fit shows on hover.
+  ctx.font = col.font; ctx.textBaseline = 'middle';
+  const obst = obstacles().slice();
+  // The focused dot and its pill are reserved, so no neighbor label covers them.
+  obst.push({ x: cx - 16, y: cy - 16, w: 32, h: 32 });
+  const ct = S.short[f], cw = Math.min(W - 16, measure(ct, true) + 18), ch = 24;
+  const pill = { x: Math.max(8, cx - cw / 2), y: cy + 20, w: cw, h: ch };
+  obst.push(pill);
+  const cands = [], slots = [], extra = [], phone = mqPhone.matches, lab = phone ? S.shortN : S.short;
+  const visH = phone ? visibleH() : H;
+  if (e === 1) {
+    // The hovered neighbor first, then by priority, at most LABEL_CAP.
+    const offer = s => {
+      const i = L.id[s], x = X(s), y = Y(s);
+      if (x < 0 || y < 0 || x > W || y > visH) return;
+      if (on && !matches(i)) return;
+      cands.push({ x, y, r: R, w: measure(lab[i]) + 8, h: 16, a: Math.atan2(L.y[s], L.x[s]), prio: LABEL_CAP - cands.length });
+      slots.push(s);
+    };
+    if (S.hover > 0 && S.hover <= L.n1) offer(S.hover);
+    for (let q = 0; q < L.n1 && cands.length < LABEL_CAP; q++) if (L.order[q] !== S.hover) offer(L.order[q]);
+    // Visible dots past the cap still keep labels off them.
+    if (cands.length >= LABEL_CAP) {
+      const has = new Set(slots);
+      for (let s = 1; s <= L.n1; s++) {
+        if (has.has(s)) continue;
+        const x = X(s), y = Y(s);
+        if (x >= -R && y >= -R && x <= W + R && y <= visH + R) extra.push(x, y);
+      }
+    }
+  }
+  const placed = packLabels(cands, { width: W, height: visH, cell: 6, obstacles: obst, segments: segs, dots: extra, dotR: R, overSegments: phone });
+  // Labels sit on an opaque backdrop, so the faint 2-hop halo never shows
+  // through the text.
+  for (const p of placed) {
+    const s = slots[p.i];
+    ctx.fillStyle = p.over ? col.surface2 : col.bg; roundRect(p.x, p.y, p.w, p.h, p.over ? 8 : 4); ctx.fill();
+    if (p.over) { ctx.strokeStyle = col.border; ctx.lineWidth = 1; ctx.stroke(); }
+    ctx.fillStyle = s === S.hover || p.over ? col.fg : col.muted; ctx.fillText(lab[L.id[s]], p.x + 4, p.y + p.h / 2 + 0.5);
+  }
+  S.placed = placed.length; S.offered = cands.length;
+  ctx.fillStyle = col.surface2; roundRect(pill.x, pill.y, pill.w, pill.h, 12); ctx.fill();
+  ctx.strokeStyle = col.accent; ctx.lineWidth = 1; ctx.stroke();
+  ctx.save(); ctx.beginPath(); ctx.rect(pill.x + 4, pill.y, pill.w - 8, pill.h); ctx.clip();
+  ctx.font = col.fontB; ctx.fillStyle = col.fg; ctx.fillText(ct, pill.x + 9, pill.y + ch / 2 + 0.5); ctx.restore();
+  drawMini();
+  markFirstPaint();
+  S.lastDraw = now() - t0;
+  if (S.focusSync != null) { S.lastFocus = S.focusSync + S.lastDraw; perf('focus', S.lastFocus); S.focusSync = null; }
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
+const widths = new Map();
+function measure(s, bold) {
+  const key = (bold ? 'b' : 'n') + s;
+  let w = widths.get(key);
+  if (w == null) { const f = ctx.font; ctx.font = bold ? col.fontB : col.font; w = Math.ceil(ctx.measureText(s).width); ctx.font = f; widths.set(key, w); }
+  return w;
+}
+// obstacles are the overlays drawn over the canvas, in canvas coordinates,
+// so no label is drawn under the trail, the legend, the map, or the zoom
+// buttons. A ResizeObserver measures them whenever one changes size (the
+// trail and legend do on every focus) and redraws at once: its callback runs
+// after the browser's layout and before paint, so measuring forces no extra
+// layout and the painted frame never has a label under a stale overlay.
+const OVERLAYS = ['trail', 'tools', 'legend', 'mini', 'zoom'];
+function measureObstacles() {
+  const base = $('stage').getBoundingClientRect(), out = [];
+  for (const id of OVERLAYS) {
+    const r = $(id).getBoundingClientRect();
+    if (r.width && r.height) out.push({ x: r.left - base.left - 4, y: r.top - base.top - 4, w: r.width + 8, h: r.height + 8 });
+  }
+  return out;
+}
+function obstacles() { return S.obst || (S.obst = measureObstacles()); }
+const overlayRO = new ResizeObserver(() => { S.obst = measureObstacles(); if (S.c && S.focus >= 0) draw(); });
+for (const id of OVERLAYS) overlayRO.observe($(id));
+function drawMini() {
+  if (!S.mw) return;
+  if (!S.atlasMini) S.atlasMini = buildAtlas(S.mw, S.mh, S.mdpr, false);
+  const A = S.atlasMini, d = S.mdpr;
+  mctx.setTransform(d, 0, 0, d, 0, 0);
+  mctx.drawImage(A.off, 0, 0, A.W, A.H);
+  if (S.focus >= 0) {
+    const r = A.regions.find(q => q.h === S.c.h[S.focus]);
+    if (r) { mctx.strokeStyle = col.accent; mctx.lineWidth = 1; mctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h2 - 1); }
+    const x = A.pos[2 * S.focus], y = A.pos[2 * S.focus + 1];
+    mctx.beginPath(); mctx.arc(x, y, 6, 0, Math.PI * 2); mctx.fillStyle = col.accent; mctx.globalAlpha = 0.35; mctx.fill(); mctx.globalAlpha = 1;
+    mctx.lineWidth = 2; mctx.strokeStyle = col.accent; mctx.stroke();
+    mctx.beginPath(); mctx.arc(x, y, 2, 0, Math.PI * 2); mctx.fillStyle = col.fg; mctx.fill();
+  }
+}
+let paintFrom = 0;
+function markFirstPaint() { if (paintFrom) { perf('first-paint', now() - paintFrom); paintFrom = 0; } }
+
+// ── pointer: hover, click, pan, pinch, wheel ───────────────────────────
+function hitTest(px, py) {
+  const L = S.L;
+  if (!L) return -1;
+  const v = S.view, wx = (px - v.tx) / v.k, wy = (py - v.ty) / v.k;
+  const rad = (mqTouch.matches ? 22 : 12) / v.k, gx = Math.floor(wx / L.cell), gy = Math.floor(wy / L.cell);
+  const reach = Math.min(8, Math.ceil(rad / L.cell));
+  let best = -1, bd = rad * rad;
+  for (let dx = -reach; dx <= reach; dx++) for (let dy = -reach; dy <= reach; dy++) {
+    const b = L.grid.get((gx + dx) + ',' + (gy + dy));
+    if (!b) continue;
+    for (const s of b) {
+      if (s > L.n1 && !S.hop2) continue;
+      const ddx = L.x[s] - wx, ddy = L.y[s] - wy, d2 = ddx * ddx + ddy * ddy;
+      if (d2 < bd) { bd = d2; best = s; }
+    }
+  }
+  return best;
+}
+function placeTip(px, py) {
+  const tip = $('tip');
+  tip.style.left = Math.max(4, Math.min(S.W - tip.offsetWidth - 4, px + 14)) + 'px';
+  tip.style.top = Math.max(4, Math.min(S.H - tip.offsetHeight - 4, py + 14)) + 'px';
+}
+function showTip(s, px, py) {
+  const tip = $('tip'), c = S.c;
+  if (s < 0) { tip.hidden = true; return; }
+  const i = S.L.id[s];
+  tip.innerHTML = esc(c.t[i]) + '<span class="m">' + esc(c.types[c.ty[i]] || 'untyped') + ' · ' + esc(S.hoodName[c.h[i]]) + ' · ' + plural(c.d[i], 'neighbor') + '</span>';
+  tip.hidden = false;
+  placeTip(px, py);
+}
+const ptrs = new Map();
+let panStart = null, pinch = null, dragged = false;
+function local(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+cv.addEventListener('pointerdown', e => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, local(e));
+  dragged = false;
+  if (ptrs.size === 1) panStart = { p: local(e), tx: S.view.tx, ty: S.view.ty };
+  else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()];
+    pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), k: S.view.k, mx: (a[0] + b[0]) / 2, my: (a[1] + b[1]) / 2, tx: S.view.tx, ty: S.view.ty };
+    panStart = null;
+  }
+});
+cv.addEventListener('pointermove', e => {
+  const p = local(e);
+  if (ptrs.has(e.pointerId)) ptrs.set(e.pointerId, p);
+  if (pinch && ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    zoomAt(pinch.mx, pinch.my, pinch.k * d / Math.max(pinch.d, 1), pinch);
+    dragged = true; return;
+  }
+  if (panStart && S.focus >= 0) {
+    const dx = p[0] - panStart.p[0], dy = p[1] - panStart.p[1];
+    if (dragged || Math.hypot(dx, dy) > 5) { dragged = true; S.view.tx = panStart.tx + dx; S.view.ty = panStart.ty + dy; $('tip').hidden = true; dirty(); return; }
+  }
+  if (e.pointerType === 'touch') return;
+  if (S.focus < 0) {
+    const r = S.atlasBig && regionAt(S.atlasBig, p[0], p[1]), tip = $('tip');
+    if (r !== S.hoverRegion) { S.hoverRegion = r; dirty(); }
+    cv.style.cursor = r ? 'pointer' : 'default';
+    if (r) { tip.innerHTML = esc(S.hoodName[r.h]) + '<span class="m">' + plural(S.hoodCount[r.h], 'note') + ' · opens ' + esc(S.short[S.hubOf[r.h]]) + '</span>'; tip.hidden = false; placeTip(p[0], p[1]); }
+    else tip.hidden = true;
+    return;
+  }
+  const s = hitTest(p[0], p[1]);
+  cv.style.cursor = s > 0 ? 'pointer' : 'grab';
+  if (s !== S.hover) { S.hover = s; dirty(); }
+  showTip(s, p[0], p[1]);
+});
+function endPtr(e) {
+  const p = local(e);
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinch = null;
+  if (ptrs.size === 1) { const q = [...ptrs.values()][0]; panStart = { p: q, tx: S.view.tx, ty: S.view.ty }; return; }
+  const was = panStart; panStart = null;
+  if (dragged || !was || e.type === 'pointercancel') return;
+  if (S.focus < 0) { const r = S.atlasBig && regionAt(S.atlasBig, p[0], p[1]); if (r) go(S.c.p[S.hubOf[r.h]]); return; }
+  const s = hitTest(p[0], p[1]);
+  // Touch has no hover: the first tap on a dot previews it (its label and
+  // full title), the second opens it.
+  if (e.pointerType === 'touch' && s !== S.hover) { S.hover = s; showTip(s, p[0], p[1]); dirty(); return; }
+  if (s > 0) go(S.c.p[S.L.id[s]]);
+}
+cv.addEventListener('pointerup', endPtr);
+cv.addEventListener('pointercancel', endPtr);
+cv.addEventListener('pointerleave', () => { if (!ptrs.size) { S.hover = -1; S.hoverRegion = null; $('tip').hidden = true; dirty(); } });
+function zoomAt(mx, my, k, base) {
+  k = Math.max(0.15, Math.min(6, k));
+  const b = base || S.view, wx = (mx - b.tx) / b.k, wy = (my - b.ty) / b.k;
+  S.view = { k, tx: mx - wx * k, ty: my - wy * k };
+  dirty();
+}
+cv.addEventListener('wheel', e => {
+  if (S.focus < 0) return;
+  e.preventDefault();
+  const p = local(e);
+  zoomAt(p[0], p[1], S.view.k * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+}, { passive: false });
+function fit() {
+  const L = S.L;
+  if (!L) return;
+  const r = (S.hop2 ? L.outer2 : L.outer1) + 30, top = mqPhone.matches ? 112 : 0, vis = visibleH() - top;
+  S.view = { k: Math.max(0.15, Math.min(2, Math.min(S.W, vis) / 2 / r)), tx: S.W / 2, ty: top + vis / 2 };
+  dirty();
+}
+// visibleH is how much of the stage shows: on the phone the bottom sheet
+// covers the rest.
+function visibleH() {
+  if (!mqPhone.matches || !S.sheet) return S.H;
+  return Math.max(160, S.H - (S.sheetPx || sheetHeights()[S.sheet]));
+}
+// homeView centers the focused note at default zoom; on the phone, in the
+// part of the stage above the sheet and below the overlays.
+function homeView() {
+  if (!mqPhone.matches) return { k: 1, tx: S.W / 2, ty: S.H / 2 };
+  const top = 112, vis = visibleH();
+  return { k: 1, tx: S.W / 2, ty: top + Math.max(60, (vis - top) / 2) };
+}
+$('zin').addEventListener('click', () => zoomAt(S.W / 2, S.H / 2, S.view.k * 1.3));
+$('zout').addEventListener('click', () => zoomAt(S.W / 2, S.H / 2, S.view.k / 1.3));
+$('zfit').addEventListener('click', fit);
+cv.addEventListener('keydown', e => {
+  if (S.focus < 0) return;
+  const step = 60, v = S.view;
+  const d = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+  if (d) { e.preventDefault(); v.tx += d[0]; v.ty += d[1]; dirty(); }
+  else if (e.key === '+' || e.key === '=') zoomAt(S.W / 2, S.H / 2, v.k * 1.3);
+  else if (e.key === '-') zoomAt(S.W / 2, S.H / 2, v.k / 1.3);
+  else if (e.key === '0') fit();
+});
+mini.addEventListener('click', e => {
+  const A = S.atlasMini, r = mini.getBoundingClientRect(), q = A && regionAt(A, e.clientX - r.left, e.clientY - r.top);
+  if (q) go(S.c.p[S.hubOf[q.h]]);
 });
 
-canvas.addEventListener('click', e => {
-  const s = nodeAt(e.clientX, e.clientY - 44);
-  if (!s) return;
-  selected = s;
-  schedule();
-  showPanel(s);
+// ── keys: / or ⌘K searches, Esc closes ─────────────────────────────────
+document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+  if ((e.key === 'k' && (e.metaKey || e.ctrlKey)) || (e.key === '/' && !typing)) { e.preventDefault(); $('q').focus(); $('q').select(); return; }
+  if (e.key === 'Escape') {
+    if (!$('filters').hidden) { toggleFilters(false); $('filterBtn').focus(); return; }
+    if (!$('results').hidden) { hideResults(); return; }
+    if (S.focus >= 0) go('');
+  }
+});
+document.addEventListener('pointerdown', e => {
+  if (!$('filters').hidden && !e.target.closest('#filters') && !e.target.closest('#filterBtn')) toggleFilters(false);
+});
+for (const mq of [mqLight, mqTouch, mqPhone]) mq.addEventListener('change', () => {
+  readColors(); S.atlasBig = S.atlasMini = null; widths.clear();
+  if (S.c) { renderOutline(); renderFilters(); if (S.focus >= 0) { S.L = layoutFocus(S.focus); renderLegend(); renderPane(S.focus); } }
+  resize();
 });
 
-// showPanel fills the side panel with one node's facts and links.
-function showPanel(s) {
-  const n = s.node;
-  const outs = G.edges.filter(x => x.from === n.path).map(x => x.to);
-  const ins = G.edges.filter(x => x.to === n.path).map(x => x.from);
-  document.getElementById('pBody').innerHTML =
-    '<h2>' + esc(n.title) + '</h2>' +
-    '<div class="meta"><span class="k">path</span> ' + esc(n.path) + '<br>' +
-    '<span class="k">type</span> ' + esc(n.type || '(none)') + ' · ' +
-    '<span class="k">neighborhood</span> ' + esc(n.neighborhood || '(root)') +
-    (n.orphan ? ' · <span style="color:#f38ba8">orphan</span>' : '') + '</div>' +
-    '<div class="k">links to (' + outs.length + ')</div><ul>' +
-      outs.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>' +
-    '<div class="k">linked from (' + ins.length + ')</div><ul>' +
-      ins.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>';
-  document.getElementById('panel').classList.add('open');
-}
-
-document.getElementById('pClose').onclick = () => {
-  document.getElementById('panel').classList.remove('open');
-  selected = null;
-  schedule();
-};
-
-function esc(s) { return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
-
-function populateFilters() {
-  const types = [...new Set(G.nodes.map(n => n.type).filter(Boolean))].sort();
-  const hoods = [...new Set(G.nodes.map(n => n.neighborhood).filter(Boolean))].sort();
-  const ft = document.getElementById('fType'), fh = document.getElementById('fHood');
-  // A reload rebuilds the menus; a choice that still exists stays chosen.
-  ft.length = 1; fh.length = 1;
-  types.forEach(t => ft.add(new Option(t, t)));
-  hoods.forEach(h => fh.add(new Option(h, h)));
-  if (!types.includes(filterType)) filterType = '';
-  if (!hoods.includes(filterHood)) filterHood = '';
-  ft.value = filterType; fh.value = filterHood;
-  ft.onchange = () => { filterType = ft.value; refilter(); };
-  fh.onchange = () => { filterHood = fh.value; refilter(); };
-}
-
-// refilter warms the layout back up so the remaining nodes spread out, and
-// refits the view to them.
-function refilter() { if (layout) layout.reheat(0.3); schedule(); }
-
-// load draws the graph. On a reload the selected node, if it still exists,
-// stays selected and its panel shows the new data.
+// load reads the graph and draws it. On a reload the open note, if it still
+// exists, stays open, and everything derived from the graph is rebuilt once.
 function load() {
-  return fetch('/graph.json').then(r => r.json()).then(data => {
-    const keep = selected && selected.node.path;
-    G = data;
-    document.getElementById('stats').textContent =
-      G.nodes.length + ' nodes · ' + G.edges.length + ' edges';
-    populateFilters();
-    initSim();
-    selected = (keep && byPath[keep]) || null;
-    hover = null;
-    if (selected) showPanel(selected);
-    else document.getElementById('panel').classList.remove('open');
-    schedule();
+  return fetch('/api/graph').then(r => r.json()).then(c => {
+    paintFrom = now();
+    ingest(c);
+    nodeCache.clear(); widths.clear();
+    S.atlasBig = S.atlasMini = null;
+    S.trail = S.trail.filter(i => i < S.n);
+    if (!S.open.size && S.n) S.open.add(S.hoodCount.reduce((b, n, h) => n > S.hoodCount[b] ? h : b, 0));
+    renderFacts(); renderFilters();
+    resize();
+    applyRoute({ noAnim: true, keepSheet: !!S.sheet });
+    draw();
+    if (SWEEP && !S.swept) { S.swept = true; setTimeout(sweep, 300); }
   });
+}
+readColors();
+
+// sweep (?perf=sweep) times focus changes, search keystrokes, and pan and
+// zoom frames on the most-linked note, and logs each summary to the console.
+function sweep() {
+  const stat = (name, xs) => {
+    xs = xs.slice().sort((a, b) => a - b);
+    const q = p => xs[Math.min(xs.length - 1, Math.floor(p * xs.length))];
+    console.info('okfctl perf ' + name + ' n=' + xs.length + ' median=' + q(0.5).toFixed(2) + 'ms p95=' + q(0.95).toFixed(2) + 'ms max=' + xs[xs.length - 1].toFixed(2) + 'ms');
+  };
+  const c = S.c, byDeg = c.p.map((_, i) => i).sort((a, b) => c.d[b] - c.d[a]);
+  const picks = byDeg.slice(0, 15).concat(byDeg.slice(Math.floor(S.n / 2), Math.floor(S.n / 2) + 10));
+  const fs = [];
+  // Each focus change runs as a reader's would: the synchronous update,
+  // then the canvas draw in the next frame. Its cost is the sum of the two.
+  const nextFocus = k => {
+    if (k === picks.length) return afterFocus();
+    setFocus(picks[k], { noAnim: true });
+    requestAnimationFrame(() => {
+      // dirty() queued the draw before this callback, so it has run by now.
+      if (S.focusSync != null) draw();
+      fs.push(S.lastFocus);
+      setTimeout(() => nextFocus(k + 1), 0);
+    });
+  };
+  const afterFocus = () => {
+    stat('sweep-focus', fs);
+    const q = 'least privilege separation of duty', ss = [];
+    for (let k = 1; k <= q.length; k++) { const t0 = now(); runSearch(q.slice(0, k)); ss.push(now() - t0); }
+    hideResults();
+    stat('sweep-search', ss);
+    setFocus(byDeg[0], { noAnim: true });
+    // Pan and zoom start once the note's body has arrived and been laid out,
+    // as they would for a reader, so the frames measure the canvas alone.
+    setTimeout(() => panzoom(stat), 1500);
+  };
+  nextFocus(0);
+}
+function panzoom(stat) {
+  const draws = [], gaps = [], base = Object.assign({}, S.view);
+  let last = now(), n = 0;
+  const tick = () => {
+    const t = now(); gaps.push(t - last); last = t;
+    const a = n / 20;
+    S.view = { k: base.k * (1 + 0.6 * Math.sin(a)), tx: base.tx + 120 * Math.cos(a), ty: base.ty + 80 * Math.sin(a * 1.3) };
+    const t0 = now(); draw(); draws.push(now() - t0);
+    if (++n < 180) { requestAnimationFrame(tick); return; }
+    stat('sweep-panzoom-draw', draws);
+    const fr = gaps.slice(2);
+    stat('sweep-panzoom-frame', fr);
+    // Frame gaps include the browser's own pacing: a background or headless
+    // window throttles requestAnimationFrame no matter what the page does,
+    // so the draw times above are the page's cost per frame.
+    console.info('okfctl perf sweep-panzoom-fps ' + (1000 * fr.length / fr.reduce((x, y) => x + y, 0)).toFixed(1) + ' visibility=' + document.visibilityState);
+  };
+  requestAnimationFrame(tick);
 }
 
 // start draws the page once. serve's page swaps it for one that also keeps
@@ -319,10 +1692,15 @@ function load() {
 let start = load;
 
 // live:begin
-// Live reload. serve re-reads the bundle when it changes on disk, and
-// /api/version names the load it is serving. The page asks once a second
-// (a 304 while nothing changed) and redraws when the answer moves. The
-// self-contained HTML export has no server, so graph export drops this block.
+// The part of the page that talks to serve: the node and search routes the
+// reading pane and search use, and live reload. serve re-reads the bundle
+// when it changes on disk, and /api/version names the load it is serving.
+// The page asks once a second (a 304 while nothing changed) and redraws when
+// the answer moves. The self-contained HTML export has no server, so graph
+// export drops this block.
+api.node = p => fetch('/api/node?path=' + encodeURIComponent(p)).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+api.search = q => fetch('/api/search?limit=20&q=' + encodeURIComponent(q)).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+
 let version = null;
 
 function askVersion() {

@@ -97,47 +97,46 @@ func xmlEscape(s string) string {
 }
 
 // The HTML export is the serve page with its graph read swapped for an
-// inlined data element and its live-reload block removed. These are the exact strings swapped; graphHTML refuses
-// to build a page if the embedded asset stops carrying the anchor once.
+// inlined data element and its live-reload block removed. These are the exact
+// strings swapped; graphHTML refuses to build a page if the embedded asset
+// stops carrying the anchor once.
 //
-// The element holds the compact explorer payload (explorer.CompactGraph, the
-// bytes serve sends at /api/graph), and htmlInlineLoad expands it in the
-// page to the {nodes, edges} shape /graph.json has, every duplicate edge
-// included, so the page draws exactly what serve draws from a fraction of the
-// bytes.
+// The element holds the compact explorer payload (the bytes serve sends at
+// /api/graph, okf_version included), which is the shape the page reads from
+// serve too, so htmlInlineLoad only parses it: the offline page draws exactly
+// what serve draws.
 const (
-	htmlFetchAnchor = "fetch('/graph.json').then(r => r.json())"
-	htmlInlineLoad  = "Promise.resolve(JSON.parse(document.getElementById('okfctl-graph-data').textContent))" +
-		".then(c => ({nodes: c.p.map((p, i) => ({path: p, title: c.t[i], type: c.types[c.ty[i]], " +
-		"neighborhood: c.hoods[c.h[i]], orphan: c.o[i] === 1})), " +
-		"edges: c.m.flatMap((n, k) => Array.from({length: n}, () => ({from: c.p[c.e[2 * k]], to: c.p[c.e[2 * k + 1]]})))}))"
-	htmlScriptOpen = "<script>"
-	// htmlLiveBegin and htmlLiveEnd mark the page's live-reload poll of
-	// /api/version. The export has no server to ask, so graphHTML cuts the
-	// block out, markers included.
+	htmlFetchAnchor = "fetch('/api/graph').then(r => r.json())"
+	htmlInlineLoad  = "Promise.resolve(JSON.parse(document.getElementById('okfctl-graph-data').textContent))"
+	htmlScriptOpen  = "<script>"
+	// htmlLiveBegin and htmlLiveEnd mark the part of the page that talks to
+	// serve: the node and search routes and the /api/version poll. The export
+	// has no server to ask, so graphHTML cuts the block out, markers included,
+	// and the reading pane shows each note's facts and links without its body.
 	htmlLiveBegin = "// live:begin\n"
 	htmlLiveEnd   = "// live:end\n"
 )
 
-// graphHTML builds one self-contained page: the embedded serve visualizer
+// graphHTML builds one self-contained page: the embedded serve explorer
 // (indexHTML, the same bytes serve writes) with the compact graph payload
 // inlined in a <script type="application/json"> element and the page's fetch
-// of /graph.json replaced by a read and expansion of that element. It opens
-// from file:// or any subpath of a static host, with no network request. Go's
-// JSON encoder writes <, >, and & as \u003c, \u003e, and \u0026, so no title
-// can close the element (</script) or open a comment (<!--). serve's own page
-// is never touched; the swap happens on a copy.
-func graphHTML(g okf.Graph) (string, error) {
+// of /api/graph replaced by a read of that element. b supplies the
+// okf_version the bundle declares, which the page shows. It
+// opens from file:// or any subpath of a static host, with no network
+// request. Go's JSON encoder writes <, >, and & as \u003c, \u003e, and
+// \u0026, so no title can close the element (</script) or open a comment
+// (<!--). serve's own page is never touched; the swap happens on a copy.
+func graphHTML(b *okf.Bundle, g okf.Graph) (string, error) {
 	page := string(indexHTML)
 	if strings.Count(page, htmlFetchAnchor) != 1 || !strings.Contains(page, htmlScriptOpen) {
-		return "", fmt.Errorf("embedded visualizer no longer loads /graph.json the way the html export expects")
+		return "", fmt.Errorf("embedded explorer no longer loads /api/graph the way the html export expects")
 	}
 	begin, end := strings.Index(page, htmlLiveBegin), strings.Index(page, htmlLiveEnd)
 	if begin < 0 || end < begin || strings.Count(page, htmlLiveBegin) != 1 {
-		return "", fmt.Errorf("embedded visualizer no longer marks its live-reload block the way the html export expects")
+		return "", fmt.Errorf("embedded explorer no longer marks its live block the way the html export expects")
 	}
 	page = page[:begin] + page[end+len(htmlLiveEnd):]
-	raw, err := explorer.CompactJSON(g)
+	raw, err := explorer.BundleCompactJSON(b, g)
 	if err != nil {
 		return "", fmt.Errorf("marshal compact graph: %w", err)
 	}

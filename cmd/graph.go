@@ -122,7 +122,7 @@ func newGraphExportCmd() *cobra.Command {
 			case "graphml":
 				fmt.Fprint(cmd.OutOrStdout(), graphML(g))
 			case "html":
-				page, err := graphHTML(g)
+				page, err := graphHTML(b, g)
 				if err != nil {
 					return err
 				}

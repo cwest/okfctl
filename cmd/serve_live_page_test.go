@@ -51,6 +51,7 @@ function fetch(url) {
   return Promise.resolve({ ok: true, json: () => Promise.resolve({ version: v }) });
 }
 let start = load;
+const api = {};
 LIVE_BLOCK
 const trace = [];
 (async () => {

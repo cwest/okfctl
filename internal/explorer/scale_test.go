@@ -127,6 +127,17 @@ func scaleDir(tb testing.TB) string {
 	return dir
 }
 
+// TestWriteScaleBundle writes the synthetic scale bundle to
+// OKFCTL_SCALE_WRITE, so okfctl serve can be pointed at it to measure the
+// explorer page at that size. It runs only when that variable is set.
+func TestWriteScaleBundle(t *testing.T) {
+	dir := os.Getenv("OKFCTL_SCALE_WRITE")
+	if dir == "" {
+		t.Skip("set OKFCTL_SCALE_WRITE=<empty dir> to write the 6,000-node synthetic bundle")
+	}
+	writeSyntheticBundle(t, dir, 6000, 20)
+}
+
 func timeRoute(h http.Handler, target string, gz bool, runs int) time.Duration {
 	start := time.Now()
 	for range runs {

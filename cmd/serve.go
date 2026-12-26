@@ -36,7 +36,7 @@ var indexHTML []byte
 // builds the graph and serializes every query-independent response once, here,
 // so no request rebuilds the graph or re-marshals it:
 //
-//	GET /            -> the embedded single-page visualizer
+//	GET /            -> the embedded single-page explorer
 //	GET /graph.json  -> BuildGraph(b) as JSON (same bytes as graph export)
 //	GET /api/graph   -> the same graph in the explorer's compact columns
 //	GET /api/node    -> one concept: facts, sanitized body HTML, links
@@ -154,15 +154,16 @@ func newServeCmd() *cobra.Command {
 	var addr string
 	c := &cobra.Command{
 		Use:   "serve [bundle-dir]",
-		Short: "Draw the bundle's link graph in your browser",
-		Long: "serve runs a web server on 127.0.0.1:8080 that draws the bundle's link graph in " +
-			"your browser, where you can click a node to see its type and links and filter the " +
-			"graph by type or by top-level directory. Dashed nodes are orphans. The page is part " +
-			"of the binary.\n\n" +
+		Short: "Explore the bundle's notes and links in your browser",
+		Long: "serve runs a web server on 127.0.0.1:8080 with an explorer for the bundle in your " +
+			"browser. Open a note and it sits in the middle with the notes it links with around it, " +
+			"its text beside them, and the links on each side listed; search, filter by type, " +
+			"top-level directory, or orphan, and walk from note to note. Dashed nodes are orphans. " +
+			"It works from a phone to a desktop, and the page is part of the binary.\n\n" +
 			"serve never edits the bundle, and it keeps up with your edits: at most once a second it " +
 			"checks the size and modification time of every file it reads, and when one has changed it " +
 			"loads the bundle again. The open page notices within a second or two and redraws, keeping " +
-			"the node you selected. An unchanged bundle is never loaded twice. It listens only on your " +
+			"the note you have open. An unchanged bundle is never loaded twice. It listens only on your " +
 			"own machine unless you pass --addr.\n\n" +
 			"Besides the page, serve answers these read-only routes, which a script can use too:\n\n" +
 			"  /graph.json                 the graph, the same bytes graph export prints\n" +
