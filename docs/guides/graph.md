@@ -1,9 +1,9 @@
 # Seeing the link graph
 
 Every link between two notes in a bundle is an arrow, and okfctl will show
-you all of them. `okfctl serve` draws the arrows in your browser, where you
-can filter by type or folder and click a note to see what it links to and
-what links to it. `okfctl graph export` prints the same graph as JSON,
+you all of them. `okfctl serve` opens an explorer in your browser: one note at
+a time in the middle, the notes it links with around it, and its text beside
+them, from a phone up to a desktop. `okfctl graph export` prints the same graph as JSON,
 Graphviz DOT, or GraphML for a script to query or another tool to draw, or as
 one HTML page that draws it with no server. `okfctl graph site` writes that
 page to a directory you can publish. Notes that nothing points at come out
@@ -56,32 +56,47 @@ $ okfctl serve cellar
 okfctl serve: http://127.0.0.1:8080 (Ctrl-C to stop)
 ```
 
-![The okfctl serve page for the cellar bundle. Four notes sit in a cluster, with Tannin selected in the middle and Oak, Nebbiolo, and Acidity linked to it. Acidity has a dashed pink ring, and a side panel shows Tannin's path, type, folder, and the three notes that link to it.](../assets/serve-cellar.png)
+![The okfctl serve explorer on the cellar bundle. Tannin sits in the middle of the canvas with Oak, Nebbiolo, and Acidity around it, each joined by a blue line for "linked from". A trail, a 2-hop toggle, a legend, and a small bundle map sit over the canvas, and the reading pane on the right shows Tannin's title, path, a one-line summary of its facts, and its text.](../assets/serve-cellar.png)
 
-The count in the top bar reads `4 nodes · 3 edges`. Each note is a dot with
-its `title` beside it (or its file name, if it has no title), and a dashed pink
-ring marks an orphan. The layout pushes dots apart and pulls linked ones
-close, then slows to a stop within a few seconds and scales the drawing to
-fit the window. It starts from the same place every time, so the same
-bundle draws the same picture on every load.
+The top bar names the bundle and counts it: `4 notes`, `3 links`, `1 orphan`,
+and the `okf_version` the bundle declares (`no version declared` when it
+declares none). Before you open a note, the page shows an outline: each
+folder at the bundle root (here `grapes` and `wine`) is a chapter, and its
+notes are listed by how many other notes they link with, or A to Z. On a
+phone the outline is the home screen.
 
-Click a dot to open a panel on the right. It shows the note's path, its type,
-its folder, the word *orphan* when that applies, and two lists (the notes it
-links to and the notes that link to it). Click Tannin and the second list
-names all three of the others. Close the panel with the ✕.
+Open a note, from the outline or by searching, and it moves to the middle of
+the canvas with each note it links with on a ring around it. The color of
+each line says which way the link runs: gold for a note it links to, blue for
+a note that links to it, and gray for both ways. Open Tannin and all three of
+the others sit around it on blue lines. `2-hop` adds a faint halo of the
+notes those neighbors link with. A neighbor's label is the start of its title,
+cut at the first dash, colon, or parenthesis; labels never overlap, and one
+with no room to fit shows when you point at its dot or zoom in. A dashed pink
+ring marks an orphan. The picture for a note is the same on every load.
 
-The two menus in the bar filter the drawing. `type` holds every type the
-bundle uses (here `Concept` and `Grape`). `neighborhood` holds each
-folder at the bundle root (here `grapes` and `wine`). Pick one and the rest
-disappear, along with any arrow that has an end out of view. Notes at the top of the
-bundle, outside any folder, have no neighborhood. They show only while that
-menu says `all`.
+The reading pane beside the canvas (a sheet you drag up from the bottom, on a
+phone) shows the note's type, folder, full title, path, its facts on one line,
+and its text, which `serve` renders as HTML with any raw HTML dropped. Under
+the text, `Links to` and `Linked from` list the notes on each side with
+counts, and `×3` marks a note linked three times, so the counts add up. A link
+inside the text opens that note in the explorer.
+
+Click any note to walk to it; the trail at the top records the walk, and your
+browser's back and forward buttons walk it too. Each note has its own address
+(`#/wine/tannin.md`), so you can bookmark or share one. Drag to pan, scroll or
+pinch to zoom, and the map in the corner shows the whole bundle with each
+folder as a region; click a region to jump to its most-linked note. Press `/`
+(or ⌘K) to search titles and paths, and `Esc` to close. `Filters` dims the
+notes outside a type, a folder, or the orphans, and never moves a dot. With
+reduced motion turned on in your system settings, the page skips the short
+animation between notes.
 
 The page keeps up with your edits. `serve` writes nothing back, but at most
 once a second it checks the size and modification time of every file it
 reads, and when one has changed it loads the bundle again. The open page asks
 `serve` once a second whether it has, and redraws when it has, keeping the
-note you selected and its panel. Edit a note's title and the new title is on
+note you have open. Edit a note's title and the new title is on
 the page within a second or two, while `serve` keeps running and the tab stays
 open. A bundle nobody touches is loaded once. Give it a path that doesn't exist
 (`okfctl serve missing`) and it exits 1 with `no such file or directory` in
@@ -93,13 +108,12 @@ Think twice about `0.0.0.0:8080`: that opens the page to your whole network
 with no login in front of it. On a busy port, `serve` prints its address line
 and then dies with `bind: address already in use`.
 
-The page itself draws from `/graph.json`, and that path returns the bytes
-`graph export` prints (it's the same code). `serve` also answers four routes a
-script, or a future version of the page, can read:
+`/graph.json` returns the bytes `graph export` prints (it's the same code).
+The page itself reads the other routes, and a script can too:
 
 | Route | What it returns |
 |---|---|
-| `/api/graph` | The same graph in compact columns: node arrays (`p` path, `t` title, `ty` and `h` indexes into the `types` and `hoods` tables, `o` orphan, `d` distinct neighbors), edges as distinct `[from, to]` index pairs in `e`, and in `m` how many links each pair stands for |
+| `/api/graph` | The same graph in compact columns: node arrays (`p` path, `t` title, `ty` and `h` indexes into the `types` and `hoods` tables, `o` orphan, `d` distinct neighbors), edges as distinct `[from, to]` index pairs in `e`, in `m` how many links each pair stands for, and in `okf` the `okf_version` the bundle declares (absent when it declares none) |
 | `/api/node?path=wine/oak.md` | One note: its title, type, folder, status (absent reads as `stable`), `generated`, and `sources`, its body as HTML with any raw HTML dropped, and the notes it links to and from |
 | `/api/search?q=tannin` | The notes `okfctl search` finds for that text, with `field=` and `limit=` (50 by default, 0 for all) |
 | `/api/version` | `{"version": "..."}`, a value that changes each time `serve` loads the bundle again; the page asks for it to know when to redraw |
@@ -280,13 +294,18 @@ It needs no server and makes no network request, so it works offline:
 $ okfctl graph export --format html cellar > cellar.html
 ```
 
-Open `cellar.html` in a browser and you get the page from
-[Draw it in your browser](#draw-it-in-your-browser), with the same filters and
-the same panel. The graph sits in the page as compact JSON, the same bytes
-`serve` sends at `/api/graph`, escaped so that no title can end the page's
-script early. That keeps the page small: for a bundle of 598 notes and 12,378
-links it is about a ninth the size it was when the page carried the full
-`graph export` JSON.
+Open `cellar.html` in a browser and you get the explorer from
+[Draw it in your browser](#draw-it-in-your-browser): the outline, the canvas,
+the trail, the map, the filters, and search by title and path. The graph sits
+in the page as compact JSON, the same bytes `serve` sends at `/api/graph`,
+escaped so that no title can end the page's script early. That keeps the page
+small: for a bundle of 598 notes and 12,378 links it is about a ninth the size
+it would be carrying the full `graph export` JSON.
+
+The page carries the graph, not the notes' text. Its reading pane shows each
+note's type, folder, title, path, and both link lists, and says that the text
+needs `okfctl serve`. Carrying every note's text would make the page as big
+as the bundle.
 
 `graph site` writes the same view as a small static site, for a web host or a
 CI artifact. It writes `index.html` (the page `--format html` prints),
@@ -329,10 +348,10 @@ $ okfctl graph site cellar --out cellar-site
 Wrote 4 nodes and 3 edges to cellar-site (open cellar-site/index.html)
 ```
 
-The static page has no search box; the site carries the graph, not the notes.
-`serve` answers word search at `/api/search` (the matches `okfctl search`
-finds). Searching by meaning needs a model and an index at query time, which
-neither carries.
+The static page searches titles and paths, which it carries. It can't search
+the notes' text, since it doesn't carry that; `serve` answers word search at
+`/api/search` (the matches `okfctl search` finds). Searching by meaning needs
+a model and an index at query time, which neither carries.
 
 The JSON `graph export` prints is the graph file itself, for another tool to
 read. It never comes wrapped in the envelope that `lint` and the other result
@@ -408,9 +427,9 @@ $ okfctl graph export --no-ignore cellar | jq '.nodes | length'
 6
 ```
 
-You can't zoom or pan the browser view, and it won't show you a note's text.
-It works best on a bundle you can take in at a glance. For a large one, filter
-by neighborhood, or export DOT for Graphviz or GraphML for Gephi and let them lay it out.
+The explorer draws one note's neighborhood at a time, never the whole graph,
+so it stays readable at thousands of notes. To see the whole graph laid out at
+once, export DOT for Graphviz or GraphML for Gephi and let them draw it.
 
 ## Next
 

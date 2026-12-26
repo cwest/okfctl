@@ -164,3 +164,69 @@ func TestRenderBody_AutoLinksUseResolver(t *testing.T) {
 		t.Errorf("script autolink linked:\n%s", out)
 	}
 }
+
+// Footnotes render (positive control): a reference, a multi-reference like
+// `[^3][^3-2]`, and their definitions become a footnote section whose
+// links are in-page anchors (no href leaves the explorer), and a link inside
+// a definition still goes through the §6 resolver and the no-referrer rule.
+func TestRenderBody_Footnotes(t *testing.T) {
+	b := writeBundle(t, map[string]string{
+		"index.md": "# KB\n",
+		"b.md":     node("B", "# B\n"),
+		"a.md": node("A", "Claim one.[^1] Claim two.[^3][^3-2]\n\n"+
+			"[^1]: See [b](b.md).\n"+
+			"[^3]: Source <https://src.example/x>.\n"+
+			"[^3-2]: Second <script>alert(1)</script> source.\n"),
+	})
+	out, targets := RenderBody(b, "a.md", b.Nodes["a.md"].Body)
+	if strings.Contains(out, "[^") {
+		t.Errorf("raw footnote markers left:\n%s", out)
+	}
+	for _, s := range []string{
+		`class="footnotes"`, `role="doc-noteref"`, `role="doc-backlink"`,
+		`href="#okf-fn:1"`, `href="#okf-fn:2"`, `href="#okf-fn:3"`, `id="okf-fn:3"`,
+		`data-node="b.md"`,
+		`<a href="https://src.example/x" rel="noopener noreferrer">`,
+	} {
+		if !strings.Contains(out, s) {
+			t.Errorf("missing %s:\n%s", s, out)
+		}
+	}
+	if strings.Contains(out, "<script") {
+		t.Errorf("raw HTML in a footnote passed through:\n%s", out)
+	}
+	for _, href := range hrefs(out) {
+		if !strings.HasPrefix(href, "#") && !strings.HasPrefix(href, "https://") {
+			t.Errorf("footnote href leaves the explorer: %q", href)
+		}
+	}
+	if !reflect.DeepEqual(targets, []string{"b.md"}) {
+		t.Errorf("targets %v", targets)
+	}
+}
+
+// Negative control: `[^x]` inside a code span or a fenced block is code, not
+// a footnote reference, so it stays literal and no footnote section appears.
+func TestRenderBody_FootnoteMarkersInCodeStayLiteral(t *testing.T) {
+	b := writeBundle(t, map[string]string{
+		"index.md": "# KB\n",
+		"a.md":     node("A", "Write `[^x]` for a note.\n\n```\nsee [^y]\n```\n"),
+	})
+	out, _ := RenderBody(b, "a.md", b.Nodes["a.md"].Body)
+	for _, s := range []string{"<code>[^x]</code>", "see [^y]"} {
+		if !strings.Contains(out, s) {
+			t.Errorf("missing literal %s:\n%s", s, out)
+		}
+	}
+	if strings.Contains(out, "footnote") {
+		t.Errorf("code rendered as a footnote:\n%s", out)
+	}
+}
+
+func hrefs(s string) []string {
+	var out []string
+	for _, part := range strings.Split(s, `href="`)[1:] {
+		out = append(out, part[:strings.IndexByte(part, '"')])
+	}
+	return out
+}

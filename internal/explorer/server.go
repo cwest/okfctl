@@ -97,7 +97,7 @@ type nodeEntry struct {
 // NewHandler precomputes every query-independent response for b. g must be
 // okf.BuildGraph(b); pages carry the / and /graph.json bytes.
 func NewHandler(b *okf.Bundle, g okf.Graph, pages Pages) (*Handler, error) {
-	compact, err := CompactJSON(g)
+	compact, err := BundleCompactJSON(b, g)
 	if err != nil {
 		return nil, fmt.Errorf("marshal compact graph: %w", err)
 	}

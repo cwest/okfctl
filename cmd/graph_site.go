@@ -80,7 +80,7 @@ func newGraphSiteCmd() *cobra.Command {
 				return err
 			}
 			g := okf.BuildGraph(b)
-			page, err := graphHTML(g)
+			page, err := graphHTML(b, g)
 			if err != nil {
 				return err
 			}
@@ -88,7 +88,7 @@ func newGraphSiteCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			compact, err := explorer.CompactJSON(g)
+			compact, err := explorer.BundleCompactJSON(b, g)
 			if err != nil {
 				return err
 			}

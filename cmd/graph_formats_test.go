@@ -423,10 +423,10 @@ func TestGraphExport_JSONAndDOTUnchanged(t *testing.T) {
 // Negative control: serve delivers exactly the pinned page. The exports patch
 // a copy at export time and never the asset serve writes, so this hash moves
 // only when a change edits assets/index.html on purpose. It moved last for
-// live reload: the page polls /api/version and redraws when the bundle changes,
-// and marks itself current only after a draw succeeds.
+// the Focus explorer, which replaced the whole-graph drawing with one note's
+// neighborhood, a reading pane, and an outline, and reads /api/graph.
 func TestServeHandler_ByteIdenticalToPinnedPage(t *testing.T) {
-	const pinnedPageSHA256 = "5a4ccb4a2dbf365aca6b8d0a39b49cde1e4d3787a18d7ad42f38fff055f68800"
+	const pinnedPageSHA256 = "cb73913889361b8cd0469f95ebf3c76d2a24e957fa1270745abb845e5dd1746e"
 	dir := writeGraphFixture(t)
 	b, err := okf.Load(dir)
 	if err != nil {
@@ -485,9 +485,10 @@ func TestGraphExport_GraphMLDeclaresEveryJSONNodeField(t *testing.T) {
 
 // The html export inlines the compact explorer payload, and the page's own
 // load expression (htmlInlineLoad, run under node against the inlined
-// element) expands it to exactly the graph graph export prints, duplicate
-// edges included, so the offline page draws what serve draws.
-func TestGraphExport_HTMLInlineLoadExpandsToGraph(t *testing.T) {
+// element) yields exactly the payload serve sends at /api/graph, okf_version
+// included, which expands to the graph graph export prints, duplicate edges
+// included. So the offline page draws what serve draws.
+func TestGraphExport_HTMLInlineLoadIsServesPayload(t *testing.T) {
 	node := nodeBin(t)
 	dir := writeHostileGraphFixture(t)
 	out, err := runOKF(t, "graph", "export", "--format", "html", dir)
@@ -497,10 +498,6 @@ func TestGraphExport_HTMLInlineLoadExpandsToGraph(t *testing.T) {
 	m := inlinedGraphRE.FindStringSubmatch(out)
 	if m == nil {
 		t.Fatal("no inlined graph data element")
-	}
-	var c explorer.CompactGraph
-	if err := json.Unmarshal([]byte(m[1]), &c); err != nil || c.Version != explorer.CompactVersion {
-		t.Fatalf("inlined data is not the compact payload: %v", err)
 	}
 	dataFile := filepath.Join(t.TempDir(), "data.json")
 	if err := os.WriteFile(dataFile, []byte(m[1]), 0o644); err != nil {
@@ -516,11 +513,57 @@ func TestGraphExport_HTMLInlineLoadExpandsToGraph(t *testing.T) {
 	if err != nil {
 		t.Fatalf("node: %v\n%s", err, stderr.String())
 	}
-	var expanded okf.Graph
-	if err := json.Unmarshal(got, &expanded); err != nil {
-		t.Fatalf("expanded graph is not JSON: %v\n%s", err, got)
+	b, err := okf.Load(dir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if want := loadFixtureGraph(t, dir); !reflect.DeepEqual(expanded, want) {
-		t.Fatalf("page expands the inlined data to\n%+v\nwant\n%+v", expanded, want)
+	rec := httptest.NewRecorder()
+	newServeHandler(b).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/graph", nil))
+	var fromPage, fromServe explorer.CompactGraph
+	if err := json.Unmarshal(got, &fromPage); err != nil {
+		t.Fatalf("page load is not the compact payload: %v\n%s", err, got)
 	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &fromServe); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(fromPage, fromServe) {
+		t.Fatalf("page loads\n%+v\nserve sends\n%+v", fromPage, fromServe)
+	}
+	if want := loadFixtureGraph(t, dir); !reflect.DeepEqual(fromPage.Expand(), want) {
+		t.Fatalf("page payload expands to\n%+v\nwant\n%+v", fromPage.Expand(), want)
+	}
+}
+
+// The export has no server, so it carries no route only serve answers: the
+// reading pane shows a note's facts and links and says plainly that its text
+// needs serve, rather than failing a fetch. Positive control: serve's page
+// does call /api/node and /api/search.
+func TestGraphExport_HTMLDegradesWithoutNodeRoute(t *testing.T) {
+	dir := writeGraphFixture(t)
+	out, err := runOKF(t, "graph", "export", "--format", "html", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{"/api/node", "/api/search", "/api/version", "/api/graph"} {
+		if strings.Contains(out, route) {
+			t.Errorf("html export still names %s", route)
+		}
+		if route != "/api/graph" && !strings.Contains(string(indexHTML), "'"+route) {
+			t.Errorf("serve page never calls %s; the export cut is a no-op", route)
+		}
+	}
+	if !strings.Contains(out, "Run <code>okfctl serve</code> on the bundle to read each note here.") {
+		t.Error("html export does not explain why a note's text is missing")
+	}
+}
+
+// The export of a real-corpus-sized bundle stays small: the page itself (the
+// embedded explorer, without the graph) is pinned under 100 KB, so the graph
+// payload dominates the file and a bundle's export grows only with its graph.
+func TestGraphExport_HTMLPageSize(t *testing.T) {
+	const maxPage = 100 * 1024
+	if n := len(indexHTML); n > maxPage {
+		t.Errorf("embedded explorer is %d bytes, over the %d pin", n, maxPage)
+	}
+	t.Logf("embedded explorer: %d bytes", len(indexHTML))
 }

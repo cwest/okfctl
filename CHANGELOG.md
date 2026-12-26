@@ -27,9 +27,28 @@ tagged release, goreleaser generates the release notes from the commit log
   `/api/version` route once a second (a 304 while nothing changed) and
   redraws, keeping the selected note. On a 598-note bundle an edit reaches
   `/api/node` 1.0 s after the write.
+- `/api/graph` carries the bundle's declared `okf_version` as `okf`, absent
+  when the bundle declares none.
 
 ### Changed
 
+- The `okfctl serve` page is a new explorer that works from a phone to a
+  desktop. It draws one note at a time with its distinct neighbors on rings
+  around it, and colors each line by link direction. It adds an optional
+  2-hop halo, a trail you can walk back with the browser's back button, and a
+  map of the whole bundle by folder. Labels never overlap. Beside the canvas
+  (a bottom sheet on a phone) a reading pane shows the note's text and its
+  outbound and inbound links with counts that reconcile. Before a note is
+  open, the page shows an outline of folders and notes. Search covers titles
+  and paths, filters dim without moving anything, and each note has its own
+  address (`#/<path>`). It never draws the whole graph, so it stays fast at
+  6,000 notes. `graph export --format html` and `graph site` carry the same
+  explorer; with no server they show each note's facts and links but not its
+  text.
+- `/api/node` renders Markdown footnotes. A reference like `[^1]` or
+  `[^3][^3-2]` becomes a numbered link to a footnote list at the end of the
+  body, where it used to show as literal text. Footnote links stay inside the
+  page, and a `[^x]` in code stays as written.
 - `okfctl serve` builds the page, `/graph.json`, and `/api/graph` once at
   startup instead of on every request. It renders each note on its first
   request and keeps the result; a search runs per request. Every route now gzips for a client that accepts it and carries an
