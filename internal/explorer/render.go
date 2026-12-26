@@ -58,7 +58,13 @@ func RenderBody(b *okf.Bundle, fromFile, body string) (string, []string) {
 	// The GFM extension registers renderers for its nodes (tables,
 	// strikethrough, task lists); the link override is added at a higher
 	// priority on the same renderer.
-	md := goldmark.New(goldmark.WithExtensions(extension.GFM),
+	// Footnotes ([^1], [^3][^3-2]) render as a footnote section. Their ids
+	// carry an okf- prefix so they cannot collide with the page's own ids,
+	// and every footnote link is an in-page #fragment the page scrolls to
+	// inside the reading pane; definition text goes through the same link
+	// override and safe mode as the rest of the body.
+	md := goldmark.New(goldmark.WithExtensions(extension.GFM,
+		extension.NewFootnote(extension.WithFootnoteIDPrefix("okf-"))),
 		goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(nr, 100))))
 	doc := md.Parser().Parse(text.NewReader(src))
 	var buf bytes.Buffer
