@@ -170,60 +170,31 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 	}
 	skipped := map[string]bool{}
 	escaped := map[string]bool{}
-	err = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if p == root {
-			// The bundle root is never a dot-path or skip candidate, even if its
-			// own base name matches: rules apply to names under the root.
+	err = walkBundle(root, realRoot, cfg, func(e walkEntry) error {
+		switch e.event {
+		case walkEscaped:
+			escaped[e.rel] = true
 			return nil
-		}
-		rel, err := filepath.Rel(root, p)
-		if err != nil {
-			return err
-		}
-		rel = filepath.ToSlash(rel)
-		kind := ClassifyPath(rel)
-		if kind == KindExcluded {
-			// §3.2 rule 4: a dot-path is not part of the bundle.
-			if d.IsDir() {
-				return fs.SkipDir
-			}
+		case walkSkippedDir:
+			skipped[e.rel] = true
 			return nil
-		}
-		// WalkDir never descends a symlinked directory, so a symlink entry is
-		// the only way a walked path can leave the root. Resolve it and skip
-		// it when it lands outside. Only entries Load would otherwise act on
-		// are recorded: .md files and directories (assets are never read).
-		if d.Type()&fs.ModeSymlink != 0 {
-			if out, isDir := symlinkEscapes(realRoot, p); out && (isDir || kind != KindAsset) {
-				escaped[rel] = true
-				return nil
-			}
-		}
-		if d.IsDir() {
-			// Prune vendored/derived subtrees before descending.
-			if !cfg.noIgnore && DefaultSkipDirs[d.Name()] {
-				skipped[rel] = true
-				return fs.SkipDir
-			}
-			b.dirs[rel] = true
+		case walkDir:
+			b.dirs[e.rel] = true
 			return nil
-		}
-		if kind == KindAsset {
+		case walkAsset:
 			// §3.2 rule 3: an asset is never read, but it MAY be a link or
 			// path-field target, so the §6 resolver must know it exists.
-			b.files[rel] = true
+			b.files[e.rel] = true
 			return nil
 		}
+		rel, p := e.rel, e.path
 		// p is a bundle file discovered by walking the user's bundle root;
 		// reading the user's own bundle is the loader's purpose.
 		src, err := os.ReadFile(p) //nolint:gosec // G304: reading a file from the user's own bundle root
 		if err != nil {
 			return err
 		}
-		if kind == KindReserved {
+		if e.kind == KindReserved {
 			b.Reserved[rel] = markEncoding(reservedNode(rel, src), src)
 			return nil
 		}
@@ -253,7 +224,7 @@ func Load(root string, opts ...LoadOption) (*Bundle, error) {
 		}
 		sort.Strings(b.SkippedDirs)
 	}
-	if out, _ := symlinkEscapes(realRoot, filepath.Join(root, ".okf")); out {
+	if sidecarEscapes(root, realRoot) {
 		escaped[".okf"] = true
 	}
 	if len(escaped) > 0 {
