@@ -170,7 +170,8 @@ type handlerConfig struct {
 	// loadBundle loads the bundle for /stats and /graph; nil is okf.Load.
 	// Tests count calls through it.
 	loadBundle func(root string, opts ...okf.LoadOption) (*okf.Bundle, error)
-	// now is the clock the fingerprint interval runs on; nil is time.Now.
+	// now is the clock the fingerprint interval runs on; nil is
+	// clock.Elapsed (livebundle's default).
 	now func() time.Time
 }
 

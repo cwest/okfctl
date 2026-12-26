@@ -423,9 +423,10 @@ func TestGraphExport_JSONAndDOTUnchanged(t *testing.T) {
 // Negative control: serve delivers exactly the pinned page. The exports patch
 // a copy at export time and never the asset serve writes, so this hash moves
 // only when a change edits assets/index.html on purpose. It moved last for
-// live reload: the page polls /api/version and redraws when the bundle changes.
+// live reload: the page polls /api/version and redraws when the bundle changes,
+// and marks itself current only after a draw succeeds.
 func TestServeHandler_ByteIdenticalToPinnedPage(t *testing.T) {
-	const pinnedPageSHA256 = "cd0e40aac3848afb8dc6c84ee57a4e624acba73d03deb0dfcb1af271d8ca2262"
+	const pinnedPageSHA256 = "5a4ccb4a2dbf365aca6b8d0a39b49cde1e4d3787a18d7ad42f38fff055f68800"
 	dir := writeGraphFixture(t)
 	b, err := okf.Load(dir)
 	if err != nil {

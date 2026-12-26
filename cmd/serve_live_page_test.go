@@ -26,13 +26,21 @@ import (
 
 // livePollHarness runs the page's live block with a scripted /api/version and
 // a counting load(). Each scripted answer is one poll: a version string, null
-// for a failed request, or "hidden" for a tick while the tab is hidden. It
-// prints how many times the page fetched the version and redrew.
+// for a failed request, or "hidden" for a tick while the tab is hidden. The
+// second argument lists the load() calls (1-based) that reject, as a failed
+// /graph.json fetch would. It prints how many times the page fetched the
+// version, called load(), and drew successfully.
 const livePollHarness = `
 const script = JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8'));
+const failLoads = JSON.parse(require('fs').readFileSync(process.argv[3], 'utf8'));
 const document = { hidden: false };
-let loads = 0, asks = 0, i = 0;
-function load() { loads++; return Promise.resolve(); }
+let loads = 0, draws = 0, asks = 0, i = 0;
+function load() {
+  loads++;
+  if (failLoads.includes(loads)) return Promise.reject(new Error('graph fetch failed'));
+  draws++;
+  return Promise.resolve();
+}
 const timers = [];
 function setTimeout(fn) { timers.push(fn); }
 function fetch(url) {
@@ -56,18 +64,28 @@ const trace = [];
       timers.shift()();
     }
   }
-  console.log(JSON.stringify({ asks, loads, trace }));
+  console.log(JSON.stringify({ asks, loads, draws, trace }));
 })();
 `
 
 type pollReport struct {
 	Asks  int   `json:"asks"`
 	Loads int   `json:"loads"`
+	Draws int   `json:"draws"`
 	Trace []int `json:"trace"`
 }
 
 func runLivePoll(t *testing.T, script []any) pollReport {
 	t.Helper()
+	return runLivePollFailing(t, script, nil)
+}
+
+// runLivePollFailing is runLivePoll with the listed load() calls rejecting.
+func runLivePollFailing(t *testing.T, script []any, failLoads []int) pollReport {
+	t.Helper()
+	if failLoads == nil {
+		failLoads = []int{}
+	}
 	node := nodeBin(t)
 	page := string(indexHTML)
 	i, j := strings.Index(page, htmlLiveBegin), strings.Index(page, htmlLiveEnd)
@@ -84,8 +102,13 @@ func runLivePoll(t *testing.T, script []any) pollReport {
 	if err := os.WriteFile(sp, spec, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	fails, _ := json.Marshal(failLoads)
+	fp := filepath.Join(dir, "fails.json")
+	if err := os.WriteFile(fp, fails, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var out, stderr bytes.Buffer
-	c := exec.Command(node, js, sp)
+	c := exec.Command(node, js, sp, fp)
 	c.Stdout, c.Stderr = &out, &stderr
 	if err := c.Run(); err != nil {
 		t.Fatalf("node: %v\n%s", err, stderr.String())
@@ -123,5 +146,26 @@ func TestServePageLive_FailedAndHiddenPollsKeepGoing(t *testing.T) {
 	r := runLivePoll(t, []any{"v1", nil, "hidden", "v1", nil, "v2", "v2"})
 	if r.Loads != 2 {
 		t.Fatalf("loads = %d (%+v), want 2 (first draw + the v2 change)", r.Loads, r)
+	}
+}
+
+// A failed first draw (the /graph.json fetch rejects) must not mark the page
+// current: the next poll, with the version unchanged, draws again. Otherwise
+// the page stays blank until the bundle changes.
+func TestServePageLive_FailedFirstLoadRetries(t *testing.T) {
+	r := runLivePollFailing(t, []any{"v1", "v1", "v1", "v1"}, []int{1})
+	if r.Loads != 2 || r.Draws != 1 {
+		t.Fatalf("loads=%d draws=%d (%+v), want the failed first draw retried once: loads=2 draws=1", r.Loads, r.Draws, r)
+	}
+}
+
+// A failed redraw after a change must not mark the page current either: the
+// next poll, with the version unchanged, redraws. Otherwise the page stays on
+// the stale drawing until the next edit, and a restarted serve computes the
+// same fingerprint, so it would never recover on its own.
+func TestServePageLive_FailedRedrawRetries(t *testing.T) {
+	r := runLivePollFailing(t, []any{"v1", "v2", "v2", "v2", "v2"}, []int{2})
+	if r.Loads != 3 || r.Draws != 2 {
+		t.Fatalf("loads=%d draws=%d (%+v), want the failed v2 redraw retried once: loads=3 draws=2", r.Loads, r.Draws, r)
 	}
 }

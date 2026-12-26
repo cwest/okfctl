@@ -336,8 +336,9 @@ function poll() {
   askVersion()
     .then(v => {
       if (!v || v === version) return;
-      version = v;
-      return load();
+      // Only a successful draw makes the page current; a failed graph
+      // fetch leaves version stale so the next poll tries again.
+      return load().then(() => { version = v; });
     })
     .catch(() => {})
     .then(() => setTimeout(poll, 1000));
@@ -347,7 +348,7 @@ function poll() {
 // between, the drawn graph is newer than the version and the first poll
 // redraws once more, instead of missing the change.
 start = () => askVersion()
-  .then(v => { version = v; return load(); })
+  .then(v => load().then(() => { version = v; }))
   .catch(() => {})
   .then(() => setTimeout(poll, 1000));
 // live:end
