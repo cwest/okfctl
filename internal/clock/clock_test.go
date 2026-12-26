@@ -127,3 +127,22 @@ func TestNow_MalformedPanicsRatherThanFallingBack(t *testing.T) {
 	}()
 	_ = Now()
 }
+
+// Elapsed measures intervals, so SOURCE_DATE_EPOCH must not pin it: with the
+// variable set, two reads a moment apart still differ, and a malformed value
+// does not panic (nothing is written from it).
+func TestElapsed_IgnoresSourceDateEpoch(t *testing.T) {
+	t.Setenv(EnvVar, "1791599400")
+	pinned := Now()
+	a := Elapsed()
+	time.Sleep(5 * time.Millisecond)
+	b := Elapsed()
+	if !b.After(a) {
+		t.Fatalf("Elapsed did not advance with SOURCE_DATE_EPOCH set: %v then %v", a, b)
+	}
+	if a.Equal(pinned) {
+		t.Fatalf("Elapsed returned the pinned instant %v", pinned)
+	}
+	t.Setenv(EnvVar, "yesterday")
+	_ = Elapsed()
+}

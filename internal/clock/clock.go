@@ -122,3 +122,12 @@ func Now() time.Time {
 	}
 	return (*wall.Load())()
 }
+
+// Elapsed returns the real wall clock for measuring how long something took
+// or how long ago it happened inside one process: a cache's refresh interval,
+// a timeout. SOURCE_DATE_EPOCH does not apply, because it pins the timestamps
+// okfctl writes, and a pinned interval clock never advances; a cache measured
+// on it would never look at the disk again. Never write its value anywhere.
+func Elapsed() time.Time {
+	return (*wall.Load())()
+}
