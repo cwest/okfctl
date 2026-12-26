@@ -78,8 +78,21 @@ func TestGraphSite_WritesServePageAndGraph(t *testing.T) {
 	if err != nil {
 		t.Fatalf("graph site: %v\n%s", err, msg)
 	}
-	if got, want := strings.Join(listDir(t, out), ","), ".okfctl-site,graph.json,index.html"; got != want {
+	if got, want := strings.Join(listDir(t, out), ","), ".okfctl-site,api-graph.json,graph.json,index.html"; got != want {
 		t.Fatalf("graph site wrote %s, want %s", got, want)
+	}
+
+	// api-graph.json is the compact payload serve sends at /api/graph, and
+	// it is the data index.html carries inline.
+	b0, _ := okf.Load(dir)
+	rec0 := httptest.NewRecorder()
+	newServeHandler(b0).ServeHTTP(rec0, httptest.NewRequest(http.MethodGet, "/api/graph", nil))
+	compact, _ := os.ReadFile(filepath.Join(out, "api-graph.json"))
+	if string(compact) != rec0.Body.String() {
+		t.Errorf("site api-graph.json differs from serve /api/graph")
+	}
+	if idx, _ := os.ReadFile(filepath.Join(out, "index.html")); !strings.Contains(string(idx), ">"+string(compact)+"</script>") {
+		t.Errorf("site index.html does not inline the api-graph.json bytes")
 	}
 
 	// graph.json is byte-identical to graph export --format json and to

@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/cwest/okfctl/internal/explorer"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
@@ -27,36 +28,38 @@ import (
 //go:embed assets/index.html
 var indexHTML []byte
 
-// newServeHandler builds the read-only HTTP handler for a loaded bundle:
+// newServeHandler builds the read-only HTTP handler for a loaded bundle. It
+// builds the graph and serializes every query-independent response once, here,
+// so no request rebuilds the graph or re-marshals it:
 //
 //	GET /            -> the embedded single-page visualizer
-//	GET /graph.json  -> BuildGraph(b) as JSON (same serializer as graph export)
+//	GET /graph.json  -> BuildGraph(b) as JSON (same bytes as graph export)
+//	GET /api/graph   -> the same graph in the explorer's compact columns
+//	GET /api/node    -> one concept: facts, sanitized body HTML, links
+//	GET /api/search  -> the lexical matches okfctl search finds
+//
+// Every route sends a strong ETag, answers If-None-Match with 304, and gzips
+// when the client accepts it (internal/explorer, internal/httpcache).
 func newServeHandler(b *okf.Bundle) http.Handler {
-	mux := http.NewServeMux()
-
-	mux.HandleFunc("/graph.json", func(w http.ResponseWriter, r *http.Request) {
-		out, err := graphJSON(okf.BuildGraph(b))
-		if err != nil {
+	h, err := buildServeHandler(b)
+	if err != nil {
+		return http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		fmt.Fprintln(w, out)
-	})
+		})
+	}
+	return h
+}
 
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		// ServeMux's "/" is a catch-all; only the exact root serves the page.
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		// Write errors here mean the client hung up mid-response; nothing to
-		// recover, and headers are already sent so http.Error is unavailable.
-		_, _ = w.Write(indexHTML)
-	})
-
-	return mux
+// buildServeHandler is newServeHandler with the error the graph marshal can
+// return, so serve can refuse to start instead of serving 500s.
+func buildServeHandler(b *okf.Bundle) (*explorer.Handler, error) {
+	g := okf.BuildGraph(b)
+	data, err := graphJSON(g)
+	if err != nil {
+		return nil, err
+	}
+	// /graph.json carries the trailing newline graph export prints.
+	return explorer.NewHandler(b, g, explorer.Pages{Index: indexHTML, GraphJSON: []byte(data + "\n")})
 }
 
 func newServeCmd() *cobra.Command {
@@ -70,6 +73,15 @@ func newServeCmd() *cobra.Command {
 			"of the binary.\n\n" +
 			"serve loads the bundle at startup and never edits it. Restart it to pick up a " +
 			"change. It listens only on your own machine unless you pass --addr.\n\n" +
+			"Besides the page, serve answers these read-only routes, which a script can use too:\n\n" +
+			"  /graph.json                 the graph, the same bytes graph export prints\n" +
+			"  /api/graph                  the same graph in compact columns, for the page\n" +
+			"  /api/node?path=<node-path>  one node: its facts, its body as safe HTML, and its links\n" +
+			"  /api/search?q=<text>        the nodes okfctl search finds (field= and limit= work too)\n\n" +
+			"serve builds the page, /graph.json, and /api/graph once, at startup. It renders a node " +
+			"the first time someone asks for it and keeps the result, and it runs each search when " +
+			"it arrives. Every answer is gzipped for a browser that accepts it and carries an ETag, " +
+			"so a reload that finds nothing new costs a 304 and no data.\n\n" +
 			"The web view is okfctl's own feature, not part of the OKF spec. The guide at " +
 			"https://okfctl.dev/guides/graph/ shows what it draws and how to read it.",
 		Example: "  # Serve the bundle in the current directory on http://127.0.0.1:8080\n" +
@@ -86,12 +98,16 @@ func newServeCmd() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("load bundle: %w", err)
 			}
+			h, err := buildServeHandler(b)
+			if err != nil {
+				return err
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "okfctl serve: http://%s (Ctrl-C to stop)\n", addr)
 			// ReadHeaderTimeout bounds slow-header (Slowloris) clients; the
 			// bare http.ListenAndServe has none (gosec G114).
 			srv := &http.Server{
 				Addr:              addr,
-				Handler:           newServeHandler(b),
+				Handler:           h,
 				ReadHeaderTimeout: 10 * time.Second,
 			}
 			return srv.ListenAndServe()

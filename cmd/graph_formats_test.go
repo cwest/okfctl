@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
@@ -30,6 +31,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cwest/okfctl/internal/explorer"
 	"github.com/cwest/okfctl/internal/okf"
 )
 
@@ -265,13 +267,15 @@ func TestGraphExport_HTMLInlinesGraphAndNeverFetches(t *testing.T) {
 	if len(m) != 1 {
 		t.Fatalf("want exactly one inlined graph data element, got %d", len(m))
 	}
-	var inlined okf.Graph
+	// The element holds the compact payload, which expands to BuildGraph's
+	// graph exactly.
+	var inlined explorer.CompactGraph
 	if err := json.Unmarshal([]byte(m[0][1]), &inlined); err != nil {
 		t.Fatalf("inlined graph is not JSON: %v", err)
 	}
 	g := loadFixtureGraph(t, dir)
 	want, _ := json.Marshal(g)
-	got, _ := json.Marshal(inlined)
+	got, _ := json.Marshal(inlined.Expand())
 	if !bytes.Equal(want, got) {
 		t.Errorf("inlined graph differs from BuildGraph:\n%s\nvs\n%s", got, want)
 	}
@@ -448,5 +452,47 @@ func TestGraphExport_GraphMLDeclaresEveryJSONNodeField(t *testing.T) {
 	}
 	if et := reflect.TypeFor[okf.GraphEdge](); et.NumField() != 2 {
 		t.Errorf("okf.GraphEdge gained a field; carry it as a GraphML edge key")
+	}
+}
+
+// The html export inlines the compact explorer payload, and the page's own
+// load expression (htmlInlineLoad, run under node against the inlined
+// element) expands it to exactly the graph graph export prints, duplicate
+// edges included, so the offline page draws what serve draws.
+func TestGraphExport_HTMLInlineLoadExpandsToGraph(t *testing.T) {
+	node := nodeBin(t)
+	dir := writeHostileGraphFixture(t)
+	out, err := runOKF(t, "graph", "export", "--format", "html", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := inlinedGraphRE.FindStringSubmatch(out)
+	if m == nil {
+		t.Fatal("no inlined graph data element")
+	}
+	var c explorer.CompactGraph
+	if err := json.Unmarshal([]byte(m[1]), &c); err != nil || c.Version != explorer.CompactVersion {
+		t.Fatalf("inlined data is not the compact payload: %v", err)
+	}
+	dataFile := filepath.Join(t.TempDir(), "data.json")
+	if err := os.WriteFile(dataFile, []byte(m[1]), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	script := "const fs = require('fs');\n" +
+		"const document = { getElementById: () => ({ textContent: fs.readFileSync(process.argv[process.argv.length - 1], 'utf8') }) };\n" +
+		htmlInlineLoad + ".then(g => process.stdout.write(JSON.stringify(g)));\n"
+	cmd := exec.Command(node, "-e", script, dataFile)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	got, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("node: %v\n%s", err, stderr.String())
+	}
+	var expanded okf.Graph
+	if err := json.Unmarshal(got, &expanded); err != nil {
+		t.Fatalf("expanded graph is not JSON: %v\n%s", err, got)
+	}
+	if want := loadFixtureGraph(t, dir); !reflect.DeepEqual(expanded, want) {
+		t.Fatalf("page expands the inlined data to\n%+v\nwant\n%+v", expanded, want)
 	}
 }

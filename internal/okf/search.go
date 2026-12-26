@@ -54,69 +54,102 @@ type SearchResult struct {
 // path for deterministic output. field restricts the match surface; FieldAny
 // searches title, tag, type, and body substring together.
 func Search(b *Bundle, query string, field SearchField) []SearchResult {
-	q := strings.ToLower(strings.TrimSpace(query))
-	if q == "" {
+	if strings.TrimSpace(query) == "" {
 		return nil
 	}
+	return NewSearchIndex(b).Search(query, field)
+}
 
+// SearchIndex holds each concept node's lowercased match surfaces, computed
+// once, so a long-running reader (okfctl serve) answers repeated queries
+// without lowercasing every body again. It is the only lexical matcher:
+// Search builds one and queries it, so the CLI and the server cannot disagree
+// about a hit. A SearchIndex is read-only after NewSearchIndex and safe for
+// concurrent use.
+type SearchIndex struct {
+	entries []searchEntry // sorted by path
+}
+
+type searchEntry struct {
+	path, title, typ, hood string
+	lTitle, lType, lBody   string
+	lTags                  []string
+}
+
+// NewSearchIndex snapshots the bundle's concept nodes for lexical search.
+func NewSearchIndex(b *Bundle) *SearchIndex {
 	paths := make([]string, 0, len(b.Nodes))
 	for p := range b.Nodes {
 		paths = append(paths, p)
 	}
 	sort.Strings(paths)
-
-	var out []SearchResult
+	ix := &SearchIndex{entries: make([]searchEntry, 0, len(paths))}
 	for _, p := range paths {
 		n := b.Nodes[p]
-		matched := matchedFields(n, q, field)
+		e := searchEntry{
+			path:  p,
+			title: nodeTitle(n),
+			typ:   n.Type(),
+			hood:  neighborhood(p),
+			lBody: strings.ToLower(n.Body),
+		}
+		e.lTitle = strings.ToLower(e.title)
+		e.lType = strings.ToLower(e.typ)
+		for _, t := range nodeTags(n) {
+			e.lTags = append(e.lTags, strings.ToLower(t))
+		}
+		ix.entries = append(ix.entries, e)
+	}
+	return ix
+}
+
+// Search runs query against the index with Search's semantics and ordering.
+func (ix *SearchIndex) Search(query string, field SearchField) []SearchResult {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return nil
+	}
+	var out []SearchResult
+	for i := range ix.entries {
+		e := &ix.entries[i]
+		matched := e.matchedFields(q, field)
 		if len(matched) == 0 {
 			continue
 		}
 		out = append(out, SearchResult{
-			Path:         p,
-			Title:        nodeTitle(n),
-			Type:         n.Type(),
-			Neighborhood: neighborhood(p),
+			Path:         e.path,
+			Title:        e.title,
+			Type:         e.typ,
+			Neighborhood: e.hood,
 			MatchedOn:    matched,
 		})
 	}
 	return out
 }
 
-// matchedFields returns the sorted, deduped set of fields (among the requested
-// surface) that node n matches for the lowercased query q. An empty slice means
-// no match.
-func matchedFields(n *Node, q string, field SearchField) []string {
-	set := map[string]bool{}
-
+// matchedFields returns the fields (among the requested surface) that the
+// entry matches for the lowercased query q, in sorted order (body, tag,
+// title, type). nil means no match.
+func (e *searchEntry) matchedFields(q string, field SearchField) []string {
 	want := func(f SearchField) bool { return field == FieldAny || field == f }
-
-	if want(FieldTitle) && strings.Contains(strings.ToLower(nodeTitle(n)), q) {
-		set["title"] = true
-	}
-	if want(FieldType) && strings.Contains(strings.ToLower(n.Type()), q) {
-		set["type"] = true
+	var fields []string
+	if want(FieldBody) && strings.Contains(e.lBody, q) {
+		fields = append(fields, "body")
 	}
 	if want(FieldTag) {
-		for _, t := range nodeTags(n) {
-			if strings.Contains(strings.ToLower(t), q) {
-				set["tag"] = true
+		for _, t := range e.lTags {
+			if strings.Contains(t, q) {
+				fields = append(fields, "tag")
 				break
 			}
 		}
 	}
-	if want(FieldBody) && strings.Contains(strings.ToLower(n.Body), q) {
-		set["body"] = true
+	if want(FieldTitle) && strings.Contains(e.lTitle, q) {
+		fields = append(fields, "title")
 	}
-
-	if len(set) == 0 {
-		return nil
+	if want(FieldType) && strings.Contains(e.lType, q) {
+		fields = append(fields, "type")
 	}
-	fields := make([]string, 0, len(set))
-	for f := range set {
-		fields = append(fields, f)
-	}
-	sort.Strings(fields)
 	return fields
 }
 
