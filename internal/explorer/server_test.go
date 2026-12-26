@@ -284,3 +284,33 @@ func TestHandler_Search(t *testing.T) {
 		t.Errorf("empty query: %+v", r)
 	}
 }
+
+// /api/graph carries the okf_version the bundle declares (§8.1, §12), so the
+// page can show it, and omits the key when the bundle declares none, so the
+// page can say so instead of printing a placeholder.
+func TestHandler_APIGraphCarriesDeclaredVersion(t *testing.T) {
+	for name, c := range map[string]struct {
+		index   string
+		want    string
+		present bool
+	}{
+		"declared in index.md": {index: "---\nokf_version: \"0.3\"\n---\n\n# KB\n", want: "0.3", present: true},
+		"undeclared":           {index: "# KB\n", present: false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b := writeBundle(t, map[string]string{"index.md": c.index, "wine/a.md": node("A", "# A\n")})
+			rec := do(t, newTestHandler(t, b), "/api/graph", nil)
+			var m map[string]any
+			decodeBody(t, rec, &m)
+			v, ok := m["okf"]
+			if ok != c.present || (ok && v != c.want) {
+				t.Fatalf("okf = %v (present %v), want %q (present %v)", v, ok, c.want, c.present)
+			}
+			var cg CompactGraph
+			decodeBody(t, rec, &cg)
+			if got, want := cg.Expand(), okf.BuildGraph(b); !reflect.DeepEqual(got, want) {
+				t.Fatalf("the version key changed the graph: %+v", got)
+			}
+		})
+	}
+}

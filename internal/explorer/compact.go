@@ -29,8 +29,13 @@ import (
 // ...), in /graph.json's edge order, and Count[k] says how many /graph.json
 // edges pair k stands for: a note that links to the same target three times
 // is one pair with count 3. Expand rebuilds /graph.json's graph exactly.
+//
+// OKF is the okf_version the bundle declares (§8.1, §12), omitted when it
+// declares none. It describes the bundle, not the graph, so Compact leaves it
+// empty and BundleCompactJSON, which has the bundle, sets it.
 type CompactGraph struct {
 	Version int      `json:"v"`
+	OKF     string   `json:"okf,omitempty"`
 	Types   []string `json:"types"`
 	Hoods   []string `json:"hoods"`
 	Paths   []string `json:"p"`
@@ -127,6 +132,15 @@ func (c CompactGraph) Expand() okf.Graph {
 // <script type="application/json"> element.
 func CompactJSON(g okf.Graph) ([]byte, error) {
 	return json.Marshal(Compact(g))
+}
+
+// BundleCompactJSON is CompactJSON with the okf_version b declares, the bytes
+// serve sends at /api/graph and the html export inlines. g must be
+// okf.BuildGraph(b) or a graph scoped from it.
+func BundleCompactJSON(b *okf.Bundle, g okf.Graph) ([]byte, error) {
+	c := Compact(g)
+	c.OKF = b.DeclaredOkfVersion
+	return json.Marshal(c)
 }
 
 func vocabulary(nodes []okf.GraphNode, key func(okf.GraphNode) string) []string {
