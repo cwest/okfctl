@@ -209,3 +209,21 @@ func TestNeighborhood_UnknownStart(t *testing.T) {
 		t.Fatalf("unknown start should return ok=false")
 	}
 }
+
+// A SearchIndex built once answers every query exactly as Search does, for
+// every field, so a long-running server and the CLI share one matcher.
+func TestSearchIndex_MatchesSearch(t *testing.T) {
+	b := writeSearchBundle(t)
+	ix := NewSearchIndex(b)
+	fields := []SearchField{FieldAny, FieldTitle, FieldTag, FieldType, FieldBody}
+	for _, q := range []string{"tannin", "TANNIN", "wine", "concept", "mouthfeel", "  playbook ", "", "zzz", "a"} {
+		for _, f := range fields {
+			if got, want := ix.Search(q, f), Search(b, q, f); !reflect.DeepEqual(got, want) {
+				t.Errorf("q=%q field=%q: index %v, Search %v", q, f, got, want)
+			}
+		}
+	}
+	if got := ix.Search("tannin", FieldTitle); len(got) != 1 || got[0].Path != "wine/tannin.md" {
+		t.Errorf("title search = %v", got)
+	}
+}

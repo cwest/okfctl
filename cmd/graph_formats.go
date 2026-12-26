@@ -21,6 +21,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cwest/okfctl/internal/explorer"
 	"github.com/cwest/okfctl/internal/okf"
 )
 
@@ -98,30 +99,39 @@ func xmlEscape(s string) string {
 // The HTML export is the serve page with its one network read swapped for an
 // inlined data element. These are the exact strings swapped; graphHTML refuses
 // to build a page if the embedded asset stops carrying the anchor once.
+//
+// The element holds the compact explorer payload (explorer.CompactGraph, the
+// bytes serve sends at /api/graph), and htmlInlineLoad expands it in the
+// page to the {nodes, edges} shape /graph.json has, every duplicate edge
+// included, so the page draws exactly what serve draws from a fraction of the
+// bytes.
 const (
 	htmlFetchAnchor = "fetch('/graph.json').then(r => r.json())"
-	htmlInlineLoad  = "Promise.resolve(JSON.parse(document.getElementById('okfctl-graph-data').textContent))"
-	htmlScriptOpen  = "<script>"
+	htmlInlineLoad  = "Promise.resolve(JSON.parse(document.getElementById('okfctl-graph-data').textContent))" +
+		".then(c => ({nodes: c.p.map((p, i) => ({path: p, title: c.t[i], type: c.types[c.ty[i]], " +
+		"neighborhood: c.hoods[c.h[i]], orphan: c.o[i] === 1})), " +
+		"edges: c.m.flatMap((n, k) => Array.from({length: n}, () => ({from: c.p[c.e[2 * k]], to: c.p[c.e[2 * k + 1]]})))}))"
+	htmlScriptOpen = "<script>"
 )
 
 // graphHTML builds one self-contained page: the embedded serve visualizer
-// (indexHTML, the same bytes serve writes) with the graph JSON inlined in a
-// <script type="application/json"> element and the page's fetch of
-// /graph.json replaced by a read of that element. It opens from file:// or
-// any subpath of a static host, with no network request. The JSON is
-// graphJSON's, so the inlined data is byte-identical to graph.json; Go's JSON
-// encoder writes <, >, and & as \u003c, \u003e, and \u0026, so no title can
-// close the element (</script) or open a comment (<!--). serve's own page is
-// never touched; the swap happens on a copy.
+// (indexHTML, the same bytes serve writes) with the compact graph payload
+// inlined in a <script type="application/json"> element and the page's fetch
+// of /graph.json replaced by a read and expansion of that element. It opens
+// from file:// or any subpath of a static host, with no network request. Go's
+// JSON encoder writes <, >, and & as \u003c, \u003e, and \u0026, so no title
+// can close the element (</script) or open a comment (<!--). serve's own page
+// is never touched; the swap happens on a copy.
 func graphHTML(g okf.Graph) (string, error) {
 	page := string(indexHTML)
 	if strings.Count(page, htmlFetchAnchor) != 1 || !strings.Contains(page, htmlScriptOpen) {
 		return "", fmt.Errorf("embedded visualizer no longer loads /graph.json the way the html export expects")
 	}
-	data, err := graphJSON(g)
+	raw, err := explorer.CompactJSON(g)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("marshal compact graph: %w", err)
 	}
+	data := string(raw)
 	if strings.ContainsAny(data, "<>&") {
 		return "", fmt.Errorf("graph JSON carries an unescaped <, >, or &; refusing to inline it in a script element")
 	}

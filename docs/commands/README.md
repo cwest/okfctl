@@ -472,17 +472,18 @@ Flags:
 
 ### okfctl graph site
 
-Write the serve page and graph.json to a directory for a static host
+Write the serve page and its graph data to a directory for a static host
 
-graph site writes the view serve draws as plain files, so a static host or a CI artifact shows the graph with no okfctl running. It writes three files to `--out`:
+graph site writes the view serve draws as plain files, so a static host or a CI artifact shows the graph with no okfctl running. It writes four files to `--out`:
 
-  index.html    the serve page with the graph inside it (the same bytes as graph export `--format` html)
-  graph.json    the graph serve sends at /graph.json (the same bytes as graph export)
-  .okfctl-site  a marker saying okfctl wrote this directory
+  index.html      the serve page with the graph inside it (the same bytes as graph export `--format` html)
+  graph.json      the graph serve sends at /graph.json (the same bytes as graph export)
+  api-graph.json  the compact graph serve sends at /api/graph, the data index.html carries
+  .okfctl-site    a marker saying okfctl wrote this directory
 
 index.html loads nothing over the network, so it opens from disk or from any path on a host. An unchanged bundle writes the same bytes every time.
 
-`--out` must not be inside the bundle; graph site never writes there. `--out` must be missing, empty, or a directory an earlier graph site wrote (it holds .okfctl-site). In that last case the three files are rewritten and anything else in the directory, like a CNAME file, is left alone. Any other directory is refused, so an export can't overwrite your files.
+`--out` must not be inside the bundle; graph site never writes there. `--out` must be missing, empty, or a directory an earlier graph site wrote (it holds .okfctl-site). In that last case the four files are rewritten and anything else in the directory, like a CNAME file, is left alone. Any other directory is refused, so an export can't overwrite your files.
 
 The site is okfctl's own feature, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows how to publish it.
 
@@ -1629,6 +1630,15 @@ Draw the bundle's link graph in your browser
 serve runs a web server on 127.0.0.1:8080 that draws the bundle's link graph in your browser, where you can click a node to see its type and links and filter the graph by type or by top-level directory. Dashed nodes are orphans. The page is part of the binary.
 
 serve loads the bundle at startup and never edits it. Restart it to pick up a change. It listens only on your own machine unless you pass `--addr`.
+
+Besides the page, serve answers these read-only routes, which a script can use too:
+
+  /graph.json                 the graph, the same bytes graph export prints
+  /api/graph                  the same graph in compact columns, for the page
+  `/api/node?path=<node-path>`  one node: its facts, its body as safe HTML, and its links
+  `/api/search?q=<text>`        the nodes okfctl search finds (field= and limit= work too)
+
+serve builds every answer it can once, at startup. Each one is gzipped for a browser that accepts it and carries an ETag, so a reload that finds nothing new costs a 304 and no data.
 
 The web view is okfctl's own feature, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows what it draws and how to read it.
 

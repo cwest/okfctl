@@ -1,0 +1,136 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package explorer
+
+import (
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/cwest/okfctl/internal/okf"
+)
+
+func writeBundle(t *testing.T, files map[string]string) *okf.Bundle {
+	t.Helper()
+	dir := t.TempDir()
+	for rel, content := range files {
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := okf.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+const concept = "---\ntype: Concept\ntitle: %s\n---\n\n"
+
+func node(title, body string) string {
+	return strings.Replace(concept, "%s", title, 1) + body
+}
+
+func renderFixture(t *testing.T) *okf.Bundle {
+	return writeBundle(t, map[string]string{
+		"index.md":      "# KB\n\n- [A](wine/a.md)\n",
+		"wine/b.md":     node("B", "# B\n"),
+		"grapes/n.md":   node("N", "# N\n"),
+		"wine/pic.png":  "png",
+		"wine/plain.md": "no frontmatter\n",
+		"wine/hostile.md": node("H", "Before.\n\n<script>alert(1)</script>\n\nInline <img src=x onerror=alert(2)> tag and <b>bold</b>.\n\n"+
+			"```html\n<script>alert(3)</script>\n```\n\nAnd `<script>alert(4)</script>` inline.\n"),
+		"wine/a.md": node("A", "Links: [b](b.md), [b again](./b.md \"T\"), [n](../grapes/n.md#x), "+
+			"[root](/wine/b.md), [missing](nope.md), [asset](pic.png), [plain](plain.md), "+
+			"[out](../../etc/passwd), [web](https://example.com/a?q=1&r=2), [js](javascript:alert(1)), "+
+			"[anchor](#sec), [ref][r] and ![alt text](pic.png) ![web img](https://example.com/i.png)\n\n"+
+			"[r]: b.md\n\n```go\nx := 1 // [not a link](b.md)\n```\n"),
+	})
+}
+
+// Every in-bundle link the renderer rewrites is a concept the graph has an
+// edge to, in document order, and no other link is.
+func TestRenderBody_LinksAgreeWithResolver(t *testing.T) {
+	b := renderFixture(t)
+	out, targets := RenderBody(b, "wine/a.md", b.Nodes["wine/a.md"].Body)
+	want := []string{"wine/b.md", "wine/b.md", "grapes/n.md", "wine/b.md", "wine/b.md"}
+	if !reflect.DeepEqual(targets, want) {
+		t.Fatalf("targets = %v, want %v", targets, want)
+	}
+	for _, s := range []string{
+		`<a href="#node=wine%2Fb.md" data-node="wine/b.md">b</a>`,
+		`<a href="#node=wine%2Fb.md" data-node="wine/b.md" title="T">b again</a>`,
+		`<a href="#node=grapes%2Fn.md" data-node="grapes/n.md">n</a>`,
+		`<a href="https://example.com/a?q=1&amp;r=2" rel="noopener noreferrer">web</a>`,
+		`<a href="#sec">anchor</a>`,
+		`<span class="okf-unresolved" title="nope.md">missing</span>`,
+		`<span class="okf-unresolved" title="pic.png">asset</span>`,
+		`<span class="okf-unresolved" title="plain.md">plain</span>`,
+		`<span class="okf-unresolved" title="../../etc/passwd">out</span>`,
+		`<span class="okf-image">alt text</span>`,
+		`<img src="https://example.com/i.png" alt="web img" loading="lazy">`,
+		`[not a link](b.md)`,
+	} {
+		if !strings.Contains(out, s) {
+			t.Errorf("rendered body lacks %s\n%s", s, out)
+		}
+	}
+	if strings.Contains(strings.ToLower(out), "javascript:") && strings.Contains(out, `href="javascript`) {
+		t.Errorf("a javascript: link kept its href:\n%s", out)
+	}
+}
+
+// Positive control: raw HTML in the body is dropped, never passed through.
+// Negative control: the same markup inside code renders as escaped text.
+func TestRenderBody_EscapesRawHTML(t *testing.T) {
+	b := renderFixture(t)
+	out, _ := RenderBody(b, "wine/hostile.md", b.Nodes["wine/hostile.md"].Body)
+	low := strings.ToLower(out)
+	for _, bad := range []string{"<script", "onerror", "<img", "<b>"} {
+		if strings.Contains(low, bad) {
+			t.Errorf("raw HTML %q passed through:\n%s", bad, out)
+		}
+	}
+	for _, s := range []string{"&lt;script&gt;alert(3)&lt;/script&gt;", "<code>&lt;script&gt;alert(4)&lt;/script&gt;</code>", "Before."} {
+		if !strings.Contains(out, s) {
+			t.Errorf("code text %q missing:\n%s", s, out)
+		}
+	}
+}
+
+// GFM extension nodes (a table, strikethrough, a task list) render; the
+// renderer must carry the extension renderers the parser's nodes need.
+func TestRenderBody_GFMExtensions(t *testing.T) {
+	b := writeBundle(t, map[string]string{
+		"index.md": "# KB\n",
+		"b.md":     node("B", "# B\n"),
+		"a.md":     node("A", "| h | i |\n|---|---|\n| [b](b.md) | ~~old~~ |\n\n- [x] done\n- [ ] todo\n"),
+	})
+	out, targets := RenderBody(b, "a.md", b.Nodes["a.md"].Body)
+	for _, s := range []string{"<table>", "<del>old</del>", `type="checkbox"`, `data-node="b.md"`} {
+		if !strings.Contains(out, s) {
+			t.Errorf("missing %s:\n%s", s, out)
+		}
+	}
+	if !reflect.DeepEqual(targets, []string{"b.md"}) {
+		t.Errorf("targets %v", targets)
+	}
+}

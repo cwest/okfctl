@@ -132,3 +132,41 @@ func TestSourceCitations_UsesMigrateCitationParser(t *testing.T) {
 		t.Fatalf("SourceCitations = %d, citationEntries = %d; want both 2", b.SourceCitations("n.md"), want)
 	}
 }
+
+// Provenance lists the entries SourceCitations counts, so the reading pane
+// and analyze's coverage can never disagree. Positive control: in a bundle
+// that declares no version, the legacy body list contributes entries marked
+// Legacy (v0.3 §12.1, Appendix B).
+func TestConformance_Provenance_Section12_1_ListsLegacyBodyEntries(t *testing.T) {
+	b := mkResolveBundle(t, map[string]string{
+		"index.md": "# KB\n\n* [M](mixed.md)\n",
+		"mixed.md": mixedProvenanceNode,
+	})
+	got := b.Provenance("mixed.md")
+	if len(got) != b.SourceCitations("mixed.md") || len(got) != 4 {
+		t.Fatalf("Provenance has %d entries, SourceCitations %d, want 4", len(got), b.SourceCitations("mixed.md"))
+	}
+	if got[0].Resource != "https://example.com/a" || got[0].Legacy {
+		t.Errorf("first entry must be the frontmatter source: %+v", got[0])
+	}
+	if got[3].Resource != "https://example.com/c" || !got[3].Legacy {
+		t.Errorf("the bare-URL body entry must carry its resource and be legacy: %+v", got[3])
+	}
+	if got[1].Resource != "" || !got[1].Legacy || got[1].Text == "" {
+		t.Errorf("a prose body entry keeps its text with no resource: %+v", got[1])
+	}
+}
+
+// Negative control: a bundle declaring 0.3 lists only `sources` (§5.1).
+func TestConformance_Provenance_Section12_1_V03ListsSourcesOnly(t *testing.T) {
+	b := mkResolveBundle(t, map[string]string{
+		"index.md": "---\nokf_version: \"0.3\"\n---\n\n# KB\n\n* [M](mixed.md)\n",
+		"mixed.md": mixedProvenanceNode,
+	})
+	if got := b.Provenance("mixed.md"); len(got) != 1 || got[0].Legacy {
+		t.Fatalf("v0.3 Provenance = %+v, want the one frontmatter source", got)
+	}
+	if got := b.Provenance("missing.md"); got != nil {
+		t.Errorf("unknown node: %+v", got)
+	}
+}

@@ -90,7 +90,23 @@ with no login in front of it. On a busy port, `serve` prints its address line
 and then dies with `bind: address already in use`.
 
 The page itself draws from `/graph.json`, and that path returns the bytes
-`graph export` prints (it's the same code). Any other path gets a 404.
+`graph export` prints (it's the same code). `serve` also answers three routes a
+script, or a future version of the page, can read:
+
+| Route | What it returns |
+|---|---|
+| `/api/graph` | The same graph in compact columns: node arrays (`p` path, `t` title, `ty` and `h` indexes into the `types` and `hoods` tables, `o` orphan, `d` distinct neighbors), edges as distinct `[from, to]` index pairs in `e`, and in `m` how many links each pair stands for |
+| `/api/node?path=wine/oak.md` | One note: its title, type, folder, status (absent reads as `stable`), `generated`, and `sources`, its body as HTML with any raw HTML dropped, and the notes it links to and from |
+| `/api/search?q=tannin` | The notes `okfctl search` finds for that text, with `field=` and `limit=` (50 by default, 0 for all) |
+
+In the node's HTML, a link to another note points at `#node=` and that note's
+path. `serve` resolves it the same way it draws the arrows, so the links in a
+note and its arrows in the graph always agree. A path outside the bundle gets a
+403 and nothing is read. Any other path gets a 404.
+
+`serve` builds each answer once, at startup. It gzips them for a browser that
+asks, and tags each with an `ETag`, so a reload that finds nothing new is a 304
+with no body.
 
 ## Export the graph
 
@@ -251,19 +267,23 @@ $ okfctl graph export --format html cellar > cellar.html
 
 Open `cellar.html` in a browser and you get the page from
 [Draw it in your browser](#draw-it-in-your-browser), with the same filters and
-the same panel. The graph sits in the page as JSON, the same bytes
-`graph export` prints, escaped so that no title can end the page's script early.
+the same panel. The graph sits in the page as compact JSON, the same bytes
+`serve` sends at `/api/graph`, escaped so that no title can end the page's
+script early. That keeps the page small: for a bundle of 598 notes and 12,378
+links it is about a ninth the size it was when the page carried the full
+`graph export` JSON.
 
 `graph site` writes the same view as a small static site, for a web host or a
 CI artifact. It writes `index.html` (the page `--format html` prints),
-`graph.json` (the bytes `serve` sends at `/graph.json`), and a `.okfctl-site`
-marker:
+`graph.json` (the bytes `serve` sends at `/graph.json`), `api-graph.json` (the
+bytes `serve` sends at `/api/graph`), and a `.okfctl-site` marker:
 
 ```text
 $ okfctl graph site cellar --out cellar-site
 Wrote 4 nodes and 3 edges to cellar-site (open cellar-site/index.html)
 $ ls -A cellar-site
 .okfctl-site
+api-graph.json
 graph.json
 index.html
 ```
@@ -294,8 +314,10 @@ $ okfctl graph site cellar --out cellar-site
 Wrote 4 nodes and 3 edges to cellar-site (open cellar-site/index.html)
 ```
 
-The site has no search. `serve` doesn't either; searching by meaning needs a
-model and an index at query time, which a static page can't carry.
+The static page has no search box; the site carries the graph, not the notes.
+`serve` answers word search at `/api/search` (the matches `okfctl search`
+finds). Searching by meaning needs a model and an index at query time, which
+neither carries.
 
 The JSON `graph export` prints is the graph file itself, for another tool to
 read. It never comes wrapped in the envelope that `lint` and the other result

@@ -11,6 +11,28 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `okfctl serve` answers three new read-only routes. `/api/graph` is the graph
+  in compact columns. Each linked pair of notes appears once, with a count of
+  its links and each note's number of distinct neighbors. On a 598-note bundle
+  with 12,378 links it is 191,856 bytes against `/graph.json`'s 1,771,801.
+  `/api/node?path=` returns one note: its facts, its body as HTML with raw HTML
+  dropped, and its links, resolved the way the graph draws its arrows.
+  `/api/search?q=` returns the matches `okfctl search` finds.
+- `okfctl graph site` also writes `api-graph.json`, the `/api/graph` bytes.
+
+### Changed
+
+- `okfctl serve` builds its answers once at startup instead of on every
+  request. Every route now gzips for a client that accepts it and carries an
+  `ETag`, so a reload with nothing new is a 304. `/graph.json` and `/` send the
+  same bytes as before. Gzipped, `/graph.json` goes from 1,771,801 bytes on the
+  wire to 126,124.
+- `graph export --format html` and the `graph site` page carry the compact
+  graph, not the full graph JSON. The 598-note page drops from 1,783,171 bytes
+  to 203,485. It still opens from disk with no network.
+
 ## [0.19.1] - 2026-12-25
 
 ### Fixed

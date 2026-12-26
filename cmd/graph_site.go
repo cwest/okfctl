@@ -21,6 +21,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/cwest/okfctl/internal/explorer"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
@@ -34,24 +35,25 @@ const siteMarkerBody = "This directory was written by okfctl graph site, which m
 
 // siteFiles are the files graph site writes, in write order. The marker goes
 // last, so an interrupted first export never marks a directory it didn't fill.
-var siteFiles = []string{"index.html", "graph.json", siteMarker}
+var siteFiles = []string{"index.html", "graph.json", "api-graph.json", siteMarker}
 
 func newGraphSiteCmd() *cobra.Command {
 	var out string
 	var noIgnore *bool
 	c := &cobra.Command{
 		Use:   "site [bundle-dir] --out <dir>",
-		Short: "Write the serve page and graph.json to a directory for a static host",
+		Short: "Write the serve page and its graph data to a directory for a static host",
 		Long: "graph site writes the view serve draws as plain files, so a static host or a CI " +
-			"artifact shows the graph with no okfctl running. It writes three files to --out:\n\n" +
-			"  index.html    the serve page with the graph inside it (the same bytes as graph export --format html)\n" +
-			"  graph.json    the graph serve sends at /graph.json (the same bytes as graph export)\n" +
-			"  .okfctl-site  a marker saying okfctl wrote this directory\n\n" +
+			"artifact shows the graph with no okfctl running. It writes four files to --out:\n\n" +
+			"  index.html      the serve page with the graph inside it (the same bytes as graph export --format html)\n" +
+			"  graph.json      the graph serve sends at /graph.json (the same bytes as graph export)\n" +
+			"  api-graph.json  the compact graph serve sends at /api/graph, the data index.html carries\n" +
+			"  .okfctl-site    a marker saying okfctl wrote this directory\n\n" +
 			"index.html loads nothing over the network, so it opens from disk or from any path on a " +
 			"host. An unchanged bundle writes the same bytes every time.\n\n" +
 			"--out must not be inside the bundle; graph site never writes there. --out must be " +
 			"missing, empty, or a directory an earlier graph site wrote (it holds .okfctl-site). In " +
-			"that last case the three files are rewritten and anything else in the directory, like a " +
+			"that last case the four files are rewritten and anything else in the directory, like a " +
 			"CNAME file, is left alone. Any other directory is refused, so an export can't overwrite " +
 			"your files.\n\n" +
 			"The site is okfctl's own feature, not part of the OKF spec. The guide at " +
@@ -86,11 +88,17 @@ func newGraphSiteCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			// graph.json carries the trailing newline serve and graph export print.
+			compact, err := explorer.CompactJSON(g)
+			if err != nil {
+				return err
+			}
+			// graph.json carries the trailing newline serve and graph export
+			// print; api-graph.json is the /api/graph body, byte for byte.
 			content := map[string]string{
-				"index.html": page,
-				"graph.json": data + "\n",
-				siteMarker:   siteMarkerBody,
+				"index.html":     page,
+				"graph.json":     data + "\n",
+				"api-graph.json": string(compact),
+				siteMarker:       siteMarkerBody,
 			}
 			if err := os.MkdirAll(out, 0o755); err != nil { //nolint:gosec // G301: a static site directory is meant to be published
 				return err

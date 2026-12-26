@@ -323,19 +323,43 @@ func (n *Node) SourceCitations() int {
 // `sources` count. The body list is parsed with migrate's parser
 // (citationEntries, citationSource), so the two agree on what an entry is.
 func (b *Bundle) SourceCitations(path string) int {
+	return len(b.Provenance(path))
+}
+
+// ProvenanceEntry is one distinct provenance entry of a concept: a §5.1
+// `sources` entry, or, under the §12.1 fallback, one legacy body
+// `# Citations` entry (Legacy true). Resource is "" for a legacy entry that
+// names no single follow-able resource; Text then holds the entry as written.
+type ProvenanceEntry struct {
+	Resource string
+	Title    string
+	Text     string
+	Legacy   bool
+}
+
+// Provenance lists the distinct provenance entries of the node at path, the
+// ones SourceCitations counts, in order: frontmatter `sources` first (one per
+// distinct resource), then, in a bundle that declares 0.2 or earlier or no
+// version, each legacy body `# Citations` entry that `sources` does not
+// already cover. It returns nil for an unknown path.
+func (b *Bundle) Provenance(path string) []ProvenanceEntry {
 	n := b.Nodes[path]
 	if n == nil {
-		return 0
+		return nil
 	}
+	var out []ProvenanceEntry
 	seen := map[string]bool{}
 	for _, s := range n.Sources() {
-		seen[b.provenanceKey(path, s.Resource)] = true
+		if k := b.provenanceKey(path, s.Resource); !seen[k] {
+			seen[k] = true
+			out = append(out, ProvenanceEntry{Resource: s.Resource, Title: s.Title})
+		}
 	}
-	count := len(seen)
 	if !legacyVersion(b.DeclaredOkfVersion) {
-		return count // §12.1: no # Citations fallback for 0.3+.
+		return out // §12.1: no # Citations fallback for 0.3+.
 	}
 	for _, entry := range citationEntries(n.Body) {
+		text := strings.TrimSpace(entry)
 		src, ok := citationSource(entry)
 		if !ok {
 			// A multi-resource entry whose every part is already in
@@ -345,15 +369,15 @@ func (b *Bundle) SourceCitations(path string) int {
 			if parts, split := citationSourcesFrom(entry); split && b.allSeen(path, parts, seen) {
 				continue
 			}
-			count++
+			out = append(out, ProvenanceEntry{Text: text, Legacy: true})
 			continue
 		}
 		if k := b.provenanceKey(path, src.Resource); !seen[k] {
 			seen[k] = true
-			count++
+			out = append(out, ProvenanceEntry{Resource: src.Resource, Title: src.Title, Text: text, Legacy: true})
 		}
 	}
-	return count
+	return out
 }
 
 // allSeen reports whether every part's resource is already in seen.
