@@ -321,8 +321,9 @@ func TestGraphExport_HTMLDeterministic(t *testing.T) {
 	}
 }
 
-// The HTML export is the serve page with one data element added and one fetch
-// swapped for it, nothing else: one visualizer, not two.
+// The HTML export is the serve page with one data element added, one fetch
+// swapped for it, and the live-reload block removed, nothing else: one
+// visualizer, not two.
 func TestGraphExport_HTMLIsTheServePage(t *testing.T) {
 	dir := writeGraphFixture(t)
 	out, err := runOKF(t, "graph", "export", "--format", "html", dir)
@@ -332,8 +333,34 @@ func TestGraphExport_HTMLIsTheServePage(t *testing.T) {
 	stripped := inlinedGraphRE.ReplaceAllString(out, "")
 	stripped = strings.Replace(stripped, "\n<script>", "<script>", 1)
 	stripped = strings.Replace(stripped, htmlInlineLoad, htmlFetchAnchor, 1)
-	if stripped != string(indexHTML) {
-		t.Errorf("html export differs from the embedded serve page beyond the inlined data")
+	page := string(indexHTML)
+	begin, end := strings.Index(page, htmlLiveBegin), strings.Index(page, htmlLiveEnd)
+	if begin < 0 || end < begin {
+		t.Fatal("serve page has no live-reload block")
+	}
+	if want := page[:begin] + page[end+len(htmlLiveEnd):]; stripped != want {
+		t.Errorf("html export differs from the embedded serve page beyond the inlined data and the live block")
+	}
+	if strings.Contains(out, "/api/version") || strings.Contains(out, "live:begin") {
+		t.Error("html export still carries the live-reload block")
+	}
+	// Cutting the block must not cut the first draw: the export still
+	// starts, with the plain one-shot load.
+	if !strings.Contains(out, "let start = load;") || !strings.Contains(out, "\nstart();\n") || strings.Contains(out, "start = () =>") {
+		t.Error("html export no longer draws its graph once on load")
+	}
+}
+
+// Positive control for the cut: the page serve sends does poll /api/version,
+// so removing the block from the export is a real difference, not a no-op.
+func TestServePage_PollsVersion(t *testing.T) {
+	page := string(indexHTML)
+	if strings.Count(page, htmlLiveBegin) != 1 || strings.Count(page, htmlLiveEnd) != 1 {
+		t.Fatalf("serve page must carry exactly one %q ... %q block", htmlLiveBegin, htmlLiveEnd)
+	}
+	block := page[strings.Index(page, htmlLiveBegin):strings.Index(page, htmlLiveEnd)]
+	if !strings.Contains(block, "fetch('/api/version'") {
+		t.Error("live block does not poll /api/version")
 	}
 }
 
@@ -395,10 +422,11 @@ func TestGraphExport_JSONAndDOTUnchanged(t *testing.T) {
 
 // Negative control: serve delivers exactly the pinned page. The exports patch
 // a copy at export time and never the asset serve writes, so this hash moves
-// only when a change edits assets/index.html on purpose. It was the v0.17.0
-// page until the layout fix that keeps a heavily linked graph on screen.
+// only when a change edits assets/index.html on purpose. It moved last for
+// live reload: the page polls /api/version and redraws when the bundle changes,
+// and marks itself current only after a draw succeeds.
 func TestServeHandler_ByteIdenticalToPinnedPage(t *testing.T) {
-	const pinnedPageSHA256 = "7c65589b9b21ce4eb56dc5e6a9c62504d8c176f91911da553b26e1833c07ccf0"
+	const pinnedPageSHA256 = "5a4ccb4a2dbf365aca6b8d0a39b49cde1e4d3787a18d7ad42f38fff055f68800"
 	dir := writeGraphFixture(t)
 	b, err := okf.Load(dir)
 	if err != nil {

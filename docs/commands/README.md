@@ -1629,7 +1629,7 @@ Draw the bundle's link graph in your browser
 
 serve runs a web server on 127.0.0.1:8080 that draws the bundle's link graph in your browser, where you can click a node to see its type and links and filter the graph by type or by top-level directory. Dashed nodes are orphans. The page is part of the binary.
 
-serve loads the bundle at startup and never edits it. Restart it to pick up a change. It listens only on your own machine unless you pass `--addr`.
+serve never edits the bundle, and it keeps up with your edits: at most once a second it checks the size and modification time of every file it reads, and when one has changed it loads the bundle again. The open page notices within a second or two and redraws, keeping the node you selected. An unchanged bundle is never loaded twice. It listens only on your own machine unless you pass `--addr`.
 
 Besides the page, serve answers these read-only routes, which a script can use too:
 
@@ -1637,8 +1637,9 @@ Besides the page, serve answers these read-only routes, which a script can use t
   /api/graph                  the same graph in compact columns, for the page
   `/api/node?path=<node-path>`  one node: its facts, its body as safe HTML, and its links
   `/api/search?q=<text>`        the nodes okfctl search finds (field= and limit= work too)
+  /api/version                which load of the bundle serve is answering from
 
-serve builds the page, /graph.json, and /api/graph once, at startup. It renders a node the first time someone asks for it and keeps the result, and it runs each search when it arrives. Every answer is gzipped for a browser that accepts it and carries an ETag, so a reload that finds nothing new costs a 304 and no data.
+Each time it loads the bundle, serve builds the page, /graph.json, and /api/graph. It renders a node the first time someone asks for it after a load and keeps the result, and it runs each search when it arrives. Every answer is gzipped for a browser that accepts it and carries an ETag, so a reload that finds nothing new costs a 304 and no data.
 
 The web view is okfctl's own feature, not part of the OKF spec. The guide at https://okfctl.dev/guides/graph/ shows what it draws and how to read it.
 

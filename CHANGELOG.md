@@ -21,6 +21,12 @@ tagged release, goreleaser generates the release notes from the commit log
   dropped, and its links, resolved the way the graph draws its arrows.
   `/api/search?q=` returns the matches `okfctl search` finds.
 - `okfctl graph site` also writes `api-graph.json`, the `/api/graph` bytes.
+- `okfctl serve` keeps up with edits. At most once a second it checks the
+  size and modification time of every file the bundle loader reads, and
+  loads the bundle again only when one has changed. The page polls a new
+  `/api/version` route once a second (a 304 while nothing changed) and
+  redraws, keeping the selected note. On a 598-note bundle an edit reaches
+  `/api/node` 1.0 s after the write.
 
 ### Changed
 
@@ -30,6 +36,16 @@ tagged release, goreleaser generates the release notes from the commit log
   `ETag`, so a reload with nothing new is a 304. `/graph.json` and `/` send the
   same bytes as before. Gzipped, `/graph.json` goes from 1,771,801 bytes on the
   wire to 126,124.
+- `okfctl-api` keeps one loaded bundle and checks it against the disk at
+  most once a second, the same way serve does, instead of loading it on
+  every `/api/v1/stats` request. Warm `/api/v1/stats` on a 598-note bundle
+  drops from a 570 ms median to 0.7 ms (4 ms when the once-a-second check
+  runs), and `index_current` still flips within a second of an `index.md`
+  edit. `/api/v1/graph` now comes from the same load as `/api/v1/stats`, so
+  the two always agree, where it used to describe the bundle at startup.
+  Both routes gzip and carry an `ETag`; `/api/v1/graph` goes from 1,787,349
+  bytes to 126,392 gzipped. For an unchanged bundle both bodies are the same
+  bytes as before.
 - `graph export --format html` and the `graph site` page carry the compact
   graph, not the full graph JSON. The 598-note page drops from 1,783,171 bytes
   to 203,485. It still opens from disk with no network.

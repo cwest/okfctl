@@ -248,6 +248,11 @@ canvas.addEventListener('click', e => {
   if (!s) return;
   selected = s;
   schedule();
+  showPanel(s);
+});
+
+// showPanel fills the side panel with one node's facts and links.
+function showPanel(s) {
   const n = s.node;
   const outs = G.edges.filter(x => x.from === n.path).map(x => x.to);
   const ins = G.edges.filter(x => x.to === n.path).map(x => x.from);
@@ -262,7 +267,7 @@ canvas.addEventListener('click', e => {
     '<div class="k">linked from (' + ins.length + ')</div><ul>' +
       ins.map(p => '<li>' + esc(p) + '</li>').join('') + '</ul>';
   document.getElementById('panel').classList.add('open');
-});
+}
 
 document.getElementById('pClose').onclick = () => {
   document.getElementById('panel').classList.remove('open');
@@ -276,8 +281,13 @@ function populateFilters() {
   const types = [...new Set(G.nodes.map(n => n.type).filter(Boolean))].sort();
   const hoods = [...new Set(G.nodes.map(n => n.neighborhood).filter(Boolean))].sort();
   const ft = document.getElementById('fType'), fh = document.getElementById('fHood');
+  // A reload rebuilds the menus; a choice that still exists stays chosen.
+  ft.length = 1; fh.length = 1;
   types.forEach(t => ft.add(new Option(t, t)));
   hoods.forEach(h => fh.add(new Option(h, h)));
+  if (!types.includes(filterType)) filterType = '';
+  if (!hoods.includes(filterHood)) filterHood = '';
+  ft.value = filterType; fh.value = filterHood;
   ft.onchange = () => { filterType = ft.value; refilter(); };
   fh.onchange = () => { filterHood = fh.value; refilter(); };
 }
@@ -286,14 +296,64 @@ function populateFilters() {
 // refits the view to them.
 function refilter() { if (layout) layout.reheat(0.3); schedule(); }
 
-fetch('/graph.json').then(r => r.json()).then(data => {
-  G = data;
-  document.getElementById('stats').textContent =
-    G.nodes.length + ' nodes · ' + G.edges.length + ' edges';
-  populateFilters();
-  initSim();
-  schedule();
-});
+// load draws the graph. On a reload the selected node, if it still exists,
+// stays selected and its panel shows the new data.
+function load() {
+  return fetch('/graph.json').then(r => r.json()).then(data => {
+    const keep = selected && selected.node.path;
+    G = data;
+    document.getElementById('stats').textContent =
+      G.nodes.length + ' nodes · ' + G.edges.length + ' edges';
+    populateFilters();
+    initSim();
+    selected = (keep && byPath[keep]) || null;
+    hover = null;
+    if (selected) showPanel(selected);
+    else document.getElementById('panel').classList.remove('open');
+    schedule();
+  });
+}
+
+// start draws the page once. serve's page swaps it for one that also keeps
+// the drawing live.
+let start = load;
+
+// live:begin
+// Live reload. serve re-reads the bundle when it changes on disk, and
+// /api/version names the load it is serving. The page asks once a second
+// (a 304 while nothing changed) and redraws when the answer moves. The
+// self-contained HTML export has no server, so graph export drops this block.
+let version = null;
+
+function askVersion() {
+  return fetch('/api/version', { cache: 'no-cache' })
+    .then(r => r.ok ? r.json() : null)
+    .then(v => v && v.version, () => null);
+}
+
+function poll() {
+  if (document.hidden) { setTimeout(poll, 1000); return; }
+  askVersion()
+    .then(v => {
+      if (!v || v === version) return;
+      // Only a successful draw makes the page current; a failed graph
+      // fetch leaves version stale so the next poll tries again.
+      return load().then(() => { version = v; });
+    })
+    .catch(() => {})
+    .then(() => setTimeout(poll, 1000));
+}
+
+// The version is asked for before the graph: if the bundle changes in
+// between, the drawn graph is newer than the version and the first poll
+// redraws once more, instead of missing the change.
+start = () => askVersion()
+  .then(v => load().then(() => { version = v; }))
+  .catch(() => {})
+  .then(() => setTimeout(poll, 1000));
+// live:end
+
+start();
 </script>
 </body>
 </html>

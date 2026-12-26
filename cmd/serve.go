@@ -16,11 +16,15 @@ package cmd
 
 import (
 	_ "embed"
+	"encoding/json"
 	"fmt"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/cwest/okfctl/internal/explorer"
+	"github.com/cwest/okfctl/internal/httpcache"
+	"github.com/cwest/okfctl/internal/livebundle"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/spf13/cobra"
 )
@@ -62,6 +66,90 @@ func buildServeHandler(b *okf.Bundle) (*explorer.Handler, error) {
 	return explorer.NewHandler(b, g, explorer.Pages{Index: indexHTML, GraphJSON: []byte(data + "\n")})
 }
 
+// serveConfig carries the live handler's injectable seams; the zero value is
+// production (okf.Load on real time).
+type serveConfig struct {
+	load func(root string, opts ...okf.LoadOption) (*okf.Bundle, error)
+	now  func() time.Time
+}
+
+// serveSnapshot is everything serve precomputes for one load of the bundle:
+// the explorer handler with its bodies and ETags.
+type serveSnapshot struct {
+	h *explorer.Handler
+}
+
+// liveServeHandler serves the current snapshot of a bundle that may change on
+// disk while serve runs.
+type liveServeHandler struct {
+	live *livebundle.Cache[serveSnapshot]
+
+	mu         sync.Mutex
+	versionGen uint64           // the snapshot generation version was built for
+	version    *httpcache.Asset // the /api/version body for that generation
+}
+
+// newLiveServeHandler loads the bundle at dir and returns serve's handler. On
+// every request it asks a livebundle.Cache for the current snapshot: the
+// cache fingerprints the bundle at most once a second and, when it has
+// changed, reloads it once for every waiting request and rebuilds every
+// precomputed body, which rolls each ETag. An unchanged bundle is never
+// reloaded. Besides the explorer routes it answers
+//
+//	GET /api/version -> {"version": "<fingerprint>"}, a few dozen bytes
+//
+// which the page polls; a 304 means nothing changed. A load that fails after
+// startup is a 500 until the next check finds a bundle that loads, the same
+// rule okfctl-api follows; one that fails at startup is returned, so serve
+// refuses to start.
+func newLiveServeHandler(dir string, cfg serveConfig) (http.Handler, error) {
+	live := livebundle.New(livebundle.Config[serveSnapshot]{
+		Root: dir,
+		Load: cfg.load,
+		Now:  cfg.now,
+		Build: func(b *okf.Bundle) (serveSnapshot, error) {
+			h, err := buildServeHandler(b)
+			if err != nil {
+				return serveSnapshot{}, err
+			}
+			return serveSnapshot{h: h}, nil
+		},
+	})
+	if _, err := live.Get(); err != nil {
+		return nil, fmt.Errorf("load bundle: %w", err)
+	}
+	return &liveServeHandler{live: live}, nil
+}
+
+func (l *liveServeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	s, err := l.live.Get()
+	if err != nil {
+		http.Error(w, "load bundle: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if r.URL.Path == "/api/version" {
+		l.versionAsset(s).ServeHTTP(w, r)
+		return
+	}
+	s.Value.h.ServeHTTP(w, r)
+}
+
+// versionAsset returns the /api/version body for a snapshot: the fingerprint
+// the snapshot was loaded at, which moves exactly when serve reloads. It is
+// built once per snapshot, since every open page asks for it each second.
+func (l *liveServeHandler) versionAsset(s *livebundle.Snapshot[serveSnapshot]) *httpcache.Asset {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.version == nil || l.versionGen != s.Generation {
+		// Marshaling a struct of one string cannot fail.
+		body, _ := json.Marshal(struct {
+			Version string `json:"version"`
+		}{s.Fingerprint})
+		l.version, l.versionGen = httpcache.New("application/json; charset=utf-8", httpcache.NoCache, body), s.Generation
+	}
+	return l.version
+}
+
 func newServeCmd() *cobra.Command {
 	var addr string
 	c := &cobra.Command{
@@ -71,17 +159,21 @@ func newServeCmd() *cobra.Command {
 			"your browser, where you can click a node to see its type and links and filter the " +
 			"graph by type or by top-level directory. Dashed nodes are orphans. The page is part " +
 			"of the binary.\n\n" +
-			"serve loads the bundle at startup and never edits it. Restart it to pick up a " +
-			"change. It listens only on your own machine unless you pass --addr.\n\n" +
+			"serve never edits the bundle, and it keeps up with your edits: at most once a second it " +
+			"checks the size and modification time of every file it reads, and when one has changed it " +
+			"loads the bundle again. The open page notices within a second or two and redraws, keeping " +
+			"the node you selected. An unchanged bundle is never loaded twice. It listens only on your " +
+			"own machine unless you pass --addr.\n\n" +
 			"Besides the page, serve answers these read-only routes, which a script can use too:\n\n" +
 			"  /graph.json                 the graph, the same bytes graph export prints\n" +
 			"  /api/graph                  the same graph in compact columns, for the page\n" +
 			"  /api/node?path=<node-path>  one node: its facts, its body as safe HTML, and its links\n" +
-			"  /api/search?q=<text>        the nodes okfctl search finds (field= and limit= work too)\n\n" +
-			"serve builds the page, /graph.json, and /api/graph once, at startup. It renders a node " +
-			"the first time someone asks for it and keeps the result, and it runs each search when " +
-			"it arrives. Every answer is gzipped for a browser that accepts it and carries an ETag, " +
-			"so a reload that finds nothing new costs a 304 and no data.\n\n" +
+			"  /api/search?q=<text>        the nodes okfctl search finds (field= and limit= work too)\n" +
+			"  /api/version                which load of the bundle serve is answering from\n\n" +
+			"Each time it loads the bundle, serve builds the page, /graph.json, and /api/graph. It " +
+			"renders a node the first time someone asks for it after a load and keeps the result, and it " +
+			"runs each search when it arrives. Every answer is gzipped for a browser that accepts it and " +
+			"carries an ETag, so a reload that finds nothing new costs a 304 and no data.\n\n" +
 			"The web view is okfctl's own feature, not part of the OKF spec. The guide at " +
 			"https://okfctl.dev/guides/graph/ shows what it draws and how to read it.",
 		Example: "  # Serve the bundle in the current directory on http://127.0.0.1:8080\n" +
@@ -94,11 +186,7 @@ func newServeCmd() *cobra.Command {
 			if len(args) == 1 {
 				dir = args[0]
 			}
-			b, err := okf.Load(dir)
-			if err != nil {
-				return fmt.Errorf("load bundle: %w", err)
-			}
-			h, err := buildServeHandler(b)
+			h, err := newLiveServeHandler(dir, serveConfig{})
 			if err != nil {
 				return err
 			}

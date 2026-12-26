@@ -77,9 +77,13 @@ disappear, along with any arrow that has an end out of view. Notes at the top of
 bundle, outside any folder, have no neighborhood. They show only while that
 menu says `all`.
 
-The page is a snapshot. `serve` loads the bundle at startup and writes
-nothing back. If you edit a note, reloading shows the old version until you
-stop `serve` with Ctrl-C and run it again. Give it a path that doesn't exist
+The page keeps up with your edits. `serve` writes nothing back, but at most
+once a second it checks the size and modification time of every file it
+reads, and when one has changed it loads the bundle again. The open page asks
+`serve` once a second whether it has, and redraws when it has, keeping the
+note you selected and its panel. Edit a note's title and the new title is on
+the page within a second or two, while `serve` keeps running and the tab stays
+open. A bundle nobody touches is loaded once. Give it a path that doesn't exist
 (`okfctl serve missing`) and it exits 1 with `no such file or directory` in
 place of an address.
 
@@ -90,7 +94,7 @@ with no login in front of it. On a busy port, `serve` prints its address line
 and then dies with `bind: address already in use`.
 
 The page itself draws from `/graph.json`, and that path returns the bytes
-`graph export` prints (it's the same code). `serve` also answers three routes a
+`graph export` prints (it's the same code). `serve` also answers four routes a
 script, or a future version of the page, can read:
 
 | Route | What it returns |
@@ -98,17 +102,26 @@ script, or a future version of the page, can read:
 | `/api/graph` | The same graph in compact columns: node arrays (`p` path, `t` title, `ty` and `h` indexes into the `types` and `hoods` tables, `o` orphan, `d` distinct neighbors), edges as distinct `[from, to]` index pairs in `e`, and in `m` how many links each pair stands for |
 | `/api/node?path=wine/oak.md` | One note: its title, type, folder, status (absent reads as `stable`), `generated`, and `sources`, its body as HTML with any raw HTML dropped, and the notes it links to and from |
 | `/api/search?q=tannin` | The notes `okfctl search` finds for that text, with `field=` and `limit=` (50 by default, 0 for all) |
+| `/api/version` | `{"version": "..."}`, a value that changes each time `serve` loads the bundle again; the page asks for it to know when to redraw |
 
 In the node's HTML, a link to another note points at `#node=` and that note's
 path. `serve` resolves it the same way it draws the arrows, so the links in a
 note and its arrows in the graph always agree. A path outside the bundle gets a
 403 and nothing is read. Any other path gets a 404.
 
-`serve` builds the page, `/graph.json`, and `/api/graph` once, at startup. It
-renders a note the first time someone asks for it and keeps the result, and it
-runs each search when the request arrives. Every answer is gzipped for a
-browser that asks and tagged with an `ETag`, so a reload that finds nothing new
-is a 304 with no body.
+Each time it loads the bundle, `serve` builds the page, `/graph.json`, and
+`/api/graph` once. It renders a note the first time someone asks for it after
+a load and keeps the result, and it runs each search when the request arrives.
+Every answer is gzipped for a browser that asks and tagged with an `ETag`, so a
+reload that finds nothing new is a 304 with no body. The page's once-a-second
+question is one of those: a few dozen bytes the first time and a 304 after.
+
+`serve` checks only what the bundle loader reads: every Markdown file and the
+`.okf` file, plus the names of the other files and folders, since a link may
+point at one. It skips what the loader skips, so a change under a hidden
+folder like `.git`, or under a vendored folder like `node_modules`, never
+triggers a reload. Rewriting an image in place doesn't either: the loader
+never reads its bytes, so nothing it draws can change.
 
 ## Export the graph
 

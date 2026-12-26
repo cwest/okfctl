@@ -317,16 +317,20 @@ func TestStats_StaleIndexReportsStale(t *testing.T) {
 }
 
 // Issue #360 on a long-running server: okfctl-api builds its handler once at
-// startup, so /stats must report the bundle as it is on disk at request time,
-// not the startup snapshot, or it contradicts `okfctl index check` (OKF §8).
+// startup, so /stats must report the bundle as it is on disk at request time
+// (to within one fingerprint interval), not the startup snapshot, or it
+// contradicts `okfctl index check` (OKF §8).
 // Both directions: a node added after startup makes the index stale, and an
 // index rebuilt after that makes it current again.
 func TestStats_ReflectsBundleChangesAfterHandlerBuilt(t *testing.T) {
 	dir := writeBundle(t)
 	buildIndexes(t, dir)
-	h := NewHandler(loadBundle(t, dir), nil)
+	// The handler re-reads the disk at most once per fingerprint interval;
+	// each serve() moves the clock past one, so it sees the disk as it is.
+	h, clk, _ := liveHandler(t, dir)
 	serve := func() statsResponse {
 		t.Helper()
+		clk.tick()
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/stats", nil))
 		if rec.Code != http.StatusOK {

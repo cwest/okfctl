@@ -75,8 +75,13 @@ func newServeCmd() *cobra.Command {
 			"by default and REFUSES a non-loopback --addr: on this deployment the tailnet " +
 			"+ loopback bind + Caddy boundary is the security model, so a misconfigured " +
 			"0.0.0.0 must never accidentally expose the corpus. Every endpoint is a GET; " +
-			"the bundle is treated as strictly read-only. /api/v1/search holds the loaded " +
-			"index + embedder for the process lifetime and reloads on index change.",
+			"the bundle is treated as strictly read-only. /api/v1/stats and /api/v1/graph describe " +
+			"the bundle as it is on disk now, to within a second, and always the same load of it: " +
+			"at most once a second serve checks the size and modification time of every file the " +
+			"bundle loader reads, and loads the bundle again only when one has changed. Both answers " +
+			"carry an ETag (a matching If-None-Match gets a 304) and are gzipped for a client that " +
+			"accepts it. /api/v1/search holds the loaded index + embedder for the process lifetime " +
+			"and reloads on index change.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// §5: refuse a non-loopback bind BEFORE touching the filesystem or
