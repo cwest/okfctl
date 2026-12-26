@@ -145,6 +145,9 @@ kbd{ font: var(--f--2) var(--font-mono); border: 1px solid var(--border); border
 .items{ padding: 0 0 8px; content-visibility: auto; contain-intrinsic-size: auto 600px; }
 .item{ display: block; width: 100%; text-align: left; border: 0; background: none; cursor: pointer;
   padding: 7px 14px 7px 31px; min-height: 48px; border-left: 3px solid transparent; }
+/* Scrolling a row into view clears the sticky outline header above it and
+   the phone dock below it. */
+.item{ scroll-margin: 72px 0 calc(var(--dock-h) + 16px); }
 .item:hover{ background: var(--surface-2); }
 .item[aria-current="true"]{ background: var(--accent-wash); border-left-color: var(--accent); }
 .item .t{ display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -209,9 +212,7 @@ kbd{ font: var(--f--2) var(--font-mono); border: 1px solid var(--border); border
 #pfacts button{ border: 0; background: none; padding: 0 2px; cursor: pointer; color: var(--accent); font-size: inherit;
   text-decoration: underline; text-underline-offset: 2px; min-height: 44px; min-width: 44px; }
 #pscroll{ flex: 1; overflow: auto; padding: 0 16px 24px; overscroll-behavior: contain; border-top: 1px solid var(--border-soft); margin-top: 8px; }
-#pdesc{ margin: 10px 0 0; font-size: var(--f--1); color: var(--fg-muted); cursor: pointer;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-#pdesc.open{ display: block; }
+#pdesc{ margin: 10px 0 0; font-size: var(--f--1); color: var(--fg-muted); cursor: pointer; }
 #pdesc[hidden]{ display: none; }
 #pbody{ font-size: 0.9375rem; line-height: 1.65; max-width: 68ch; }
 /* A long note (the largest real one renders to over a megabyte) lays out
@@ -229,6 +230,10 @@ kbd{ font: var(--f--2) var(--font-mono); border: 1px solid var(--border); border
 #pbody th, #pbody td{ border: 1px solid var(--border); padding: 4px 8px; text-align: left; }
 #pbody blockquote{ margin: 0; padding-left: 12px; border-left: 3px solid var(--border-loud); color: var(--fg-muted); }
 #pbody img{ max-width: 100%; }
+#pbody sup a{ text-decoration: none; padding: 0 2px; }
+#pbody .footnotes{ margin-top: 24px; font-size: var(--f--1); color: var(--fg-muted); }
+#pbody .footnotes hr{ border: 0; border-top: 1px solid var(--border); }
+#pbody .fn-hit{ background: var(--surface-3); border-radius: var(--r-sm); }
 .note{ margin: 14px 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md);
   background: var(--surface-2); font-size: var(--f--1); color: var(--fg-muted); }
 .note code{ font-family: var(--font-mono); color: var(--fg); }
@@ -281,6 +286,11 @@ kbd{ font: var(--f--2) var(--font-mono); border: 1px solid var(--border); border
   #trail{ right: auto; top: 8px; max-width: calc(100% - 24px); }
   #tools{ top: 60px; left: 12px; right: auto; }
   #hop2{ width: 84px; }
+  /* Overlays on the canvas are opaque, so ring dots never show through a
+     label: the pressed state is a solid surface with the accent border, not
+     the 10%-alpha accent wash. */
+  #tools .btn, #zoom .btn{ background: var(--surface-2); }
+  #tools .btn[aria-checked="true"]{ background: var(--surface-3); border-color: var(--accent); color: var(--fg); }
   #zoom{ left: 104px; right: auto; top: 60px; bottom: auto; display: flex; }
   #legend{ left: 12px; right: auto; top: 110px; display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 4px 8px; width: 250px; }
   #legend .sw{ width: 12px; margin-right: 4px; }
@@ -294,6 +304,13 @@ kbd{ font: var(--f--2) var(--font-mono); border: 1px solid var(--border); border
   .phead{ padding-top: 0; touch-action: none; }
   #ptitle{ font-size: 1.18rem; }
   #pcopy{ display: none; }
+  /* The sheet body and the outline end at the dock's top edge. Their content
+     ends with the dock's height of room, so the last line scrolls clear of
+     the edge, and a short fade at the edge dissolves a line passing under it
+     instead of slicing it mid-glyph. */
+  #pscroll, #outline{ padding-bottom: var(--dock-h);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent calc(100% - 4px));
+            mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent calc(100% - 4px)); }
 }
 @media (prefers-reduced-motion: reduce){ #pane.anim{ transition: none; } }
 </style>
@@ -372,7 +389,7 @@ kbd{ font: var(--f--2) var(--font-mono); border: 1px solid var(--border); border
 // and in search results.
 function shortLabel(title, max) {
   max = max || 30;
-  let s = String(title == null ? '' : title).trim();
+  let s = plainTitle(title).trim();
   let cut = -1;
   for (const sep of [' \u2014 ', ' (', ': ']) {
     const i = s.indexOf(sep);
@@ -384,6 +401,43 @@ function shortLabel(title, max) {
     s = (sp >= Math.floor(max * 0.4) ? s.slice(0, sp) : s.slice(0, max - 1)).replace(/[\s,;:.&\u2013\u2014-]+$/, '') + '\u2026';
   }
   return s;
+}
+
+// plainTitle drops Markdown inline-code markers from a title ("`hermes
+// backup` drill" reads "hermes backup drill"): a title is shown as text, so
+// the backticks would be literal noise. Only paired backticks go; every
+// other character is kept as the bundle wrote it.
+function plainTitle(title) {
+  return String(title == null ? '' : title).replace(/`+([^`]+?)`+/g, '$1');
+}
+
+// clipWords shortens text to at most max characters, cut on a word boundary
+// with an ellipsis, so a clipped summary never ends mid-word. A single word
+// longer than max is cut at max.
+function clipWords(s, max) {
+  s = String(s == null ? '' : s).trim();
+  if (s.length <= max) return s;
+  const sp = s.lastIndexOf(' ', max - 1);
+  return (sp > 0 ? s.slice(0, sp) : s.slice(0, max - 1)).replace(/[\s,;:.&\u2013\u2014-]+$/, '') + '\u2026';
+}
+
+// moreLabel is the outline's paging button: how many the next page adds,
+// and how many of the chapter are already on screen.
+function moreLabel(shown, total, page) {
+  const f = n => n.toLocaleString('en-US');
+  return 'Show ' + f(Math.min(page, total - shown)) + ' more \u00b7 ' + f(shown) + ' of ' + f(total) + ' shown';
+}
+
+// chapterOrder orders the outline's neighborhoods by the same sort as the
+// notes inside them, so the pressed sort button matches everything on
+// screen: 'links' by total links (most first), 'az' by name. The bundle
+// root comes first under both; ties break by name.
+function chapterOrder(names, links, sort) {
+  const byName = (a, b) => names[a] < names[b] ? -1 : names[a] > names[b] ? 1 : a - b;
+  return names.map((_, h) => h).sort((a, b) => {
+    if (names[a] === '' || names[b] === '') return names[a] === '' ? -1 : 1;
+    return (sort === 'links' ? links[b] - links[a] : 0) || byName(a, b);
+  });
 }
 
 // buildIndex turns the compact payload (c.p paths, c.e pairs, c.m counts)
@@ -670,7 +724,8 @@ function ingest(c) {
   S.c = c; S.n = c.p.length; S.ix = buildIndex(c);
   S.short = c.t.map(t => shortLabel(t));
   S.shortN = c.t.map(t => shortLabel(t, 20));
-  S.lowT = c.t.map(t => String(t).toLowerCase());
+  S.title = c.t.map(plainTitle);
+  S.lowT = S.title.map(t => t.toLowerCase());
   S.lowP = c.p.map(p => p.toLowerCase());
   S.pathIdx = new Map(c.p.map((p, i) => [p, i]));
   S.hoodName = c.hoods.map(h => h || '(bundle root)');
@@ -682,7 +737,10 @@ function ingest(c) {
   S.orderDeg = S.byHood.map(l => l.slice().sort((a, b) => (c.d[b] - c.d[a]) || (a - b)));
   S.orderAZ = S.byHood.map(l => l.slice().sort((a, b) => S.lowT[a] < S.lowT[b] ? -1 : S.lowT[a] > S.lowT[b] ? 1 : a - b));
   S.typeCount = c.types.map(() => 0); S.hoodCount = c.hoods.map(() => 0);
-  for (let i = 0; i < S.n; i++) { S.typeCount[c.ty[i]]++; S.hoodCount[c.h[i]]++; }
+  // hoodLinks totals each neighborhood's distinct-neighbor counts, the
+  // same measure the Links sort orders notes by, so it orders chapters too.
+  S.hoodLinks = c.hoods.map(() => 0);
+  for (let i = 0; i < S.n; i++) { S.typeCount[c.ty[i]]++; S.hoodCount[c.h[i]]++; S.hoodLinks[c.h[i]] += c.d[i]; }
   S.stamp = new Uint32Array(S.n); S.gen = 0;
   S.slot = new Int32Array(S.n).fill(-1);
   for (const t of [...S.filt.types]) if (!c.types.includes(t)) S.filt.types.delete(t);
@@ -709,9 +767,7 @@ function renderFacts() {
 
 // ── outline: neighborhoods as chapters ─────────────────────────────────
 const PAGE = 150;
-function chapterOrder() {
-  return S.c.hoods.map((_, h) => h).sort((a, b) => (S.c.hoods[a] === '' ? -1 : S.c.hoods[b] === '' ? 1 : S.c.hoods[a] < S.c.hoods[b] ? -1 : 1));
-}
+function chapters() { return chapterOrder(S.c.hoods, S.hoodLinks, S.sort); }
 function chapterItems(h) {
   const list = (S.sort === 'az' ? S.orderAZ : S.orderDeg)[h];
   return filtersOn() ? list.filter(matches) : list;
@@ -719,7 +775,7 @@ function chapterItems(h) {
 function renderOutline() {
   const c = S.c, on = filtersOn(), html = [];
   let shown = 0;
-  for (const h of chapterOrder()) {
+  for (const h of chapters()) {
     const items = chapterItems(h), all = S.byHood[h].length;
     if (on && !items.length) continue;
     shown++;
@@ -733,10 +789,10 @@ function renderOutline() {
       for (let k = 0; k < Math.min(lim, items.length); k++) {
         const i = items[k];
         html.push('<button type="button" class="item" data-i="' + i + '"' + (i === S.focus ? ' aria-current="true"' : '') +
-          ' title="' + esc(c.t[i]) + '"><span class="t">' + esc(c.t[i]) + '</span><span class="m">' +
+          ' title="' + esc(S.title[i]) + '"><span class="t">' + esc(S.title[i]) + '</span><span class="m">' +
           esc(c.types[c.ty[i]] || 'untyped') + ' · ' + plural(c.d[i], 'neighbor') + (c.o[i] ? ' · orphan' : '') + '</span></button>');
       }
-      if (items.length > lim) html.push('<button type="button" class="btn more" data-more="' + h + '">Show ' + Math.min(PAGE, items.length - lim) + ' more of ' + fmt(items.length - lim) + '</button>');
+      if (items.length > lim) html.push('<button type="button" class="btn more" data-more="' + h + '">' + moreLabel(lim, items.length, PAGE) + '</button>');
       html.push('</div>');
     }
     html.push('</div>');
@@ -777,7 +833,7 @@ function revealInOutline(i) {
   cancelAnimationFrame(revealFrame);
   revealFrame = requestAnimationFrame(() => {
     const row = box.querySelector('.item[data-i="' + S.focus + '"]');
-    if (row) row.scrollIntoView({ block: 'nearest' });
+    if (row) settleScroll(row, 'center');
   });
 }
 $('chapters').addEventListener('click', e => {
@@ -802,7 +858,7 @@ function renderFilters() {
     ' <span class="c">' + fmt(n) + '</span></button>';
   $('filters').innerHTML =
     '<h3 class="eyebrow">Type</h3><div class="chips">' + types.map(k => chip('type', c.types[k], c.types[k] || 'untyped', S.typeCount[k], f.types.has(c.types[k]))).join('') + '</div>' +
-    '<h3 class="eyebrow">Neighborhood</h3><div class="chips">' + chapterOrder().map(h => chip('hood', c.hoods[h], S.hoodName[h], S.hoodCount[h], f.hoods.has(c.hoods[h]), hoodColor(h))).join('') + '</div>' +
+    '<h3 class="eyebrow">Neighborhood</h3><div class="chips">' + chapterOrder(c.hoods, S.hoodLinks, 'az').map(h => chip('hood', c.hoods[h], S.hoodName[h], S.hoodCount[h], f.hoods.has(c.hoods[h]), hoodColor(h))).join('') + '</div>' +
     '<h3 class="eyebrow">Links</h3><div class="chips">' + chip('orphan', '1', 'Orphans only', S.orphans, f.orphan) + '</div>' +
     '<div class="frow"><span class="hint">Filters dim the graph and narrow the outline. Nothing moves.</span><button type="button" class="btn" data-kind="clear"' + (filtersOn() ? '' : ' disabled') + '>Clear</button></div>';
   const n = f.types.size + f.hoods.size + (f.orphan ? 1 : 0);
@@ -850,7 +906,7 @@ function renderResults(q, extra) {
   const box = $('results'), c = S.c;
   if (!q.trim()) { hideResults(); return; }
   const row = (i, k, m) => '<button type="button" class="res" role="option" id="res' + k + '" data-i="' + i + '" aria-selected="' + (k === resIdx) + '">' +
-    '<span class="t">' + esc(c.t[i]) + '</span><span class="p">' + esc(c.p[i]) + ' · ' + esc(c.types[c.ty[i]] || 'untyped') +
+    '<span class="t">' + esc(S.title[i]) + '</span><span class="p">' + esc(c.p[i]) + ' · ' + esc(c.types[c.ty[i]] || 'untyped') +
     (m ? ' · <span class="m">matched in ' + esc(m) + '</span>' : '') + '</span></button>';
   let html = '<p class="rhead eyebrow">' + (resList.length ? plural(resList.length, 'title or path match', 'title or path matches') + (resList.length === 50 ? ' (top 50)' : '') : 'No title or path matches') + '</p>';
   html += resList.map((i, k) => row(i, k, '')).join('');
@@ -911,7 +967,7 @@ function applyRoute(opts) {
 function renderTrail() {
   const t = S.trail, show = t.slice(-4), skip = t.length - show.length;
   $('trail').innerHTML = '<span class="eyebrow">Trail</span>' + (skip ? '<span class="sep">…</span>' : '') +
-    show.map((i, k) => (k ? '<span class="sep" aria-hidden="true">›</span>' : '') + '<button type="button" class="crumb" data-i="' + i + '" title="' + esc(S.c.t[i]) + '"' +
+    show.map((i, k) => (k ? '<span class="sep" aria-hidden="true">›</span>' : '') + '<button type="button" class="crumb" data-i="' + i + '" title="' + esc(S.title[i]) + '"' +
       (i === S.focus ? ' aria-current="page"' : '') + '>' + esc(S.short[i]) + '</button>').join('');
 }
 $('trail').addEventListener('click', e => { const b = e.target.closest('.crumb'); if (b) go(S.c.p[+b.dataset.i]); });
@@ -1034,7 +1090,7 @@ function renderPane(i) {
   $('phood').innerHTML = '<span class="dot" style="background:' + hoodColor(c.h[i]) + '"></span>' + esc(S.hoodName[c.h[i]]);
   $('porph').innerHTML = c.o[i] ? '<span class="orph" title="No other note links here">orphan</span>' : '';
   const t = $('ptitle');
-  t.textContent = c.t[i]; t.classList.remove('open'); t.setAttribute('aria-expanded', 'false'); t.title = c.t[i];
+  t.textContent = S.title[i]; t.classList.remove('open'); t.setAttribute('aria-expanded', 'false'); t.title = S.title[i];
   $('ppath').textContent = c.p[i]; $('ppath').title = c.p[i];
   setFactsLine(i, null);
   // Open the side that has links: a note nothing links out from shows who
@@ -1042,7 +1098,7 @@ function renderPane(i) {
   const outN = S.ix.outStart[i + 1] - S.ix.outStart[i], inN = S.ix.inStart[i + 1] - S.ix.inStart[i];
   if (S.linkTab === 'out' && !outN && inN) S.linkTab = 'in';
   else if (S.linkTab === 'in' && !inN && outN) S.linkTab = 'out';
-  $('pdesc').textContent = ''; $('pdesc').hidden = true;
+  setDesc('', false);
   $('pextra').innerHTML = '';
   renderLinks(i);
   // Reset the scroll in the next frame, with the layout the browser does
@@ -1079,12 +1135,14 @@ $('pfacts').addEventListener('click', e => {
   if (!b) return;
   S.linkTab = b.dataset.tab; renderLinks(S.focus);
   if (S.sheet === 'peek') setSheet('half', true);
-  $('plinks').scrollIntoView({ block: 'start', behavior: mqReduce.matches ? 'auto' : 'smooth' });
+  // The link lists sit below the body, whose blocks have estimated heights
+  // until rendered, so a single smooth scroll can stop short on a long note.
+  requestAnimationFrame(() => settleScroll($('plinks'), 'start'));
 });
 function fillNode(i, d) {
   setFactsLine(i, d);
   const desc = $('pdesc');
-  desc.textContent = d.description || ''; desc.hidden = !d.description; desc.classList.remove('open');
+  setDesc(d.description || '', false);
   // d.html is serve's rendered body: raw HTML dropped, links resolved (§6).
   $('pbody').innerHTML = d.html || '<p class="eyebrow">This note has no body.</p>';
   let x = '';
@@ -1117,8 +1175,8 @@ function renderLinks(i, all) {
   $('plinks').innerHTML = '<div class="tabs" role="tablist" aria-label="Links">' +
     '<button type="button" class="btn" role="tab" data-ltab="out" aria-selected="' + out + '" aria-pressed="' + out + '">Links to ' + fmt(outN) + '</button>' +
     '<button type="button" class="btn" role="tab" data-ltab="in" aria-selected="' + !out + '" aria-pressed="' + !out + '">Linked from ' + fmt(inN) + '</button></div>' +
-    '<p class="lsum">' + sum + '</p><ul class="links" role="tabpanel">' + rows.slice(0, lim).map(r => '<li><button type="button" data-i="' + r[0] + '" title="' + esc(c.t[r[0]]) + '">' +
-      '<span class="dot" style="background:' + hoodColor(c.h[r[0]]) + '"></span><span class="t">' + esc(c.t[r[0]]) + '</span>' +
+    '<p class="lsum">' + sum + '</p><ul class="links" role="tabpanel">' + rows.slice(0, lim).map(r => '<li><button type="button" data-i="' + r[0] + '" title="' + esc(S.title[r[0]]) + '">' +
+      '<span class="dot" style="background:' + hoodColor(c.h[r[0]]) + '"></span><span class="t">' + esc(S.title[r[0]]) + '</span>' +
       (r[1] > 1 ? '<span class="x">×' + r[1] + '</span>' : '') + '<span class="ty">' + esc(c.types[c.ty[r[0]]] || '') + '</span></button></li>').join('') + '</ul>' +
     (lim < rows.length ? '<button type="button" class="btn more" data-lall="1">Show all ' + fmt(rows.length) + ' notes</button>' : '');
 }
@@ -1132,12 +1190,49 @@ $('plinks').addEventListener('click', e => {
 });
 // A link to another note, in a body or a source, opens it in the explorer.
 $('pscroll').addEventListener('click', e => {
+  // A footnote reference or back-link (#okf-fn:1, #okf-fnref:1) scrolls
+  // inside the pane; it never touches the location hash, which routes notes.
+  const fn = e.target.closest('a[href^="#okf-"]');
+  if (fn) {
+    e.preventDefault();
+    const t = document.getElementById(decodeURIComponent(fn.getAttribute('href').slice(1)));
+    if (t && $('pscroll').contains(t)) {
+      const was = $('pscroll').querySelector('.fn-hit');
+      if (was) was.classList.remove('fn-hit');
+      (t.closest('li') || t).classList.add('fn-hit');
+      settleScroll(t, 'center');
+    }
+    return;
+  }
   const a = e.target.closest('a[data-node]');
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
   e.preventDefault(); go(a.dataset.node);
 });
+// settleScroll scrolls an element into view in its scroller (the reading
+// pane or the outline). The blocks above it skip layout until they near the
+// viewport (content-visibility), so their heights are estimates until a jump
+// renders them; it jumps again each frame until the element stops moving
+// (at most a few frames).
+function settleScroll(el, block, tries) {
+  tries = tries || 0;
+  el.scrollIntoView({ block: block || 'center' });
+  const y = el.getBoundingClientRect().top;
+  requestAnimationFrame(() => { if (el.isConnected && Math.abs(el.getBoundingClientRect().top - y) > 1 && tries < 6) settleScroll(el, block, tries + 1); });
+}
 $('ptitle').addEventListener('click', () => { const t = $('ptitle'), o = t.classList.toggle('open'); t.setAttribute('aria-expanded', String(o)); });
-$('pdesc').addEventListener('click', () => $('pdesc').classList.toggle('open'));
+// The summary is clipped on a word boundary (clipWords), never mid-word by
+// a CSS clamp; a tap shows it whole.
+const DESC_CLIP = 150, DESC_CLIP_PHONE = 100;
+function setDesc(text, open) {
+  const el = $('pdesc'), max = mqPhone.matches ? DESC_CLIP_PHONE : DESC_CLIP, clip = clipWords(text, max);
+  el.dataset.full = text; el.hidden = !text;
+  el.textContent = open ? text : clip;
+  if (clip === text) { el.removeAttribute('role'); el.removeAttribute('aria-expanded'); el.removeAttribute('tabindex'); }
+  else { el.setAttribute('role', 'button'); el.setAttribute('tabindex', '0'); el.setAttribute('aria-expanded', String(!!open)); }
+}
+function toggleDesc() { const el = $('pdesc'); if (el.hasAttribute('aria-expanded')) setDesc(el.dataset.full, el.getAttribute('aria-expanded') !== 'true'); }
+$('pdesc').addEventListener('click', toggleDesc);
+$('pdesc').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleDesc(); } });
 $('paneClose').addEventListener('click', () => go(''));
 $('home').addEventListener('click', () => go(''));
 $('pcopy').addEventListener('click', () => {
@@ -1156,8 +1251,14 @@ function setSheet(snap, animate) {
   S.sheet = snap;
   const pane = $('pane');
   if (!mqPhone.matches) { pane.style.removeProperty('--sheet-h'); return; }
+  const px = sheetHeights()[snap];
+  // Every focus change calls this with the height the sheet already has (a
+  // drag leaves another height, which is reset here); doing nothing then
+  // keeps the overlay measurements (see obstacles), so the next draw never
+  // forces a layout of the note body just written into the pane.
+  if (pane.dataset.snap === snap && pane.style.getPropertyValue('--sheet-h') === px + 'px') return;
   pane.classList.toggle('anim', !!animate && !mqReduce.matches);
-  S.sheetPx = sheetHeights()[snap];
+  S.sheetPx = px;
   pane.style.setProperty('--sheet-h', S.sheetPx + 'px');
   pane.dataset.snap = snap;
   S.obst = null; dirty();
@@ -1483,7 +1584,7 @@ function showTip(s, px, py) {
   const tip = $('tip'), c = S.c;
   if (s < 0) { tip.hidden = true; return; }
   const i = S.L.id[s];
-  tip.innerHTML = esc(c.t[i]) + '<span class="m">' + esc(c.types[c.ty[i]] || 'untyped') + ' · ' + esc(S.hoodName[c.h[i]]) + ' · ' + plural(c.d[i], 'neighbor') + '</span>';
+  tip.innerHTML = esc(S.title[i]) + '<span class="m">' + esc(c.types[c.ty[i]] || 'untyped') + ' · ' + esc(S.hoodName[c.h[i]]) + ' · ' + plural(c.d[i], 'neighbor') + '</span>';
   tip.hidden = false;
   placeTip(px, py);
 }

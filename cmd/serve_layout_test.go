@@ -464,3 +464,79 @@ console.log(JSON.stringify({ A: searchRank('tannin', lt, lp, input.d), B: search
 		t.Errorf("blank query matched %v", got.C)
 	}
 }
+
+// Titles are frontmatter text, and some carry Markdown inline-code markers
+// ("`hermes backup` restore drill"). The page shows them without the
+// backticks everywhere a title is drawn; any other character is kept
+// verbatim, and an unpaired backtick is not a code span, so it stays.
+func TestExplorer_PlainTitle(t *testing.T) {
+	cases := map[string]string{
+		"`hermes backup` restore drill": "hermes backup restore drill",
+		"Run `a` then `b`":              "Run a then b",
+		"Tannin":                        "Tannin",
+		"Lone ` backtick":               "Lone ` backtick",
+		"Keep <b> & \"quotes\"":         "Keep <b> & \"quotes\"",
+	}
+	var got map[string]string
+	runLayoutJS(t, `const out = {}; for (const k of Object.keys(input)) out[k] = plainTitle(k); console.log(JSON.stringify(out));`, cases, &got)
+	for in, want := range cases {
+		if got[in] != want {
+			t.Errorf("plainTitle(%q) = %q, want %q", in, got[in], want)
+		}
+	}
+	var short string
+	runLayoutJS(t, `console.log(JSON.stringify(shortLabel(input)));`, "`hermes backup` — restore drill", &short)
+	if short != "hermes backup" {
+		t.Errorf("shortLabel kept the code markers: %q", short)
+	}
+}
+
+// A clipped summary ends on a word boundary with an ellipsis, never mid-word
+// (a word cut short before the ellipsis); text that fits is returned whole.
+func TestExplorer_ClipWords(t *testing.T) {
+	long := "(1) PRINCIPLE: every subject gets the least authority its task needs, and duties split so no one actor completes a sensitive flow alone."
+	var got struct{ A, B, C string }
+	runLayoutJS(t, `console.log(JSON.stringify({ A: clipWords(input, 40), B: clipWords('Short text.', 40), C: clipWords('Supercalifragilisticexpialidocious', 10) }));`, long, &got)
+	if got.A != "(1) PRINCIPLE: every subject gets the…" {
+		t.Errorf("clipWords(long, 40) = %q", got.A)
+	}
+	if body := strings.TrimSuffix(got.A, "…"); !strings.HasPrefix(long, body) || long[len(body)] != ' ' {
+		t.Errorf("clipWords cut mid-word: %q", got.A)
+	}
+	if got.B != "Short text." {
+		t.Errorf("clipWords kept short text as %q", got.B)
+	}
+	if got.C != "Supercali…" {
+		t.Errorf("clipWords on one long word = %q", got.C)
+	}
+}
+
+// The outline's paging button says how many more it adds and how many are
+// already shown, so "Show 115 more" never reads as if nothing is visible.
+func TestExplorer_MoreLabel(t *testing.T) {
+	var got []string
+	runLayoutJS(t, `console.log(JSON.stringify(input.map(a => moreLabel(a[0], a[1], a[2]))));`,
+		[][3]int{{150, 265, 150}, {150, 1000, 150}, {300, 1000, 150}}, &got)
+	want := []string{"Show 115 more · 150 of 265 shown", "Show 150 more · 150 of 1,000 shown", "Show 150 more · 300 of 1,000 shown"}
+	for k := range want {
+		if got[k] != want[k] {
+			t.Errorf("moreLabel case %d = %q, want %q", k, got[k], want[k])
+		}
+	}
+}
+
+// The outline's sort orders the chapters as well as the notes in them, so the
+// pressed button always matches the order on screen: "links" puts the
+// neighborhood with the most links first, "az" sorts by name; the bundle
+// root sorts first under both, ties break by name.
+func TestExplorer_ChapterOrderFollowsSort(t *testing.T) {
+	in := map[string]any{"names": []string{"wine", "", "grapes", "atlas", "zeta"}, "links": []int{10, 3, 50, 10, 99}}
+	var got struct{ L, A []int }
+	runLayoutJS(t, `console.log(JSON.stringify({ L: chapterOrder(input.names, input.links, 'links'), A: chapterOrder(input.names, input.links, 'az') }));`, in, &got)
+	if want := []int{1, 4, 2, 3, 0}; !equalInts(got.L, want) {
+		t.Errorf("links order = %v, want %v", got.L, want)
+	}
+	if want := []int{1, 3, 2, 0, 4}; !equalInts(got.A, want) {
+		t.Errorf("az order = %v, want %v", got.A, want)
+	}
+}

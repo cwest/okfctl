@@ -45,6 +45,10 @@ tagged release, goreleaser generates the release notes from the commit log
   6,000 notes. `graph export --format html` and `graph site` carry the same
   explorer; with no server they show each note's facts and links but not its
   text.
+- `/api/node` renders Markdown footnotes. A reference like `[^1]` or
+  `[^3][^3-2]` becomes a numbered link to a footnote list at the end of the
+  body, where it used to show as literal text. Footnote links stay inside the
+  page, and a `[^x]` in code stays as written.
 - `okfctl serve` builds the page, `/graph.json`, and `/api/graph` once at
   startup instead of on every request. It renders each note on its first
   request and keeps the result; a search runs per request. Every route now gzips for a client that accepts it and carries an

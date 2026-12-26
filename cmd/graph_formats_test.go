@@ -426,7 +426,7 @@ func TestGraphExport_JSONAndDOTUnchanged(t *testing.T) {
 // the Focus explorer, which replaced the whole-graph drawing with one note's
 // neighborhood, a reading pane, and an outline, and reads /api/graph.
 func TestServeHandler_ByteIdenticalToPinnedPage(t *testing.T) {
-	const pinnedPageSHA256 = "e541b09bfdf81a2fc8ae4c6c55a6b47c751dceed322191dc24190cd8aece3e27"
+	const pinnedPageSHA256 = "cb73913889361b8cd0469f95ebf3c76d2a24e957fa1270745abb845e5dd1746e"
 	dir := writeGraphFixture(t)
 	b, err := okf.Load(dir)
 	if err != nil {
