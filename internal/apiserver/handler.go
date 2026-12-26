@@ -32,6 +32,8 @@ import (
 	"time"
 
 	"github.com/cwest/okfctl/internal/clock"
+	"github.com/cwest/okfctl/internal/httpcache"
+	"github.com/cwest/okfctl/internal/livebundle"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/cwest/okfctl/internal/search"
 )
@@ -121,7 +123,7 @@ type graphNode struct {
 // can pin it directly.
 var now = clock.Now
 
-// NewHandler builds the read-only /api/v1 HTTP handler for a loaded bundle:
+// NewHandler builds the read-only /api/v1 HTTP handler for a bundle:
 //
 //	GET /api/v1/stats  -> corpus summary (counts, types, neighborhoods, version)
 //	GET /api/v1/graph  -> okf.BuildGraph(b) as JSON (the EXACT serializer graph
@@ -130,6 +132,16 @@ var now = clock.Now
 //	GET /api/v1/search -> semantic query over the bundle's .okfctl/index.db,
 //	                      returning the same score/path/snippet triple the CLI
 //	                      prints. Registered only when embedder is non-nil.
+//
+// /stats and /graph describe the bundle as it is on disk now, to within one
+// second (livebundle.DefaultInterval), and always describe the same load. The
+// handler keeps one loaded bundle keyed on okf.Fingerprint; a request checks
+// the fingerprint at most once per interval and the first request to see it
+// change reloads, once, for everyone (internal/livebundle). Both routes send a
+// strong ETag, answer If-None-Match with 304, and gzip for a client that
+// accepts it (internal/httpcache, the code serve uses). b supplies the root;
+// its contents are not served, so a change between startup and the first
+// request is never hidden.
 //
 // The embedder is what /search uses to encode the query; it MUST be the same
 // embedder the on-disk index was built under (the store's model guard rejects a
@@ -147,26 +159,74 @@ func NewHandler(b *okf.Bundle, embedder search.Embedder) http.Handler {
 // can count disk loads (the "unchanged index loads exactly once" negative
 // control). Production always passes search.Load.
 func newHandlerWithLoader(b *okf.Bundle, embedder search.Embedder, load storeLoader) http.Handler {
+	return newHandler(b, embedder, handlerConfig{load: load})
+}
+
+// handlerConfig carries the handler's injectable seams. Zero values are the
+// production defaults.
+type handlerConfig struct {
+	// load loads the semantic index for /search.
+	load storeLoader
+	// loadBundle loads the bundle for /stats and /graph; nil is okf.Load.
+	// Tests count calls through it.
+	loadBundle func(root string, opts ...okf.LoadOption) (*okf.Bundle, error)
+	// now is the clock the fingerprint interval runs on; nil is time.Now.
+	now func() time.Time
+}
+
+// snapshot is what one load of the bundle precomputes for /stats and /graph.
+type snapshot struct {
+	// stats is everything in the /stats body that depends only on the
+	// bundle; generated_at and semantic_index_present are filled per request.
+	stats statsResponse
+	// graph is the /graph response, serialized and gzipped once per load.
+	graph *httpcache.Asset
+}
+
+func newHandler(b *okf.Bundle, embedder search.Embedder, cfg handlerConfig) http.Handler {
 	mux := http.NewServeMux()
+	live := livebundle.New(livebundle.Config[snapshot]{
+		Root:  b.Root,
+		Now:   cfg.now,
+		Load:  cfg.loadBundle,
+		Build: buildSnapshot,
+	})
+	current := func(w http.ResponseWriter) (*livebundle.Snapshot[snapshot], bool) {
+		s, err := live.Get()
+		if err != nil {
+			http.Error(w, "load bundle: "+err.Error(), http.StatusInternalServerError)
+			return nil, false
+		}
+		return s, true
+	}
 
 	// Go 1.22+ method-and-path mux patterns: an exact "GET /api/v1/stats"
 	// pattern 404s any other path or method for free, so the fixture's
 	// unknown-path and method expectations hold without a catch-all.
-	// /stats loads the bundle fresh on each request, as MCP okf_stats does, so
-	// its counts and its §8 index check describe one view of the bundle as it
-	// is on disk now. The startup snapshot would contradict `okfctl index
-	// check` once the bundle changed under a long-running server (issue #360).
+	// /stats reports the bundle as it is on disk now, as MCP okf_stats does,
+	// so its counts and its §8 index check describe one view of the bundle; a
+	// startup snapshot would contradict `okfctl index check` once the bundle
+	// changed under a long-running server (issue #360). The fingerprint cache
+	// keeps that guarantee, to within one interval, without a load per call.
 	mux.HandleFunc("GET /api/v1/stats", func(w http.ResponseWriter, r *http.Request) {
-		fresh, err := okf.Load(b.Root)
-		if err != nil {
-			http.Error(w, "load bundle: "+err.Error(), http.StatusInternalServerError)
+		s, ok := current(w)
+		if !ok {
 			return
 		}
-		writeJSON(w, buildStats(fresh))
+		body, err := marshalBody(finishStats(s.Value.stats, s.Bundle.Root))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		httpcache.Write(w, r, jsonContentType, httpcache.NoCache, body)
 	})
 
 	mux.HandleFunc("GET /api/v1/graph", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, buildGraph(b))
+		s, ok := current(w)
+		if !ok {
+			return
+		}
+		s.Value.graph.ServeHTTP(w, r)
 	})
 
 	// /search holds the loaded index + embedder for the process lifetime and
@@ -174,11 +234,26 @@ func newHandlerWithLoader(b *okf.Bundle, embedder search.Embedder, load storeLoa
 	// is available; without one, GET /api/v1/search 404s like any other unknown
 	// route, keeping /stats and /graph untouched.
 	if embedder != nil {
-		s := newSearchService(b.Root, embedder, load)
+		s := newSearchService(b.Root, embedder, cfg.load)
 		mux.HandleFunc("GET /api/v1/search", s.handle)
 	}
 
 	return mux
+}
+
+// jsonContentType is the Content-Type every /api/v1 body carries.
+const jsonContentType = "application/json; charset=utf-8"
+
+// buildSnapshot precomputes /stats and /graph for one load of the bundle.
+func buildSnapshot(b *okf.Bundle) (snapshot, error) {
+	graph, err := marshalBody(buildGraph(b))
+	if err != nil {
+		return snapshot{}, err
+	}
+	return snapshot{
+		stats: bundleStats(b),
+		graph: httpcache.New(jsonContentType, httpcache.NoCache, graph),
+	}, nil
 }
 
 // buildStats derives the stats summary from the loaded bundle. Counts,
@@ -188,6 +263,14 @@ func newHandlerWithLoader(b *okf.Bundle, embedder search.Embedder, load storeLoa
 // epistemic distribution are read from the same concept-node set (b.Nodes) the
 // graph nodes are built from, so all four distributions cover identical nodes.
 func buildStats(b *okf.Bundle) statsResponse {
+	return finishStats(bundleStats(b), b.Root)
+}
+
+// bundleStats is buildStats without the two fields that are not a function
+// of the loaded bundle: the response clock (generated_at) and the presence of
+// .okfctl/index.db, a dot-path outside the bundle (§3.2 rule 4). The live
+// handler caches this part per load and finishes it per request.
+func bundleStats(b *okf.Bundle) statsResponse {
 	g := okf.BuildGraph(b)
 
 	typeCounts := map[string]int{}
@@ -212,22 +295,28 @@ func buildStats(b *okf.Bundle) statsResponse {
 	current, drift := okf.IndexInSync(b)
 
 	return statsResponse{
-		Schema:               1,
-		BundleRoot:           b.Root,
-		OkfVersion:           b.OkfVersion,
-		NodeCount:            len(g.Nodes),
-		EdgeCount:            len(g.Edges),
-		OrphanCount:          orphans,
-		Neighborhoods:        sortedNameCounts(hoodCounts),
-		Types:                sortedNameCounts(typeCounts),
-		Status:               sortedNameCounts(statusCounts),
-		Epistemic:            epistemicDistribution(b),
-		GeneratedAt:          now().UTC().Format(time.RFC3339),
-		IndexHealthy:         current,
-		IndexCurrent:         current,
-		IndexDrift:           drift,
-		SemanticIndexPresent: semanticIndexPresent(b.Root),
+		Schema:        1,
+		BundleRoot:    b.Root,
+		OkfVersion:    b.OkfVersion,
+		NodeCount:     len(g.Nodes),
+		EdgeCount:     len(g.Edges),
+		OrphanCount:   orphans,
+		Neighborhoods: sortedNameCounts(hoodCounts),
+		Types:         sortedNameCounts(typeCounts),
+		Status:        sortedNameCounts(statusCounts),
+		Epistemic:     epistemicDistribution(b),
+		IndexHealthy:  current,
+		IndexCurrent:  current,
+		IndexDrift:    drift,
 	}
+}
+
+// finishStats fills the per-request fields of a bundleStats result: the
+// response clock and whether the semantic index exists right now.
+func finishStats(s statsResponse, root string) statsResponse {
+	s.GeneratedAt = now().UTC().Format(time.RFC3339)
+	s.SemanticIndexPresent = semanticIndexPresent(root)
+	return s
 }
 
 // epistemicDistribution counts the observed values of the §11 unknown
@@ -320,19 +409,9 @@ func marshalBody(v any) ([]byte, error) {
 	return append(out, '\n'), nil
 }
 
-// writeJSON writes v as a JSON response body with the standard content type.
-func writeJSON(w http.ResponseWriter, v any) {
-	out, err := marshalBody(v)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeBody(w, out)
-}
-
 // writeBody writes an encoded JSON body with the standard content type.
 func writeBody(w http.ResponseWriter, body []byte) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Content-Type", jsonContentType)
 	// Write errors here mean the client hung up mid-response; nothing to
 	// recover, and headers are already sent so http.Error is unavailable.
 	_, _ = w.Write(body)
