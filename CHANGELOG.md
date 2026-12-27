@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-27
+
 ### Added
 
 - `okfctl serve` answers three new read-only routes. `/api/graph` is the graph
@@ -19,16 +21,17 @@ tagged release, goreleaser generates the release notes from the commit log
   with 12,378 links it is 191,856 bytes against `/graph.json`'s 1,771,801.
   `/api/node?path=` returns one note: its facts, its body as HTML with raw HTML
   dropped, and its links, resolved the way the graph draws its arrows.
-  `/api/search?q=` returns the matches `okfctl search` finds.
+  `/api/search?q=` returns the matches `okfctl search` finds. (#379)
 - `okfctl graph site` also writes `api-graph.json`, the `/api/graph` bytes.
+  (#379)
 - `okfctl serve` keeps up with edits. At most once a second it checks the
   size and modification time of every file the bundle loader reads, and
   loads the bundle again only when one has changed. The page polls a new
   `/api/version` route once a second (a 304 while nothing changed) and
   redraws, keeping the selected note. On a 598-note bundle an edit reaches
-  `/api/node` 1.0 s after the write.
+  `/api/node` 1.0 s after the write. (#380)
 - `/api/graph` carries the bundle's declared `okf_version` as `okf`, absent
-  when the bundle declares none.
+  when the bundle declares none. (#381)
 
 ### Changed
 
@@ -44,17 +47,18 @@ tagged release, goreleaser generates the release notes from the commit log
   address (`#/<path>`). It never draws the whole graph, so it stays fast at
   6,000 notes. `graph export --format html` and `graph site` carry the same
   explorer; with no server they show each note's facts and links but not its
-  text.
+  text. (#381)
 - `/api/node` renders Markdown footnotes. A reference like `[^1]` or
   `[^3][^3-2]` becomes a numbered link to a footnote list at the end of the
   body, where it used to show as literal text. Footnote links stay inside the
-  page, and a `[^x]` in code stays as written.
+  page, and a `[^x]` in code stays as written. (#381)
 - `okfctl serve` builds the page, `/graph.json`, and `/api/graph` once at
   startup instead of on every request. It renders each note on its first
-  request and keeps the result; a search runs per request. Every route now gzips for a client that accepts it and carries an
-  `ETag`, so a reload with nothing new is a 304. `/graph.json` and `/` send the
-  same bytes as before. Gzipped, `/graph.json` goes from 1,771,801 bytes on the
-  wire to 126,124.
+  request and keeps the result; a search runs per request. Every route now
+  gzips for a client that accepts it and carries an `ETag`, so a reload with
+  nothing new is a 304. `/graph.json` and `/` send the same bytes as before.
+  Gzipped, `/graph.json` goes from 1,771,801 bytes on the wire to 126,124.
+  (#379)
 - `okfctl-api` keeps one loaded bundle and checks it against the disk at
   most once a second, the same way serve does, instead of loading it on
   every `/api/v1/stats` request. Warm `/api/v1/stats` on a 598-note bundle
@@ -64,10 +68,27 @@ tagged release, goreleaser generates the release notes from the commit log
   the two always agree, where it used to describe the bundle at startup.
   Both routes gzip and carry an `ETag`; `/api/v1/graph` goes from 1,787,349
   bytes to 126,392 gzipped. For an unchanged bundle both bodies are the same
-  bytes as before.
+  bytes as before. (#380)
 - `graph export --format html` and the `graph site` page carry the compact
   graph, not the full graph JSON. The 598-note page drops from 1,783,171 bytes
-  to 203,485. It still opens from disk with no network.
+  to 203,485. It still opens from disk with no network. (#379)
+
+### Fixed
+
+- The explorer cuts a long title in an outline row or a trail chip on a word
+  boundary, as the canvas labels already did, and drops a trailing comma,
+  semicolon, or colon before the ellipsis. It used to cut mid-word
+  (`Least privilege & separatio…`). The full title stays the tooltip and the
+  accessible name. Every neighbor label on the canvas now gets the same
+  bordered pill, where a label clear of every line used to be bare text.
+  (#382)
+
+### Documentation
+
+- The install page shows install runs recorded against the published
+  v0.19.1. (#378)
+- The graph guide's screenshot shows the explorer with every neighbor label
+  in a pill.
 
 ## [0.19.1] - 2026-12-25
 
@@ -1550,7 +1571,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/cwest/okfctl/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/cwest/okfctl/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/cwest/okfctl/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/cwest/okfctl/compare/v0.17.0...v0.18.0
