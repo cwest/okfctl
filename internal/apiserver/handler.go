@@ -257,17 +257,14 @@ func buildSnapshot(b *okf.Bundle) (snapshot, error) {
 	}, nil
 }
 
-// buildStats derives the stats summary from the loaded bundle. Counts,
+// bundleStats derives the stats summary from the loaded bundle. Counts,
 // orphan-ness, types, and neighborhoods all come from okf.BuildGraph — the same
 // derivation lint and graph export use — so stats can never diverge from the
 // graph view of the same bundle. The §5.4 status lifecycle and the §11
 // epistemic distribution are read from the same concept-node set (b.Nodes) the
 // graph nodes are built from, so all four distributions cover identical nodes.
-func buildStats(b *okf.Bundle) statsResponse {
-	return finishStats(bundleStats(b), b.Root)
-}
-
-// bundleStats is buildStats without the two fields that are not a function
+//
+// It leaves out the two fields that are not a function
 // of the loaded bundle: the response clock (generated_at) and the presence of
 // .okfctl/index.db, a dot-path outside the bundle (§3.2 rule 4). The live
 // handler caches this part per load and finishes it per request.
@@ -397,7 +394,22 @@ func semanticIndexPresent(root string) bool {
 // byte what the route writes. It is the one stats path: the route and the MCP
 // okf_stats tool both call it, so the two can't disagree (ADR 0009).
 func StatsJSON(b *okf.Bundle) ([]byte, error) {
-	return marshalBody(buildStats(b))
+	return NewStats(b).JSON()
+}
+
+// Stats is the part of the GET /api/v1/stats body that depends only on one
+// load of the bundle. A server that keeps a loaded bundle builds it once per
+// load and calls JSON per request, as the route does.
+type Stats struct{ s statsResponse }
+
+// NewStats computes the load-dependent part of the stats body for b.
+func NewStats(b *okf.Bundle) Stats { return Stats{bundleStats(b)} }
+
+// JSON finishes the body for a request now (generated_at, and whether the
+// semantic index exists) and encodes it: StatsJSON's bytes for the same
+// bundle.
+func (s Stats) JSON() ([]byte, error) {
+	return marshalBody(finishStats(s.s, s.s.BundleRoot))
 }
 
 // marshalBody is the API's response encoding: indented JSON and a trailing

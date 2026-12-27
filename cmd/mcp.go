@@ -25,9 +25,12 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	"github.com/cwest/okfctl/internal/apiserver"
 	"github.com/cwest/okfctl/internal/envelope"
+	"github.com/cwest/okfctl/internal/livebundle"
 	"github.com/cwest/okfctl/internal/mcpstdio"
 	"github.com/cwest/okfctl/internal/okf"
 	"github.com/cwest/okfctl/internal/search"
@@ -133,6 +136,23 @@ type mcpConfig struct {
 	noIgnore bool
 	embedder search.Embedder // nil: no okf_semantic_search
 	stderr   io.Writer
+	// load loads the bundle; nil is okf.Load. Tests count calls through it.
+	load func(root string, opts ...okf.LoadOption) (*okf.Bundle, error)
+}
+
+// mcpCheckEvery is how long a fingerprint check of the served bundle stays
+// good. Every tool answers for the bundle as it is at the moment of the
+// call, so each call checks: a stat-only fingerprint costs a few
+// milliseconds where a load costs hundreds. The cache measures it on
+// mcpCallClock, which moves a full interval per call, so the check runs on
+// every call however coarse the system clock is.
+const mcpCheckEvery = time.Nanosecond
+
+// mcpCallClock returns a clock that advances mcpCheckEvery each time it is
+// read.
+func mcpCallClock() func() time.Time {
+	var n atomic.Int64
+	return func() time.Time { return time.Unix(0, n.Add(int64(mcpCheckEvery))) }
 }
 
 // mcpReadOnly is the annotation set every tool carries (ADR 0009 decision 4).
@@ -156,7 +176,7 @@ func newMCPServer(cfg mcpConfig) *mcp.Server {
 		Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}},
 		Logger:       slog.New(slog.NewTextHandler(cfg.stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
 	})
-	a := &mcpAdapter{cfg: cfg}
+	a := newMCPAdapter(cfg)
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name:  "okf_graph",
@@ -323,10 +343,72 @@ func committedSchema(command string) json.RawMessage {
 
 // mcpAdapter answers tool calls. It holds no query logic: each tool runs the
 // command or calls the /api/v1 function its ADR 0009 row names.
+//
+// The tools share one loaded bundle, kept by a livebundle.Cache keyed on
+// okf.Fingerprint: each call fingerprints the bundle and reloads it only
+// when that has changed, once however many calls are waiting. A command
+// run in-process reads that bundle through loadBundleForCmd's bundleSource
+// seam, so it runs exactly as the CLI does, minus the load.
 type mcpAdapter struct {
 	cfg      mcpConfig
 	mu       sync.Mutex // one tool call at a time
+	live     *livebundle.Cache[*mcpSnapshot]
 	searcher *apiserver.Searcher
+}
+
+// mcpSnapshot is what the adapter keeps per load besides the bundle itself:
+// the load-dependent part of the okf_stats body, built on first use.
+type mcpSnapshot struct {
+	b         *okf.Bundle
+	statsOnce sync.Once
+	stats     apiserver.Stats
+}
+
+func (s *mcpSnapshot) statsPart() apiserver.Stats {
+	s.statsOnce.Do(func() { s.stats = apiserver.NewStats(s.b) })
+	return s.stats
+}
+
+func newMCPAdapter(cfg mcpConfig) *mcpAdapter {
+	if cfg.load == nil {
+		cfg.load = okf.Load
+	}
+	return &mcpAdapter{
+		cfg: cfg,
+		live: livebundle.New(livebundle.Config[*mcpSnapshot]{
+			Root:     cfg.dir,
+			Options:  loadOptions(cfg.noIgnore),
+			Interval: mcpCheckEvery,
+			Now:      mcpCallClock(),
+			Load:     cfg.load,
+			Build:    func(b *okf.Bundle) (*mcpSnapshot, error) { return &mcpSnapshot{b: b}, nil },
+		}),
+	}
+}
+
+// snapshot returns the served bundle as it is on disk now, or the error that
+// kept it from loading.
+func (a *mcpAdapter) snapshot() (*mcpSnapshot, error) {
+	s, err := a.live.Get()
+	if err != nil {
+		return nil, err
+	}
+	return s.Value, nil
+}
+
+// bundleSource hands the served bundle to a command that asks for the
+// served directory with the server's --no-ignore setting, and nothing
+// otherwise. When the bundle can't be loaded it hands over nothing, so the
+// command loads it itself and reports the failure exactly as the CLI does.
+func (a *mcpAdapter) bundleSource(dir string, noIgnore bool) *okf.Bundle {
+	if dir != a.cfg.dir || noIgnore != a.cfg.noIgnore {
+		return nil
+	}
+	s, err := a.snapshot()
+	if err != nil {
+		return nil
+	}
+	return s.b
 }
 
 type mcpNoArgs struct{}
@@ -443,12 +525,14 @@ func (a *mcpAdapter) search(_ context.Context, _ *mcp.CallToolRequest, in mcpSea
 func (a *mcpAdapter) stats(_ context.Context, _ *mcp.CallToolRequest, _ mcpNoArgs) (*mcp.CallToolResult, any, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	b, err := okf.Load(a.cfg.dir, loadOptions(a.cfg.noIgnore)...)
+	s, err := a.snapshot()
 	if err != nil {
 		return mcpToolError(fmt.Sprintf("load bundle: %v", err), nil), nil, nil
 	}
-	mcpLoadNotes(a.cfg.stderr, b)
-	body, err := apiserver.StatsJSON(b)
+	printLoadNotes(a.cfg.stderr, s.b)
+	// apiserver.StatsJSON's bytes, with the load-dependent part computed
+	// once per load as the route does.
+	body, err := s.statsPart().JSON()
 	if err != nil {
 		return mcpToolError(err.Error(), nil), nil, nil
 	}
@@ -539,6 +623,7 @@ func (a *mcpAdapter) run(withDir bool, bundleFlag string, args ...string) (*mcp.
 	root.SetOut(&out)
 	root.SetErr(a.cfg.stderr)
 	root.SetIn(strings.NewReader(""))
+	root.SetContext(withBundleSource(context.Background(), a.bundleSource))
 	err := runRoot(root, args)
 	body := out.Bytes()
 	switch {
@@ -568,18 +653,4 @@ func mcpToolError(text string, structured json.RawMessage) *mcp.CallToolResult {
 		r.StructuredContent = structured
 	}
 	return r
-}
-
-// mcpLoadNotes prints the notes loadBundleForCmd prints, to stderr, so
-// okf_stats tells the operator about skipped directories as the commands do.
-func mcpLoadNotes(w io.Writer, b *okf.Bundle) {
-	if len(b.SkippedDirs) > 0 {
-		fmt.Fprintf(w, "note: skipped %d vendored/derived director%s (%s); pass --no-ignore to include them\n",
-			len(b.SkippedDirs), plural(len(b.SkippedDirs), "y", "ies"), strings.Join(b.SkippedDirs, ", "))
-	}
-	if len(b.EscapedSymlinks) > 0 {
-		fmt.Fprintf(w, "note: did not read %d symlink%s that resolve%s outside the bundle root (%s)\n",
-			len(b.EscapedSymlinks), plural(len(b.EscapedSymlinks), "", "s"),
-			plural(len(b.EscapedSymlinks), "s", ""), strings.Join(b.EscapedSymlinks, ", "))
-	}
 }

@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync/atomic"
 )
 
 // ReservedFiles are the reserved base names that are not concept nodes. A file
@@ -110,6 +111,8 @@ type Bundle struct {
 	// existing asset or directory from a missing one without touching the disk.
 	files map[string]bool
 	dirs  map[string]bool
+	// derived memoizes values computed from the loaded bundle (derived_memo.go).
+	derived atomic.Pointer[derivedMemo]
 }
 
 // loadConfig holds the resolved options for a Load call.

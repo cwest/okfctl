@@ -51,7 +51,19 @@ type GraphEdge struct {
 // sorted by path; edges by (from, to). The orphan flag reuses inboundCounts —
 // the same inbound source of truth lint uses — so graph and lint can never
 // disagree about what is orphaned.
+//
+// The graph is computed once per loaded bundle; each call returns its own
+// copy of the node and edge slices, so a caller may change what it gets.
 func BuildGraph(b *Bundle) Graph {
+	g := fullGraph(b)
+	return Graph{
+		Nodes: append([]GraphNode(nil), g.Nodes...),
+		Edges: append([]GraphEdge(nil), g.Edges...),
+	}
+}
+
+// buildGraph computes BuildGraph's result.
+func buildGraph(b *Bundle) Graph {
 	inbound := inboundCounts(b)
 
 	paths := make([]string, 0, len(b.Nodes))
@@ -108,7 +120,7 @@ func ScopedGraph(b *Bundle, start string, depth int) (Graph, bool) {
 	for _, n := range near {
 		keep[n.Path] = true
 	}
-	full := BuildGraph(b)
+	full := fullGraph(b) // read only; the kept values are copied out
 	g := Graph{}
 	for _, n := range full.Nodes {
 		if keep[n.Path] {
