@@ -357,15 +357,32 @@ func escapesBundleRoot(root, p string) bool {
 // not concept nodes make no edge. Link edges keep one entry per link
 // occurrence; a path-field edge is added only when the source has no edge to
 // that target yet, so it never duplicates a link edge.
+//
+// Each node's edges depend only on that node and the loaded file set, so the
+// per-node scans run concurrently and are stored after all have finished.
 func (b *Bundle) buildEdges() {
-	for path, n := range b.Nodes {
+	paths := make([]string, 0, len(b.Nodes))
+	for path := range b.Nodes {
+		paths = append(paths, path)
+	}
+	perNode := make([][]string, len(paths))
+	forEachIndex(len(paths), func(i int) {
+		path := paths[i]
+		n := b.Nodes[path]
+		var edges []string
 		for _, l := range scanNodeLinks(b, path, n.Body) {
-			b.edges[path] = append(b.edges[path], l.resolved)
+			edges = append(edges, l.resolved)
 		}
 		for _, tgt := range b.pathFieldConcepts(path, n) {
-			if !containsString(b.edges[path], tgt) {
-				b.edges[path] = append(b.edges[path], tgt)
+			if !containsString(edges, tgt) {
+				edges = append(edges, tgt)
 			}
+		}
+		perNode[i] = edges
+	})
+	for i, path := range paths {
+		if perNode[i] != nil {
+			b.edges[path] = append(b.edges[path], perNode[i]...)
 		}
 	}
 }
