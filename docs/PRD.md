@@ -425,8 +425,10 @@ rather than silently wrong.
 > breaks the static-binary, no-separate-install guarantee. See
 > [ADR 0004](adr/0004-flat-json-vector-store.md).
 
-- **Store.** A single flat, Go-serialized file (JSON), `.okfctl/index.db`, one
-  per bundle: no SQLite, no server, no loadable native extension. It records the
+- **Store.** A single flat, Go-serialized file, `.okfctl/index.db`, one
+  per bundle: no SQLite, no server, no loadable native extension. It was JSON
+  at first; it is now a compact, versioned binary layout that still reads the
+  old JSON ([ADR 0011](adr/0011-compact-semantic-index.md)). It records the
   embedder's `model` and `dim` so a rebuild is reproducible and a query issued
   against a mismatched-model index is rejected—exactly the discipline
   `search.json` already applies. Similarity is a brute-force cosine scan over the

@@ -206,7 +206,9 @@ $ okfctl-search related wine/oak.md mykb
 `index build` wrote the index to `mykb/.okfctl/index.db` in the bundle and
 printed the embedder that made it (`hash-test-embedder` is what `hash` calls
 itself). Run it again after you edit nodes. It only re-reads the nodes whose
-title or body changed.
+title or body changed. The index is a compact binary file, not text. An index
+built by an older okfctl, which wrote JSON, still works, and the next
+`index build` rewrites it in the new form.
 
 `--semantic` printed each node with a score and the start of its text. Higher
 means closer in meaning, and 1 is the top. Tannin got a score above zero only

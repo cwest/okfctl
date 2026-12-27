@@ -22,6 +22,8 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+
+	"github.com/cwest/okfctl/internal/search"
 )
 
 func runPlugin(t *testing.T, args ...string) (string, error) {
@@ -113,9 +115,12 @@ func TestPlugin_IndexBuildThenSemantic(t *testing.T) {
 	if _, err := os.Stat(idx); err != nil {
 		t.Fatalf("index.db not written: %v", err)
 	}
-	data, _ := os.ReadFile(idx)
-	if !strings.Contains(string(data), "hash-test-embedder") {
-		t.Errorf("index.db should record the model; got %s", data)
+	s, err := search.Load(idx)
+	if err != nil {
+		t.Fatalf("load index.db: %v", err)
+	}
+	if s.Model != "hash-test-embedder" {
+		t.Errorf("index.db should record the model; got %q", s.Model)
 	}
 	out, err := runPlugin(t, "--semantic", "tannin structure astringency", dir)
 	if err != nil {

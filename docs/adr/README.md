@@ -27,6 +27,7 @@ than duplicating the argument.
 | [0008](0008-stable-rule-ids.md) | Stable rule IDs for lint and eval transparency findings | Accepted | 2026-12-20 |
 | [0009](0009-mcp-server-surface.md) | A read-only MCP server over stdio: `okfctl mcp serve` | Accepted | 2026-12-21 |
 | [0010](0010-public-go-api.md) | Public Go API: a read-only facade at `pkg/okf` | Accepted | 2026-12-21 |
+| [0011](0011-compact-semantic-index.md) | Compact binary layout for the semantic index | Proposed | 2026-12-27 |
 
 ## When to write a new one
 
