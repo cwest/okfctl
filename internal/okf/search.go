@@ -57,7 +57,7 @@ func Search(b *Bundle, query string, field SearchField) []SearchResult {
 	if strings.TrimSpace(query) == "" {
 		return nil
 	}
-	return NewSearchIndex(b).Search(query, field)
+	return bundleSearchIndex(b).Search(query, field)
 }
 
 // SearchIndex holds each concept node's lowercased match surfaces, computed
@@ -219,10 +219,11 @@ func Neighborhood(b *Bundle, start string, depth int) ([]NeighborResult, bool) {
 	return out, true
 }
 
-// undirectedAdjacency builds a concept-node-only, undirected adjacency map from
+// computeUndirectedAdjacency builds a concept-node-only, undirected adjacency map from
 // the bundle's link graph: for each in-bundle edge from->to where both ends are
 // concept nodes, both directions are recorded and duplicates are collapsed.
-func undirectedAdjacency(b *Bundle) map[string][]string {
+// Callers use undirectedAdjacency, which computes it once per bundle.
+func computeUndirectedAdjacency(b *Bundle) map[string][]string {
 	seen := map[string]map[string]bool{}
 	link := func(a, c string) {
 		if seen[a] == nil {

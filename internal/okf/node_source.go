@@ -424,4 +424,5 @@ func (b *Bundle) OverlayNode(rel string, src []byte) {
 	}
 	b.edges = map[string][]string{}
 	b.buildEdges()
+	b.resetMemo()
 }

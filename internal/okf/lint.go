@@ -93,9 +93,10 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 	return findings
 }
 
-// inboundCounts returns, for every concept node, the number of DISTINCT sources
+// computeInboundCounts returns, for every concept node, the number of DISTINCT sources
 // that link to it — including the reserved index.md (the bundle's front door).
-func inboundCounts(b *Bundle) map[string]int {
+// Callers use inboundCounts, which computes it once per bundle.
+func computeInboundCounts(b *Bundle) map[string]int {
 	// src -> set of resolved targets, so a source linking the same target twice
 	// counts once.
 	counts := map[string]int{}
