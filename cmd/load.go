@@ -15,8 +15,10 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"strings"
 
@@ -44,26 +46,62 @@ func addNoIgnoreFlag(c *cobra.Command) *bool {
 // silent: silently excluding authored content is worse than noisy findings
 // (okfctl's over-conformance rule), so the operator always sees which subtrees
 // were left out and how to get them back.
+//
+// When the command runs under a context carrying a bundleSource (okfctl mcp
+// serve, which keeps one loaded bundle), a bundle the source holds for dir
+// and noIgnore is used in place of a fresh load. The command itself runs
+// unchanged, and the notes print either way.
 func loadBundleForCmd(cmd *cobra.Command, dir string, noIgnore bool) (*okf.Bundle, error) {
-	b, err := okf.Load(dir, loadOptions(noIgnore)...)
-	if err != nil {
-		return nil, loadError(dir, fmt.Errorf("load bundle: %w", err))
+	var b *okf.Bundle
+	if ctx := cmd.Context(); ctx != nil {
+		if src, ok := ctx.Value(bundleSourceKey{}).(bundleSource); ok {
+			b = src(dir, noIgnore)
+		}
 	}
+	if b == nil {
+		var err error
+		if b, err = loadBundle(dir, loadOptions(noIgnore)...); err != nil {
+			return nil, loadError(dir, fmt.Errorf("load bundle: %w", err))
+		}
+	}
+	printLoadNotes(cmd.ErrOrStderr(), b)
+	return b, nil
+}
+
+// loadBundle is the loader loadBundleForCmd falls back to. Tests swap it to
+// count the loads a command makes.
+var loadBundle = okf.Load
+
+// printLoadNotes announces what the load left out: directories pruned by the
+// default skip list, and symlinks that resolve outside the root.
+func printLoadNotes(w io.Writer, b *okf.Bundle) {
 	if len(b.SkippedDirs) > 0 {
-		fmt.Fprintf(cmd.ErrOrStderr(),
+		fmt.Fprintf(w,
 			"note: skipped %d vendored/derived director%s (%s); pass --no-ignore to include them\n",
 			len(b.SkippedDirs), plural(len(b.SkippedDirs), "y", "ies"),
 			strings.Join(b.SkippedDirs, ", "))
 	}
 	// §3.2 rule 5 / §11.2: never drop an out-of-root symlink silently.
 	if len(b.EscapedSymlinks) > 0 {
-		fmt.Fprintf(cmd.ErrOrStderr(),
+		fmt.Fprintf(w,
 			"note: did not read %d symlink%s that resolve%s outside the bundle root (%s)\n",
 			len(b.EscapedSymlinks), plural(len(b.EscapedSymlinks), "", "s"),
 			plural(len(b.EscapedSymlinks), "s", ""),
 			strings.Join(b.EscapedSymlinks, ", "))
 	}
-	return b, nil
+}
+
+// bundleSource returns an already-loaded bundle for dir loaded with
+// noIgnore, or nil when it has none, in which case the command loads the
+// bundle itself. The bundle must describe dir as it is on disk now, and the
+// command must only read it.
+type bundleSource func(dir string, noIgnore bool) *okf.Bundle
+
+type bundleSourceKey struct{}
+
+// withBundleSource returns ctx carrying src for loadBundleForCmd.
+func withBundleSource(ctx context.Context, src bundleSource) context.Context {
+	return context.WithValue(ctx, bundleSourceKey{}, src)
 }
 
 // loadError classifies a bundle load failure for the JSON envelope: a root

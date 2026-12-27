@@ -35,6 +35,13 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ### Changed
 
+- `okfctl mcp serve` keeps one loaded bundle between tool calls. Each call
+  checks the size and modification time of every file the bundle loader
+  reads, and loads the bundle again only when one has changed, so an edit
+  still shows up on the next call. On a 602-note bundle a warm `okf_stats`
+  dropped from 591 ms to 4 ms, `okf_search` from 568 ms to 12 ms, `okf_node`
+  from 515 ms to 12 ms, and a one-hop `okf_graph` from 575 ms to 8 ms. Every
+  reply is byte for byte what it was.
 - The `okfctl serve` page is a new explorer that works from a phone to a
   desktop. It draws one note at a time with its distinct neighbors on rings
   around it, and colors each line by link direction. It adds an optional
