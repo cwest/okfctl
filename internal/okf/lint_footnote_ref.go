@@ -39,9 +39,12 @@ var (
 // Advisory only, like every lint check: the spec does not forbid it, so the
 // bundle stays conformant (§11.1).
 func lintFootnoteRefRepeats(b *Bundle) []LintFinding {
-	var out []LintFinding
-	for _, p := range sortedNodePaths(b) {
+	paths := sortedNodePaths(b)
+	perNode := make([][]LintFinding, len(paths))
+	forEachIndex(len(paths), func(idx int) {
+		p := paths[idx]
 		n := b.Nodes[p]
+		var out []LintFinding
 		masked := maskFootnoteRefScan(n.Body)
 		locs := footnoteRefRe.FindAllStringSubmatchIndex(masked, -1)
 		for i := 0; i < len(locs); {
@@ -72,6 +75,11 @@ func lintFootnoteRefRepeats(b *Bundle) []LintFinding {
 			}
 			i = j
 		}
+		perNode[idx] = out
+	})
+	var out []LintFinding
+	for _, fs := range perNode {
+		out = append(out, fs...)
 	}
 	return out
 }

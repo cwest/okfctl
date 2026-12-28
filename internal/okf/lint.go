@@ -65,27 +65,41 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 		threshold = defaultCoverageThreshold
 	}
 
-	var findings []LintFinding
-	findings = append(findings, lintOrphans(b)...)
-	findings = append(findings, lintMissingXrefs(b)...)
-	findings = append(findings, lintBrokenLinks(b)...)
-	findings = append(findings, lintCoverageGaps(b, threshold)...)
-	findings = append(findings, lintTypeHygiene(b)...)
-	findings = append(findings, lintTagHygiene(b)...)
-	findings = append(findings, lintStatusLifecycle(b)...)
-	findings = append(findings, lintSpecVersion(b)...)
-	findings = append(findings, lintSourceMissingResource(b)...)
-	findings = append(findings, lintTimestampForms(b)...)
-	findings = append(findings, lintVerifiedEvents(b)...)
-	findings = append(findings, lintSupersededBy(b)...)
-	findings = append(findings, lintComputations(b)...)
-	findings = append(findings, lintFootnoteDefinitions(b)...)
-	findings = append(findings, lintFootnoteRefRepeats(b)...)
+	// missing-xref and coverage-gap both read every node's prose body; the
+	// regex passes behind it are the costliest step of a lint run, so compute
+	// it once here.
+	prose := proseBodies(b)
+	checks := []func() []LintFinding{
+		func() []LintFinding { return lintOrphans(b) },
+		func() []LintFinding { return lintMissingXrefsWith(b, prose) },
+		func() []LintFinding { return lintBrokenLinks(b) },
+		func() []LintFinding { return lintCoverageGapsWith(b, threshold, prose) },
+		func() []LintFinding { return lintTypeHygiene(b) },
+		func() []LintFinding { return lintTagHygiene(b) },
+		func() []LintFinding { return lintStatusLifecycle(b) },
+		func() []LintFinding { return lintSpecVersion(b) },
+		func() []LintFinding { return lintSourceMissingResource(b) },
+		func() []LintFinding { return lintTimestampForms(b) },
+		func() []LintFinding { return lintVerifiedEvents(b) },
+		func() []LintFinding { return lintSupersededBy(b) },
+		func() []LintFinding { return lintComputations(b) },
+		func() []LintFinding { return lintFootnoteDefinitions(b) },
+		func() []LintFinding { return lintFootnoteRefRepeats(b) },
+	}
 	for _, c := range opts.Checks {
 		if c == CheckOneWayLink {
-			findings = append(findings, lintOneWayLinks(b)...)
+			checks = append(checks, func() []LintFinding { return lintOneWayLinks(b) })
 			break
 		}
+	}
+	// Every check only reads the bundle, so they run concurrently; results are
+	// concatenated in the order above, so the sort below sees the same input
+	// sequence a serial run would.
+	results := make([][]LintFinding, len(checks))
+	forEachIndex(len(checks), func(i int) { results[i] = checks[i]() })
+	var findings []LintFinding
+	for _, r := range results {
+		findings = append(findings, r...)
 	}
 
 	SortLintFindings(findings)
@@ -246,7 +260,10 @@ func linkedTargets(b *Bundle, path string, n *Node) map[string]bool {
 	return out
 }
 
-func lintMissingXrefs(b *Bundle) []LintFinding {
+// lintMissingXrefsWith reports a node whose prose body names another node's
+// unambiguous title without linking to it, over precomputed prose bodies
+// (prose[path] == proseBody(b.Nodes[path])).
+func lintMissingXrefsWith(b *Bundle, prose map[string]string) []LintFinding {
 	// Map every concept node's title (lowercased) to its path. A title shared by
 	// more than one node is AMBIGUOUS: a bare mention cannot be attributed to a
 	// single node, so it is dropped (recorded as "" and skipped below) rather
@@ -264,21 +281,31 @@ func lintMissingXrefs(b *Bundle) []LintFinding {
 		}
 		titleToPath[t] = path
 	}
-
-	var out []LintFinding
-	for path, n := range b.Nodes {
-		body := strings.ToLower(proseBody(n))
-		linked := linkedTargets(b, path, n)
-		// Deterministic order over titles.
-		var titles []string
-		for t := range titleToPath {
+	// An ambiguous title can never produce a finding, so it stays out of the
+	// index. The index reports, per body, exactly the titles containsWord
+	// would match, in sorted order (the deterministic per-node title order).
+	var titles []string
+	for t := range titleToPath {
+		if !ambiguous[t] {
 			titles = append(titles, t)
 		}
-		sort.Strings(titles)
-		for _, title := range titles {
-			if ambiguous[title] {
-				continue // cannot resolve a shared title to one node
-			}
+	}
+	idx := newTitleIndex(titles)
+
+	paths := make([]string, 0, len(b.Nodes))
+	for path := range b.Nodes {
+		paths = append(paths, path)
+	}
+	perNode := make([][]LintFinding, len(paths))
+	forEachIndex(len(paths), func(i int) {
+		path := paths[i]
+		n := b.Nodes[path]
+		mentioned := idx.matches(strings.ToLower(prose[path]))
+		if len(mentioned) == 0 {
+			return
+		}
+		linked := linkedTargets(b, path, n)
+		for _, title := range mentioned {
 			target := titleToPath[title]
 			if target == path {
 				continue // a node mentioning its own title is not a missing xref
@@ -286,14 +313,16 @@ func lintMissingXrefs(b *Bundle) []LintFinding {
 			if linked[target] {
 				continue // already links to it
 			}
-			if containsWord(body, title) {
-				out = append(out, LintFinding{
-					Check:   CheckMissingXref,
-					Path:    path,
-					Message: fmt.Sprintf("missing-xref: %s mentions %q but does not link to %s", path, nodeTitle(b.Nodes[target]), target),
-				})
-			}
+			perNode[i] = append(perNode[i], LintFinding{
+				Check:   CheckMissingXref,
+				Path:    path,
+				Message: fmt.Sprintf("missing-xref: %s mentions %q but does not link to %s", path, nodeTitle(b.Nodes[target]), target),
+			})
 		}
+	})
+	var out []LintFinding
+	for _, fs := range perNode {
+		out = append(out, fs...)
 	}
 	return out
 }
@@ -348,9 +377,12 @@ func lintBrokenLinks(b *Bundle) []LintFinding {
 	byBase := nodesByBasename(b)
 	hint := func(from, tgt string) string { return brokenLinkHint(b, byBase, from, tgt) }
 
-	var out []LintFinding
-	for _, p := range sortedNodePaths(b) {
+	paths := sortedNodePaths(b)
+	perNode := make([][]LintFinding, len(paths))
+	forEachIndex(len(paths), func(i int) {
+		p := paths[i]
 		n := b.Nodes[p]
+		var out []LintFinding
 		for _, tgt := range danglingTargets(b, p, n) {
 			if h := hint(p, tgt); h != "" {
 				out = append(out, LintFinding{
@@ -370,6 +402,11 @@ func lintBrokenLinks(b *Bundle) []LintFinding {
 				})
 			}
 		}
+		perNode[i] = out
+	})
+	var out []LintFinding
+	for _, fs := range perNode {
+		out = append(out, fs...)
 	}
 	return out
 }
@@ -446,6 +483,12 @@ func brokenLinkHint(b *Bundle, byBase map[string][]string, from, tgt string) str
 // 2,276 findings dominated by stopwords, ALLCAPS status values, and proper
 // nouns; keying on declared concepts keeps only defensibly-real gaps.
 func lintCoverageGaps(b *Bundle, threshold int) []LintFinding {
+	return lintCoverageGapsWith(b, threshold, proseBodies(b))
+}
+
+// lintCoverageGapsWith is lintCoverageGaps over precomputed prose bodies
+// (prose[path] == proseBody(b.Nodes[path])).
+func lintCoverageGapsWith(b *Bundle, threshold int, prose map[string]string) []LintFinding {
 	// A concept is "covered" when a node's TITLE names it: either the title
 	// equals the term, or the term is a whole-phrase prefix of the title. The
 	// prefix case is what credits a node whose title elaborates on the concept
@@ -502,7 +545,7 @@ func lintCoverageGaps(b *Bundle, threshold int) []LintFinding {
 			}
 		}
 		// Plain-text multiword concept mentions in this node's body.
-		for _, term := range candidateTerms(proseBody(n)) {
+		for _, term := range candidateTerms(prose[path]) {
 			key := strings.ToLower(term)
 			if covered[key] {
 				continue // already has a node
