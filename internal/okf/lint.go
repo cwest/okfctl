@@ -512,11 +512,15 @@ func lintCoverageGapsWith(b *Bundle, threshold int, prose map[string]string) []L
 	}
 
 	// Known concept terms declared as an alias by some node, keyed lowercased to
-	// a canonical display form (first seen). A title that has a node is covered
-	// above; a title without a node is unusual but still a known concept.
+	// a canonical display form. A title that has a node is covered above; a
+	// title without a node is unusual but still a known concept. Nodes are
+	// visited in sorted path order so that, when several nodes declare the same
+	// alias in different case, the display spelling is the one from the
+	// lexicographically first node path rather than whichever one map iteration
+	// happened to reach first.
 	declared := map[string]string{}
-	for _, n := range b.Nodes {
-		for _, a := range nodeAliases(n) {
+	for _, path := range sortedPaths(b.Nodes) {
+		for _, a := range nodeAliases(b.Nodes[path]) {
 			key := strings.ToLower(strings.TrimSpace(a))
 			if key == "" || covered[key] {
 				continue
