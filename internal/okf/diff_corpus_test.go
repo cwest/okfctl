@@ -20,7 +20,7 @@ import (
 )
 
 // diffCorpus names a real bundle for the differential tests to run over in
-// addition to the fixtures, which hold shapes no fixture anticipated:
+// addition to the fixtures. A real corpus holds shapes no fixture anticipated:
 //
 //	go test ./internal/okf/ -run 'EqualsRegex|EqualRegex|BundlesEqual' -diff-corpus <bundle dir>
 //

@@ -20,8 +20,8 @@ import "strings"
 // Each returns exactly what the named regex's ReplaceAllString returns; the
 // regexes stay in lint.go as the specification, and the differential tests in
 // analyze_perf_test.go hold each scanner to its regex on edge cases, a seeded
-// random sweep, every fixture bundle, and (with OKFCTL_DIFF_CORPUS) a real
-// corpus. Every byte a pattern names is ASCII, and Go's regexp reads an
+// random sweep, every fixture bundle, and (with the -diff-corpus test flag) a
+// real corpus. Every byte a pattern names is ASCII, and Go's regexp reads an
 // invalid UTF-8 byte as one rune, so matching on bytes finds the same spans
 // as matching on runes.
 
