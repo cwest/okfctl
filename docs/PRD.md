@@ -417,9 +417,9 @@ alongside the baked vectors, and `okfctl` does the same in its index (§8.3) so 
 rebuild is reproducible and a query made with a mismatched model is rejected
 rather than silently wrong.
 
-### 8.3 Store—flat Go-native JSON, keyed on content hash
+### 8.3 Store—flat Go-native file, keyed on content hash
 
-> **Decided.** The store is a flat Go-native JSON file, **not** `sqlite-vec`.
+> **Decided.** The store is a flat Go-native file, **not** `sqlite-vec`.
 > An earlier draft named a single-file SQLite database with the `sqlite-vec`
 > extension (`asg017/sqlite-vec`); it was rejected because a CGO/C-extension
 > breaks the static-binary, no-separate-install guarantee. See
@@ -474,7 +474,7 @@ flowchart TD
     q["okfctl search &quot;q&quot;"] --> lex["lexical / graph<br/>(core, stdlib)"]
     qs["okfctl-search --semantic &quot;q&quot;"] --> vec["vector similarity<br/>(plugin)"]
     build["okfctl-search index build"] --> embed["embed changed nodes<br/>(content-hash keyed)"]
-    embed --> db[("flat JSON store<br/>.okfctl/index.db<br/>records model + dim")]
+    embed --> db[("flat binary store<br/>.okfctl/index.db<br/>records model + dim")]
     vec --> db
     rel["okfctl-search related [node]"] --> db
     rel --> lintuse["feeds lint:<br/>similar-but-unlinked · orphan-no-neighbors"]
@@ -485,7 +485,7 @@ flowchart TD
 
 - `okfctl search "q"`—lexical/graph query (core).
 - `okfctl-search --semantic "q"`—vector-similarity query (plugin).
-- `okfctl-search index build`—embed changed nodes into the flat JSON store.
+- `okfctl-search index build`—embed changed nodes into the flat binary store.
 - `okfctl-search related [node]`—nearest neighbors of a node; the primitive `lint`
   consumes for its semantic checks.
 
@@ -670,7 +670,7 @@ flowchart TD
     end
 
     subgraph BACK["Optional backends"]
-        vecdb[("flat JSON vector index<br/>content-hash keyed")]
+        vecdb[("flat binary vector index<br/>content-hash keyed")]
         emb["embedder<br/>Model2Vec / MLX / Hash"]
         llm["LLM<br/>opt-in, contradiction checks"]
         git["git remotes<br/>registry / connect"]
@@ -749,7 +749,7 @@ called out as such.
 | Implementation language (§13.1) | Decided: Go | [ADR 0001](adr/0001-build-in-go.md) |
 | Extension model (§6.4) | Decided: PATH-dispatch | [ADR 0002](adr/0002-path-dispatch-extension-model.md) |
 | Managed `type` boundary (§7) | Decided: presence only | [ADR 0003](adr/0003-managed-type-presence-only.md) |
-| Vector store (§8.3) | Decided: flat Go-native JSON | [ADR 0004](adr/0004-flat-json-vector-store.md) |
+| Vector store (§8.3) | Decided: flat Go-native file; compact binary layout proposed | [ADR 0004](adr/0004-flat-json-vector-store.md), [ADR 0011](adr/0011-compact-semantic-index.md) |
 | Semantic-search build path (§13.2) | Decided: pure-Go embedder | [ADR 0005](adr/0005-pure-go-embedder.md) |
 | Web visualizer front-end (§13.4) | Decided: vanilla JS + `go:embed` | [ADR 0006](adr/0006-vanilla-js-embedded-visualizer.md) |
 | Curation backend interface (§13.3) | **Open** |—|
@@ -798,9 +798,10 @@ structure and DOT/JSON export: **the standard library**—the link graph is a
 small in-memory value type built and serialized in `internal/okf` with stdlib
 `sort` and `encoding/json`, no third-party graph library. Embedded server:
 `net/http` + `go:embed` (stdlib). Vector store for the `okfctl-search` plugin: a
-**flat Go-native JSON store** keyed on content hash, brute-force cosine over the
+**flat Go-native binary store** keyed on content hash, brute-force cosine over the
 corpus—no SQLite and no CGO/C-extension (see
-[ADR 0004](adr/0004-flat-json-vector-store.md)). Distribution: `CGO_ENABLED=0`
+[ADR 0004](adr/0004-flat-json-vector-store.md) and
+[ADR 0011](adr/0011-compact-semantic-index.md)). Distribution: `CGO_ENABLED=0`
 static builds across `GOOS`/`GOARCH` for the core, with GoReleaser for the
 release matrix. The full rationale for the language choice—cross-compilation,
 dependency surface, YAML maturity, prior art, and Rust's one win—lives in
