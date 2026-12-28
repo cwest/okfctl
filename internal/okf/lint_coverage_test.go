@@ -286,3 +286,26 @@ func TestLint_TypeHygiene_DistinctTypesNoFinding(t *testing.T) {
 		t.Fatalf("Concept and Method are genuinely distinct; expected 0 type-hygiene findings, got %d", n)
 	}
 }
+
+func TestLint_CoverageGap_DisplaySpellingIsDeterministic(t *testing.T) {
+	// Two nodes declare the same alias in different case. The gap is keyed
+	// case-insensitively, so exactly one finding is reported; its display
+	// spelling must not depend on map iteration order. The spelling comes from
+	// the lexicographically first declaring node path (a.md -> "ai slop").
+	b := mkLintBundle(t, map[string]string{
+		"index.md": "---\ntype: Index\ntitle: Index\n---\n\n# Index\n\n- [A](a.md)\n- [M](m.md)\n- [Z](z.md)\n",
+		"a.md":     aliasDoc("Concept", "Alpha", []string{"ai slop"}, "Alpha basics."),
+		"m.md":     aliasDoc("Concept", "Middle", []string{"AI Slop"}, "Middle basics."),
+		"z.md":     aliasDoc("Concept", "Zulu", []string{"AI SLOP"}, "Zulu basics."),
+	})
+	const want = `coverage-gap: "ai slop" is referenced by 3 nodes but has no node of its own`
+	for i := 0; i < 50; i++ {
+		gaps := findingsFor(Lint(b, LintOptions{CoverageThreshold: 2}), "coverage-gap")
+		if len(gaps) != 1 {
+			t.Fatalf("run %d: want exactly one coverage-gap, got %+v", i, gaps)
+		}
+		if gaps[0].Message != want {
+			t.Fatalf("run %d: message = %q, want %q", i, gaps[0].Message, want)
+		}
+	}
+}
