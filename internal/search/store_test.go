@@ -24,7 +24,7 @@ import (
 )
 
 // writeBundle lays down a bundle dir with the given rel->content files and loads it.
-func writeBundle(t *testing.T, files map[string]string) (*okf.Bundle, string) {
+func writeBundle(t testing.TB, files map[string]string) (*okf.Bundle, string) {
 	t.Helper()
 	dir := t.TempDir()
 	for rel, content := range files {

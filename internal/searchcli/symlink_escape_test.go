@@ -19,6 +19,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/cwest/okfctl/internal/search"
 )
 
 // Positive and negative control (§3.2 rule 5, §11.2): the search index build
@@ -39,11 +41,23 @@ func TestPlugin_Section11_2_IndexBuildSkipsEscapingSymlink(t *testing.T) {
 	if _, err := runPlugin(t, "index", "build", dir); err != nil {
 		t.Fatalf("index build: %v", err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, ".okfctl", "index.db"))
+	// Inspect the decoded index: its metadata is compressed on disk, so a byte
+	// search of the raw file would pass whatever it held.
+	s, err := search.Load(filepath.Join(dir, ".okfctl", "index.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	idx := string(data)
+	var sb strings.Builder
+	for _, en := range s.Entries {
+		sb.WriteString(en.Path + "\n")
+	}
+	for _, p := range s.Passages {
+		sb.WriteString(p.NodePath + "\n" + p.Text + "\n")
+	}
+	idx := sb.String()
+	if !strings.Contains(idx, "Tannin") {
+		t.Fatalf("precondition: decoded index text should carry node bodies; got %q", idx)
+	}
 	if strings.Contains(idx, "leak.md") || strings.Contains(idx, "OUTSIDE-SECRET-BODY") {
 		t.Error("index embedded a node read through an escaping symlink")
 	}

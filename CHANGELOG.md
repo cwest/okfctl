@@ -11,6 +11,15 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Changed
+
+- `okfctl-search index build` writes `.okfctl/index.db` in a compact binary
+  form in place of indented JSON. On a 602-note bundle with 8,885 passages the
+  file is 27,150,434 bytes against 95,860,058, and loading it takes a median
+  33 ms against 412 ms, so a cold `okfctl-search --semantic` query takes 74 ms
+  against 667 ms. Results and scores are unchanged. An index written by an
+  older okfctl still loads, and the next build rewrites it.
+
 ## [0.20.0] - 2026-12-27
 
 ### Added
