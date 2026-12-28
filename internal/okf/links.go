@@ -48,7 +48,7 @@ var refDefRe = regexp.MustCompile(`(?m)^ {0,3}\[([^\]\n]+)\]:[ \t]+(\S[^\n]*?)[ 
 // `](`, and a wikilink label is not a defined reference.
 func scanRawLinks(body string) []rawLink {
 	var out []rawLink
-	for _, loc := range mdLinkRe.FindAllStringSubmatchIndex(body, -1) {
+	for _, loc := range inlineLinkSpans(body) {
 		if loc[0] > 0 && body[loc[0]-1] == '!' {
 			continue // image, not a link
 		}
@@ -56,7 +56,13 @@ func scanRawLinks(body string) []rawLink {
 			out = append(out, l)
 		}
 	}
-	for _, loc := range refDefRe.FindAllStringSubmatchIndex(body, -1) {
+	if !strings.Contains(body, "]:") {
+		// Every refDefRe match holds `]:`; without one there is no
+		// reference definition to read.
+		sort.SliceStable(out, func(i, j int) bool { return out[i].capStart < out[j].capStart })
+		return out
+	}
+	for _, loc := range refDefMatches(body) {
 		label := body[loc[2]:loc[3]]
 		if strings.HasPrefix(label, "^") || !refLabelUsed(body, label, loc[0], loc[1]) {
 			continue

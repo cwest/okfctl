@@ -258,12 +258,15 @@ var timeSensitiveRe = regexp.MustCompile(`(?i)\b(latest|current|as of|recently|t
 // gate: exit 0 on a successful analysis regardless of finding count).
 func Analyze(b *Bundle, opts AnalyzeOptions) AnalyzeReport {
 	opts = opts.withDefaults()
+	// Coverage gaps and time-sensitive markers both read the prose seam; the
+	// regex passes behind it are most of an analyze run, so compute it once.
+	prose := proseBodies(b)
 	rep := AnalyzeReport{}
 	rep.Summary = analyzeSummary(b, opts)
-	rep.Coverage = analyzeCoverage(b, opts)
+	rep.Coverage = analyzeCoverage(b, opts, prose)
 	rep.Epistemic = analyzeEpistemic(b)
 	rep.Lifecycle = analyzeLifecycle(b)
-	rep.Freshness = analyzeFreshness(b, opts)
+	rep.Freshness = analyzeFreshness(b, opts, prose)
 	rep.Connectivity = analyzeConnectivity(b)
 	rep.Clusters = analyzeClusters(b, opts)
 	rep.Structure = analyzeStructure(b)
@@ -341,26 +344,46 @@ func analyzeSummary(b *Bundle, opts AnalyzeOptions) AnalyzeSummary {
 	}
 }
 
-func analyzeCoverage(b *Bundle, opts AnalyzeOptions) CoverageReport {
+func analyzeCoverage(b *Bundle, opts AnalyzeOptions, prose map[string]string) CoverageReport {
 	out := CoverageReport{}
-	for _, p := range sortedNodePaths(b) {
+	paths := sortedNodePaths(b)
+	// Link scanning and citation counting are regex work per node; run them
+	// across CPUs, store by index, and assemble in sorted-path order below.
+	type nodeCoverage struct {
+		targets   []string
+		fields    []PathField
+		bodyLines int
+		citations int
+	}
+	per := make([]nodeCoverage, len(paths))
+	forEachIndex(len(paths), func(i int) {
+		p := paths[i]
 		n := b.Nodes[p]
+		per[i] = nodeCoverage{
+			targets:   danglingTargets(b, p, n),
+			fields:    danglingPathFields(b, p, n),
+			bodyLines: bodyLineCount(n.Body),
+			citations: b.SourceCitations(p),
+		}
+	})
+	for i, p := range paths {
+		c := per[i]
 		// Dangling forward-links: .md targets that resolve to no node, from
 		// body links and from §6.2 path fields.
-		for _, tgt := range danglingTargets(b, p, n) {
+		for _, tgt := range c.targets {
 			out.DanglingLinks = append(out.DanglingLinks, DanglingLink{From: p, Target: tgt})
 		}
-		for _, f := range danglingPathFields(b, p, n) {
+		for _, f := range c.fields {
 			out.DanglingLinks = append(out.DanglingLinks, DanglingLink{From: p, Target: f.Value, Field: f.Field})
 		}
 		// Thin nodes: non-blank body line count below the threshold.
-		if bl := bodyLineCount(n.Body); bl < opts.ThinLines {
+		if bl := c.bodyLines; bl < opts.ThinLines {
 			out.ThinNodes = append(out.ThinNodes, ThinNode{Path: p, BodyLines: bl})
 		}
 		// Citation strength: distinct §5.1 `sources`, plus the legacy body
 		// `# Citations` entries they do not already cover when the bundle's
 		// declared version allows the §12.1 fallback.
-		switch b.SourceCitations(p) {
+		switch c.citations {
 		case 0:
 			out.Uncited = append(out.Uncited, AnalyzeNodeRef{Path: p})
 		case 1:
@@ -368,7 +391,7 @@ func analyzeCoverage(b *Bundle, opts AnalyzeOptions) CoverageReport {
 		}
 	}
 	// Known coverage gaps: delegate to lint (no reimplementation).
-	for _, f := range lintCoverageGaps(b, opts.CoverageThreshold) {
+	for _, f := range lintCoverageGapsWith(b, opts.CoverageThreshold, prose) {
 		out.KnownGaps = append(out.KnownGaps, f.Message)
 	}
 	sort.Strings(out.KnownGaps)
@@ -519,12 +542,65 @@ var (
 	citationsHeadRe   = regexp.MustCompile(`(?im)^#+\s*Citations\s*$`)
 )
 
+// findCitationsHead is citationsHeadRe.FindStringIndex(body) for
+// `(?im)^#+\s*Citations\s*$`. A match starts at a line start p where the
+// regex reads one or more '#', then \s ([	\n\f\r ], which may cross lines),
+// then "citations" in any case. Neither `#+` nor `\s*` can give anything back
+// and still match the byte after it, so that prefix test is exact. The scan
+// finds the first line start that passes it; no earlier line start can begin
+// a match, so the regex's leftmost match in body[p:], shifted by p, is its
+// leftmost match in body. (?i) folds 's' to U+017F ſ, which the byte test
+// does not; a body holding ſ goes straight to the regex.
+func findCitationsHead(body string) []int {
+	if strings.IndexByte(body, '#') < 0 {
+		return nil
+	}
+	if strings.ContainsRune(body, 'ſ') {
+		return citationsHeadRe.FindStringIndex(body)
+	}
+	for ls := 0; ls < len(body); {
+		if body[ls] == '#' && citationsHeadAt(body, ls) {
+			if m := citationsHeadRe.FindStringIndex(body[ls:]); m != nil {
+				return []int{m[0] + ls, m[1] + ls}
+			}
+			return nil
+		}
+		nl := strings.IndexByte(body[ls:], '\n')
+		if nl < 0 {
+			break
+		}
+		ls += nl + 1
+	}
+	return nil
+}
+
+// citationsHeadAt reports whether body[p:] starts with `#+\s*citations`, ASCII
+// case-insensitively.
+func citationsHeadAt(body string, p int) bool {
+	for p < len(body) && body[p] == '#' {
+		p++
+	}
+	for p < len(body) && isRegexpSpace(body[p]) {
+		p++
+	}
+	const word = "citations"
+	if len(body)-p < len(word) {
+		return false
+	}
+	for i := 0; i < len(word); i++ {
+		if c := body[p+i]; c != word[i] && c != word[i]-('a'-'A') {
+			return false
+		}
+	}
+	return true
+}
+
 // citationCount counts distinct entry lines under a "# Citations" heading. A
 // status-key legend line ([key] = ...) and a line-start markdown link
 // ([text](url) / [text][ref]) are not entries. Counting is per line so a line
 // matching multiple styles counts once.
 func citationCount(body string) int {
-	loc := citationsHeadRe.FindStringIndex(body)
+	loc := findCitationsHead(body)
 	if loc == nil {
 		return 0
 	}
@@ -541,11 +617,21 @@ func citationCount(body string) int {
 	return count
 }
 
-func analyzeFreshness(b *Bundle, opts AnalyzeOptions) FreshnessReport {
+func analyzeFreshness(b *Bundle, opts AnalyzeOptions, prose map[string]string) FreshnessReport {
 	out := FreshnessReport{}
 	now := nowUTC()
 	gate := opts.TimeSensitiveFraction * float64(opts.AgingDays)
-	for _, p := range sortedNodePaths(b) {
+	paths := sortedNodePaths(b)
+	// Time-sensitive markers: the only costly per-node step, scanned across
+	// CPUs and stored by index so the loop below reads them in sorted-path
+	// order. Read from the prose seam so a marker that appears only inside a
+	// link URL or code span (text a reader never sees) is not mistaken for a
+	// genuine time-sensitive claim in the node's prose.
+	markersAt := make([][]string, len(paths))
+	forEachIndex(len(paths), func(i int) {
+		markersAt[i] = timeSensitiveMarkers(prose[paths[i]])
+	})
+	for i, p := range paths {
 		n := b.Nodes[p]
 		// Staleness comes only from stale_after (§5.5; §11.2 "SHOULD calculate
 		// staleness only from stale_after"). IsStale already reports an
@@ -577,10 +663,7 @@ func analyzeFreshness(b *Bundle, opts AnalyzeOptions) FreshnessReport {
 			out.Aging = append(out.Aging, AgingNode{Path: p, AgeDays: nil, Basis: "(none)"})
 		}
 		// Time-sensitive: marker present AND (undated OR aged past the gate).
-		// Route through proseBody so a marker that appears only inside a link URL
-		// or code span (text a reader never sees) is not mistaken for a genuine
-		// time-sensitive claim in the node's prose.
-		if markers := timeSensitiveMarkers(proseBody(n)); len(markers) > 0 {
+		if markers := markersAt[i]; len(markers) > 0 {
 			if agePtr == nil || float64(*agePtr) >= gate {
 				out.TimeSensitive = append(out.TimeSensitive, TimeSensitiveNode{
 					Path: p, AgeDays: agePtr, Markers: markers,
@@ -666,10 +749,58 @@ func frontmatterTimeString(v any) string {
 	return ""
 }
 
+// timeSensitiveLiterals holds, for each alternative of timeSensitiveRe, a
+// lowercase literal that every match of it contains once lowercased.
+var timeSensitiveLiterals = []string{
+	"latest", "current", "as of", "recently", "today", "this year", "deprecated",
+	"beta", "preview", "roadmap", "upcoming", "pricing", "version ",
+}
+
+// mayHaveTimeSensitiveMarker reports whether timeSensitiveRe could match a
+// line, given the line and its strings.ToLower form. A false answer is exact;
+// a true one only means the regex has to run. ToLower folds every (?i) case
+// variant of the ASCII letters in the markers to the letter itself except
+// U+017F (ſ, which (?i) folds to 's' and ToLower leaves alone), so a line
+// holding ſ always goes to the regex.
+func mayHaveTimeSensitiveMarker(line, lower string) bool {
+	if strings.ContainsRune(line, 'ſ') {
+		return true
+	}
+	for _, lit := range timeSensitiveLiterals {
+		if strings.Contains(lower, lit) {
+			return true
+		}
+	}
+	return false
+}
+
 // timeSensitiveMarkers returns the sorted, de-duped, lowercased set of
 // time-sensitive markers matched in a body (empty if none).
+//
+// The regex runs only on lines that may hold a marker. That gives the same
+// matches as one run over the whole body: no alternative of timeSensitiveRe
+// can match a newline, so no match spans two lines, and the leading \b sees
+// the start of a line the same way it sees a preceding '\n' (both non-word).
+// The literal prefilter decides only which lines to skip; the regex stays the
+// authority for what matches and how it is spelled. The body is lowercased
+// once; ToLower maps rune by rune and neither creates nor removes a '\n', so
+// line i of the lowered body is line i of the body, lowercased.
 func timeSensitiveMarkers(body string) []string {
-	matches := timeSensitiveRe.FindAllString(body, -1)
+	var matches []string
+	lowerBody := strings.ToLower(body)
+	for rest, lrest := body, lowerBody; rest != ""; {
+		line, lline := rest, lrest
+		if i := strings.IndexByte(rest, '\n'); i >= 0 {
+			line, rest = rest[:i], rest[i+1:]
+			j := strings.IndexByte(lrest, '\n')
+			lline, lrest = lrest[:j], lrest[j+1:]
+		} else {
+			rest = ""
+		}
+		if mayHaveTimeSensitiveMarker(line, lline) {
+			matches = append(matches, timeSensitiveRe.FindAllString(line, -1)...)
+		}
+	}
 	if len(matches) == 0 {
 		return nil
 	}
