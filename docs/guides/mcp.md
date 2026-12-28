@@ -32,9 +32,11 @@ file's name and the key the list lives under:
 ```
 
 The client needs `okfctl` on its `PATH`; `brew install cwest/tap/okfctl` puts
-it there. The server reads the bundle fresh on every call, so you can keep
-editing notes while a client is connected, and the next answer reflects the
-edit. Closing stdin stops the server, with exit status 0.
+it there. The server checks the bundle on every call and reloads it when a
+file has changed, so you can keep editing notes while a client is connected,
+and the next answer reflects the edit. Between edits it answers from the copy
+it already loaded, so a call on an unchanged bundle takes milliseconds.
+Closing stdin stops the server, with exit status 0.
 
 ## The tools
 

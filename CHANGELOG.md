@@ -11,14 +11,38 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-27
+
 ### Changed
 
+- `okfctl mcp serve` keeps one loaded bundle between tool calls. Each call
+  checks the size and modification time of every file the bundle loader
+  reads, and loads the bundle again only when one has changed, so an edit
+  still shows up on the next call. On a 602-note bundle a warm `okf_stats`
+  dropped from 591 ms to 4 ms, `okf_search` from 568 ms to 12 ms, `okf_node`
+  from 515 ms to 12 ms, and a one-hop `okf_graph` from 575 ms to 8 ms. Every
+  reply is byte for byte what it was. (#385)
 - `okfctl-search index build` writes `.okfctl/index.db` in a compact binary
   form in place of indented JSON. On a 602-note bundle with 8,885 passages the
   file is 27,150,434 bytes against 95,860,058, and loading it takes a median
   33 ms against 412 ms, so a cold `okfctl-search --semantic` query takes 74 ms
   against 667 ms. Results and scores are unchanged. An index written by an
-  older okfctl still loads, and the next build rewrites it.
+  older okfctl still loads, and the next build rewrites it. An older okfctl
+  can't read the new file, so rebuild the index if you go back to one. (#386)
+- `okfctl lint` on a 602-note bundle takes a median 0.75 s, down from 9.95 s,
+  and `lint --format json`, which `okf_lint` runs, takes 0.60 s, down from
+  9.89 s. Each body is scanned once for all titles instead of once per title,
+  the checks run at the same time, and loading a bundle builds its links in
+  parallel. Every output format prints the same findings in the same bytes,
+  and `--strict` exits the same. (#387)
+
+### Fixed
+
+- `lint` spells a coverage-gap term the same way on every run. When two notes
+  declare the same alias in different case, such as `PBAC` and `pbac`, the
+  message used whichever spelling it met first, and that changed from run to
+  run. It now uses the spelling from the first declaring note in path order.
+  Which terms are reported, and their counts, are unchanged. (#388)
 
 ## [0.20.0] - 2026-12-27
 
@@ -44,13 +68,6 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ### Changed
 
-- `okfctl mcp serve` keeps one loaded bundle between tool calls. Each call
-  checks the size and modification time of every file the bundle loader
-  reads, and loads the bundle again only when one has changed, so an edit
-  still shows up on the next call. On a 602-note bundle a warm `okf_stats`
-  dropped from 591 ms to 4 ms, `okf_search` from 568 ms to 12 ms, `okf_node`
-  from 515 ms to 12 ms, and a one-hop `okf_graph` from 575 ms to 8 ms. Every
-  reply is byte for byte what it was.
 - The `okfctl serve` page is a new explorer that works from a phone to a
   desktop. It draws one note at a time with its distinct neighbors on rings
   around it, and colors each line by link direction. It adds an optional
@@ -1587,7 +1604,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/cwest/okfctl/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/cwest/okfctl/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/cwest/okfctl/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/cwest/okfctl/compare/v0.18.0...v0.19.0
