@@ -124,7 +124,7 @@ func citationEntries(body string) []string {
 // lines: legend and status-key lines, group labels, and any text outside an
 // entry, verbatim and trimmed, in body order.
 func citationSection(body string) (out, other []string) {
-	loc := citationsHeadRe.FindStringIndex(body)
+	loc := findCitationsHead(body)
 	if loc == nil {
 		return nil, nil
 	}

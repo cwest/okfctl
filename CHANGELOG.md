@@ -11,6 +11,23 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Changed
+
+- `okfctl analyze` now takes about as long as `okfctl lint`. It computes each
+  node's prose body once and shares it between the coverage and freshness
+  checks, spreads the per-node coverage, freshness, and coverage-gap work
+  across CPUs, and runs the time-sensitive marker regex only on lines that
+  hold a marker word. The prose seam that lint, analyze, and `eval sample` all
+  read replaces four of its regex passes with linear scanners and skips any
+  pass whose trigger text is absent. On the 608-node knowledge bundle,
+  `analyze` dropped from a median 3.51 s to 0.38 s and `lint` from 0.88 s to
+  0.52 s. On a four-copy, 2,428-node bundle, `analyze` takes 2.3 s, about
+  what `lint` takes there, against 13 s or more before. `analyze`,
+  `analyze --format json`, `lint --format json`, and `eval sample` print the
+  same bytes as before on that bundle, the four-copy bundle, and every
+  fixture, at default and non-default thresholds. `scripts/scale-bundle.go`
+  writes the multi-copy bundle.
+
 ## [0.21.0] - 2026-12-27
 
 ### Changed

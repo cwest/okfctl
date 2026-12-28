@@ -235,17 +235,39 @@ var (
 // preserves the whole file as Body (so validate can flag it) and this strips the
 // leading `---` ... `---` fence from that raw text using the same splitter as
 // the loader, so the fence detection can never diverge.
+//
+// Each pass runs only when the text it is about to rewrite holds a literal
+// every match of its pattern must contain, so a skipped pass is one that would
+// have replaced nothing. The check reads the body as the earlier passes left
+// it, never the original, because a rewrite can create a trigger (stripping
+// `[http://x](y)` out of `<[http://x](y)>` leaves `<http://x>`). Four passes
+// use the linear scanners in prose_strip.go, each held byte-identical to its
+// regex below by differential tests; the regexes remain the specification.
 func proseBody(n *Node) string {
 	body := n.Body
-	if s, ok := splitFrontmatter([]byte(body)); ok {
-		body = string(s.body)
+	if strings.HasPrefix(body, "---") {
+		if s, ok := splitFrontmatter([]byte(body)); ok {
+			body = string(s.body)
+		}
 	}
-	body = fencedCodeRe.ReplaceAllString(body, " ")
-	body = inlineCodeRe.ReplaceAllString(body, " ")
-	body = proseFootnoteDefRe.ReplaceAllString(body, " ")
-	body = refLinkDefRe.ReplaceAllString(body, " ")
-	body = mdLinkStripRe.ReplaceAllString(body, "$1")
-	body = autolinkRe.ReplaceAllString(body, " ")
+	if strings.Contains(body, "```") || strings.Contains(body, "~~~") {
+		body = stripFencedCode(body) // fencedCodeRe
+	}
+	if strings.IndexByte(body, '`') >= 0 {
+		body = stripInlineCode(body) // inlineCodeRe
+	}
+	if strings.Contains(body, "[^") {
+		body = stripFootnoteDefs(body) // proseFootnoteDefRe
+	}
+	if strings.Contains(body, "]:") {
+		body = refLinkDefRe.ReplaceAllString(body, " ")
+	}
+	if strings.Contains(body, "](") {
+		body = stripMarkdownLinks(body) // mdLinkStripRe
+	}
+	if strings.Contains(body, "<http") {
+		body = autolinkRe.ReplaceAllString(body, " ")
+	}
 	return body
 }
 
@@ -540,7 +562,19 @@ func lintCoverageGapsWith(b *Bundle, threshold int, prose map[string]string) []L
 		}
 		mentions[key][path] = true
 	}
-	for path, n := range b.Nodes {
+	// candidateTerms is the costly step and reads only one body, so it runs
+	// across CPUs first. The loop below stays serial; it only adds to sets,
+	// so its result does not depend on visit order.
+	termPaths := make([]string, 0, len(b.Nodes))
+	for path := range b.Nodes {
+		termPaths = append(termPaths, path)
+	}
+	termsOf := make([][]string, len(termPaths))
+	forEachIndex(len(termPaths), func(i int) {
+		termsOf[i] = candidateTerms(prose[termPaths[i]])
+	})
+	for i, path := range termPaths {
+		n := b.Nodes[path]
 		// Alias declarations by this node.
 		for _, a := range nodeAliases(n) {
 			key := strings.ToLower(strings.TrimSpace(a))
@@ -549,7 +583,7 @@ func lintCoverageGapsWith(b *Bundle, threshold int, prose map[string]string) []L
 			}
 		}
 		// Plain-text multiword concept mentions in this node's body.
-		for _, term := range candidateTerms(prose[path]) {
+		for _, term := range termsOf[i] {
 			key := strings.ToLower(term)
 			if covered[key] {
 				continue // already has a node
