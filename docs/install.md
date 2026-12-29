@@ -24,12 +24,12 @@ its plugin:
 ```text
 $ curl -sSL https://okfctl.dev/install.sh | sh
 ==> resolving latest release
-==> installing okfctl v0.21.0 for linux/arm64
-==> downloading okfctl_0.21.0_linux_arm64.tar.gz
+==> installing okfctl v0.22.0 for linux/arm64
+==> downloading okfctl_0.22.0_linux_arm64.tar.gz
 ==> downloading checksums.txt
 ==> checksum verified
 ==> installed okfctl and okfctl-search to /usr/local/bin
-okfctl 0.21.0 (commit 72d1ac94f9e3cc35a7c434fc68374ff9e32581de, built 2026-12-28T01:32:27Z)
+okfctl 0.22.0 (commit 644ce5eaacd839be13297914db8b365d05efd899, built 2026-12-29T07:42:33Z)
 $ okfctl plugin list
 okfctl-search	/usr/local/bin/okfctl-search
 ```
@@ -46,7 +46,7 @@ directory yourself, set `OKFCTL_BIN_DIR`. To install one particular release, set
 `OKFCTL_VERSION` to its tag:
 
 ```sh
-curl -sSL https://okfctl.dev/install.sh | OKFCTL_VERSION=v0.21.0 sh
+curl -sSL https://okfctl.dev/install.sh | OKFCTL_VERSION=v0.22.0 sh
 ```
 
 To upgrade, run the script again and it replaces the two files. To uninstall,
@@ -74,7 +74,7 @@ On macOS or Linux, unpack the two programs and move them onto your `PATH`. Set
 `VERSION` to the release you downloaded:
 
 ```sh
-VERSION=0.21.0
+VERSION=0.22.0
 tar -xzf okfctl_${VERSION}_darwin_arm64.tar.gz okfctl okfctl-search
 sudo mv okfctl okfctl-search /usr/local/bin/
 ```
@@ -85,7 +85,7 @@ On Linux (amd64 or arm64) you can also install a `.deb` or `.rpm` from the
 releases page. Either package puts the two programs in `/usr/bin`:
 
 ```sh
-VERSION=0.21.0
+VERSION=0.22.0
 sudo dpkg -i okfctl_${VERSION}_linux_amd64.deb         # Debian, Ubuntu
 sudo dnf install ./okfctl_${VERSION}_linux_amd64.rpm   # Fedora, RHEL
 ```
@@ -103,7 +103,7 @@ With Go 1.26.12 or later, install each program by its module path:
 $ go install github.com/cwest/okfctl@latest
 $ go install github.com/cwest/okfctl/cmd/okfctl-search@latest
 $ okfctl version
-okfctl v0.21.0 (commit none, built unknown)
+okfctl v0.22.0 (commit none, built unknown)
 ```
 
 You need the two commands, since the first one leaves out the search plugin. The
@@ -127,7 +127,7 @@ $ cosign verify-blob \
     checksums.txt
 Verified OK
 $ shasum -a 256 --ignore-missing -c checksums.txt
-okfctl_0.21.0_darwin_arm64.tar.gz: OK
+okfctl_0.22.0_darwin_arm64.tar.gz: OK
 ```
 
 `Verified OK` means the checksums file was signed by this repository's release
@@ -147,7 +147,7 @@ go build -o okfctl-search ./cmd/okfctl-search
 ```
 
 Built from a checkout, okfctl takes its version from git. `okfctl version` can
-show something like `v0.21.0+dirty` where a release build shows a plain number.
+show something like `v0.22.0+dirty` where a release build shows a plain number.
 
 ## Next
 
