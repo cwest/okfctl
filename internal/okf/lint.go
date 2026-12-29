@@ -96,7 +96,7 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 	// concatenated in the order above, so the sort below sees the same input
 	// sequence a serial run would.
 	results := make([][]LintFinding, len(checks))
-	forEachIndex(len(checks), func(i int) { results[i] = checks[i]() })
+	ForEachIndex(len(checks), func(i int) { results[i] = checks[i]() })
 	var findings []LintFinding
 	for _, r := range results {
 		findings = append(findings, r...)
@@ -319,7 +319,7 @@ func lintMissingXrefsWith(b *Bundle, prose map[string]string) []LintFinding {
 		paths = append(paths, path)
 	}
 	perNode := make([][]LintFinding, len(paths))
-	forEachIndex(len(paths), func(i int) {
+	ForEachIndex(len(paths), func(i int) {
 		path := paths[i]
 		n := b.Nodes[path]
 		mentioned := idx.matches(strings.ToLower(prose[path]))
@@ -401,7 +401,7 @@ func lintBrokenLinks(b *Bundle) []LintFinding {
 
 	paths := sortedNodePaths(b)
 	perNode := make([][]LintFinding, len(paths))
-	forEachIndex(len(paths), func(i int) {
+	ForEachIndex(len(paths), func(i int) {
 		p := paths[i]
 		n := b.Nodes[p]
 		var out []LintFinding
@@ -570,7 +570,7 @@ func lintCoverageGapsWith(b *Bundle, threshold int, prose map[string]string) []L
 		termPaths = append(termPaths, path)
 	}
 	termsOf := make([][]string, len(termPaths))
-	forEachIndex(len(termPaths), func(i int) {
+	ForEachIndex(len(termPaths), func(i int) {
 		termsOf[i] = candidateTerms(prose[termPaths[i]])
 	})
 	for i, path := range termPaths {

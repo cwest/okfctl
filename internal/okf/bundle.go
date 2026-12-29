@@ -366,7 +366,7 @@ func (b *Bundle) buildEdges() {
 		paths = append(paths, path)
 	}
 	perNode := make([][]string, len(paths))
-	forEachIndex(len(paths), func(i int) {
+	ForEachIndex(len(paths), func(i int) {
 		path := paths[i]
 		n := b.Nodes[path]
 		var edges []string

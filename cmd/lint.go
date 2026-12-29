@@ -15,6 +15,7 @@
 package cmd
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -51,22 +52,40 @@ func loadSemanticIndex(bundleDir string, b *okf.Bundle) (okf.SemanticIndex, erro
 	}
 	idx := make(okf.SemanticIndex, len(b.Nodes))
 	k := len(b.Nodes) // every other node, so a check never misses a pair
+	paths := make([]string, 0, len(b.Nodes))
 	for path := range b.Nodes {
-		res, err := search.Related(s, path, k)
-		if errors.Is(err, search.ErrModelMismatch) {
+		paths = append(paths, path)
+	}
+	// Ranking a node scores it against every other, so the whole pass is
+	// quadratic in node count; each node's ranking is independent and reads
+	// the store only, so the nodes are ranked across CPUs.
+	neighbors := make([][]okf.Neighbor, len(paths))
+	errs := make([]error, len(paths))
+	okf.ForEachIndex(len(paths), func(i int) {
+		res, err := search.Related(s, paths[i], k)
+		if err != nil {
+			errs[i] = err
+			return
+		}
+		nbs := make([]okf.Neighbor, 0, len(res))
+		for _, r := range res {
+			nbs = append(nbs, okf.Neighbor{Path: r.Path, Score: r.Score})
+		}
+		neighbors[i] = nbs
+	})
+	for i, path := range paths {
+		if errors.Is(errs[i], search.ErrModelMismatch) {
 			// Vectors of the wrong size cannot be scored at all (#299); calling
 			// every node "absent from the index" would hide the real fault.
+			// The mismatch is a property of the store, not of the node, so
+			// every node reports the same error.
 			return nil, envelope.WithCode(envelope.CodeSemanticIndexMismatch, p,
-				fmt.Errorf("semantic index %s: %w", p, err))
+				fmt.Errorf("semantic index %s: %w", p, errs[i]))
 		}
-		if err != nil {
+		if errs[i] != nil {
 			continue // not in the index; reported as drift by the checks
 		}
-		neighbors := make([]okf.Neighbor, 0, len(res))
-		for _, r := range res {
-			neighbors = append(neighbors, okf.Neighbor{Path: r.Path, Score: r.Score})
-		}
-		idx[path] = neighbors
+		idx[path] = neighbors[i]
 	}
 	return idx, nil
 }
@@ -285,10 +304,16 @@ func newLintCmd() *cobra.Command {
 				fmt.Fprintln(cmd.OutOrStdout(), "OK: no lint findings")
 				return nil
 			}
+			// One write per finding is one syscall per finding; a large
+			// --semantic run emits hundreds of thousands of lines.
+			w := bufio.NewWriter(cmd.OutOrStdout())
 			for _, f := range findings {
-				fmt.Fprintf(cmd.OutOrStdout(), "%s\n", f.Message)
+				fmt.Fprintf(w, "%s\n", f.Message)
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "%d lint finding(s)\n", len(findings))
+			fmt.Fprintf(w, "%d lint finding(s)\n", len(findings))
+			if err := w.Flush(); err != nil {
+				return err
+			}
 			return lintGate(findings, strict, strictRules)
 		},
 	}

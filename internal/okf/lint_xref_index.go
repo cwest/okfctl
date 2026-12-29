@@ -104,7 +104,7 @@ func proseBodies(b *Bundle) map[string]string {
 		paths = append(paths, p)
 	}
 	bodies := make([]string, len(paths))
-	forEachIndex(len(paths), func(i int) {
+	ForEachIndex(len(paths), func(i int) {
 		bodies[i] = proseBody(b.Nodes[paths[i]])
 	})
 	out := make(map[string]string, len(paths))
@@ -114,10 +114,11 @@ func proseBodies(b *Bundle) map[string]string {
 	return out
 }
 
-// forEachIndex calls fn(i) for every i in [0, n) across up to GOMAXPROCS
+// ForEachIndex calls fn(i) for every i in [0, n) across up to GOMAXPROCS
 // goroutines and returns when all calls have finished. fn must only write
-// state owned by index i.
-func forEachIndex(n int, fn func(i int)) {
+// state owned by index i. With one worker it runs the calls in order on the
+// calling goroutine.
+func ForEachIndex(n int, fn func(i int)) {
 	workers := runtime.GOMAXPROCS(0)
 	if workers > n {
 		workers = n
