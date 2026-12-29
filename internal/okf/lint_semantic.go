@@ -295,8 +295,27 @@ func lintNoSemanticNeighbors(b *Bundle, idx SemanticIndex, minScore float64) []L
 // finding. Without it, a node added since the last `index build` would simply not
 // be checked, and a partial semantic pass would look identical to a clean one.
 func lintStaleIndex(b *Bundle, idx SemanticIndex) []LintFinding {
+	return staleIndex(b, idx, nil)
+}
+
+// StaleIndexFindings is the stale-index finding limited to the nodes in scope,
+// for lint --since. The finding names no node, so the --since path filter
+// would drop it, and a changed node missing from the index would get no
+// semantic checks and no warning. It lists only the in-scope nodes missing
+// from the index, and is empty when none are. A nil scope is the whole bundle,
+// the same finding LintSemantic reports.
+func StaleIndexFindings(b *Bundle, idx SemanticIndex, scope map[string]bool) []LintFinding {
+	out := staleIndex(b, idx, scope)
+	assignLintRuleIDs(out)
+	return out
+}
+
+func staleIndex(b *Bundle, idx SemanticIndex, scope map[string]bool) []LintFinding {
 	var missing []string
 	for path := range b.Nodes {
+		if scope != nil && !scope[path] {
+			continue
+		}
 		if _, ok := idx[path]; !ok {
 			missing = append(missing, path)
 		}

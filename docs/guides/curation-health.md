@@ -339,7 +339,10 @@ The semantic pass adds two checks:
 | `no-semantic-neighbors` | a node whose best neighbor scores below `--min-neighbor-score` (default `0.20`) |
 
 Add nodes after the last `index build` and `lint --semantic` lists them in one
-`stale-index` finding.
+`stale-index` finding. With `--since`, the finding stays even though it has no
+path, and names only the changed nodes missing from the index. So a node you
+just added, before you rebuild the index, never passes as clean when lint
+didn't check it. A missing node you didn't touch stays out of the scoped run.
 
 On a large bundle `similar-unlinked` can flag thousands of pairs, more than
 anyone can work through. So by default lint shows each node's five best pairs.
@@ -465,8 +468,9 @@ okfctl lint --check one-way-link --since origin/main ./mykb
 `--since <ref>` keeps only findings on nodes added or modified since the ref,
 counting edits not yet committed and new files git doesn't track yet. It
 scopes every check, not just this one, so a node you didn't touch never shows
-up. Findings about the whole bundle drop out, except the `--semantic`
-`similar-unlinked-capped` count described above. A one-way-link finding is
+up. Findings about the whole bundle drop out, except two `--semantic` ones
+described above: the `similar-unlinked-capped` count and the `stale-index`
+list, each scoped to the changed nodes. A one-way-link finding is
 kept when the changed node is the one that links without a link back. A ref
 git can't resolve, or a bundle outside a git repository, exits 1 before any
 check runs.

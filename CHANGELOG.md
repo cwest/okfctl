@@ -24,6 +24,13 @@ tagged release, goreleaser generates the release notes from the commit log
   The new `--max-similar-per-node` flag sets the number. To get the old
   output, pass `--max-similar-per-node 0`, which prints the same bytes as
   v0.22.0.
+- `okfctl lint --semantic --since <ref>` now keeps the
+  `okf/semantic/stale-index` finding when a changed node is missing from the
+  semantic index, and names only the changed nodes that are missing. Before,
+  `--since` dropped the finding because it names no node, so a node added
+  since the last `okfctl-search index build` skipped the semantic checks
+  silently, and the run read as clean. A missing node that didn't change stays
+  out of scope. Without `--since` the output is unchanged.
 
 ## [0.22.0] - 2026-12-29
 
