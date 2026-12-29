@@ -48,6 +48,11 @@ type SemanticOptions struct {
 	// its nodes, and one bundle-level finding counts the pairs dropped. Zero
 	// means no cap.
 	MaxSimilarPerNode int
+	// Scope, when non-nil, limits the capped finding's count to the dropped
+	// pairs reported on a path in Scope (lint --since), so the count matches
+	// what a scoped uncapped run would add. The cap itself still ranks over
+	// the whole bundle. Nil counts every dropped pair.
+	Scope map[string]bool
 }
 
 const (
@@ -86,7 +91,7 @@ func LintSemantic(b *Bundle, idx SemanticIndex, opts SemanticOptions) []LintFind
 
 	var findings []LintFinding
 	findings = append(findings, lintStaleIndex(b, idx)...)
-	findings = append(findings, lintSimilarUnlinked(b, idx, threshold, opts.MaxSimilarPerNode)...)
+	findings = append(findings, lintSimilarUnlinked(b, idx, threshold, opts.MaxSimilarPerNode, opts.Scope)...)
 	findings = append(findings, lintNoSemanticNeighbors(b, idx, minScore)...)
 
 	// slices.SortStableFunc is the same stable (path, check) order as
@@ -138,7 +143,8 @@ func nodeLinkSets(b *Bundle) map[string]map[string]bool {
 // With maxPerNode above zero, only pairs in the top maxPerNode of at least one
 // of their two nodes are reported (see capSimilarPairs), and one bundle-level
 // finding counts the rest, so a capped run never reads as a cleaner bundle.
-func lintSimilarUnlinked(b *Bundle, idx SemanticIndex, threshold float64, maxPerNode int) []LintFinding {
+// A non-nil scope counts only the dropped pairs reported on a path in scope.
+func lintSimilarUnlinked(b *Bundle, idx SemanticIndex, threshold float64, maxPerNode int, scope map[string]bool) []LintFinding {
 	best := map[similarPair]float64{}
 
 	for path, neighbors := range idx {
@@ -175,7 +181,11 @@ func lintSimilarUnlinked(b *Bundle, idx SemanticIndex, threshold float64, maxPer
 	}
 	dropped := 0
 	if maxPerNode > 0 {
-		dropped = capSimilarPairs(best, maxPerNode)
+		for _, p := range capSimilarPairs(best, maxPerNode) {
+			if scope == nil || scope[p.a] {
+				dropped++
+			}
+		}
 	}
 	out := make([]LintFinding, 0, len(best)+1)
 	for p, score := range best {
@@ -202,12 +212,12 @@ func lintSimilarUnlinked(b *Bundle, idx SemanticIndex, threshold float64, maxPer
 type similarPair struct{ a, z string }
 
 // capSimilarPairs deletes from pairs every pair outside the top maxPerNode of
-// both of its nodes, and returns how many it deleted. Each node ranks every
+// both of its nodes, and returns the pairs it deleted. Each node ranks every
 // pair it is in by score, highest first, with ties broken by the other node's
 // path, ascending, so the result never depends on map order. Ranking from both
 // ends matters: a pair is reported on its lexicographically first path, and
 // ranking only there would leave the nodes that sort late with nothing.
-func capSimilarPairs(pairs map[similarPair]float64, maxPerNode int) int {
+func capSimilarPairs(pairs map[similarPair]float64, maxPerNode int) []similarPair {
 	type candidate struct {
 		other string
 		score float64
@@ -236,11 +246,11 @@ func capSimilarPairs(pairs map[similarPair]float64, maxPerNode int) int {
 			keep[c.pair] = true
 		}
 	}
-	dropped := 0
+	var dropped []similarPair
 	for p := range pairs {
 		if !keep[p] {
 			delete(pairs, p)
-			dropped++
+			dropped = append(dropped, p)
 		}
 	}
 	return dropped

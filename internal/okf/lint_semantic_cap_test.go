@@ -225,6 +225,40 @@ func TestLintSimilarUnlinked_CapLeavesOtherSemanticChecksAlone(t *testing.T) {
 	}
 }
 
+// With Scope set (lint --since), the capped finding counts only the dropped
+// pairs reported on a node in scope: exactly the pairs an uncapped scoped run
+// would show and the capped one leaves out.
+func TestLintSimilarUnlinked_CapCountsOnlyScopedPairs(t *testing.T) {
+	f := newCapFixture()
+	others := []string{"b/n1.md", "b/n2.md", "b/n3.md", "b/n4.md", "b/n5.md", "b/n6.md", "b/n7.md", "b/n8.md"}
+	f.hub("a/hub.md", others, []float64{0.81, 0.88, 0.82, 0.87, 0.83, 0.86, 0.84, 0.85})
+	b := semBundle(t, f.bodies)
+
+	run := func(max int, scope map[string]bool) []LintFinding {
+		return LintSemantic(b, f.idx, SemanticOptions{MaxSimilarPerNode: max, Scope: scope})
+	}
+	// Positive control: the hub is in scope, so its three dropped pairs count.
+	hub := map[string]bool{"a/hub.md": true}
+	capped := cappedFindings(run(5, hub))
+	if len(capped) != 1 || !strings.HasPrefix(capped[0].Message, "3 similar-unlinked pair(s)") {
+		t.Errorf("hub in scope: want one capped finding counting 3, got %+v", capped)
+	}
+	kept := len(pairsOn(run(5, hub), "a/hub.md"))
+	all := len(pairsOn(run(0, hub), "a/hub.md"))
+	if kept+3 != all {
+		t.Errorf("kept %d + capped 3 should equal the uncapped %d", kept, all)
+	}
+	// Negative control: a node whose pairs all survive drops nothing, so no
+	// capped finding, even though the bundle-wide run drops three.
+	if c := cappedFindings(run(5, map[string]bool{"b/n1-p1.md": true})); len(c) != 0 {
+		t.Errorf("nothing dropped in scope, want no capped finding, got %+v", c)
+	}
+	// A nil Scope counts the whole bundle, as before.
+	if c := cappedFindings(run(5, nil)); len(c) != 1 || !strings.HasPrefix(c[0].Message, "3 ") {
+		t.Errorf("nil scope: want the bundle-wide count, got %+v", c)
+	}
+}
+
 func contains(s []string, v string) bool {
 	for _, x := range s {
 		if x == v {

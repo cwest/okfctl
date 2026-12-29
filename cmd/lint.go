@@ -163,12 +163,14 @@ func newLintCmd() *cobra.Command {
 			"similar-unlinked shows each node's five best pairs by default. A pair stays when it " +
 			"is in the top five of either node, and is still reported once. One " +
 			"similar-unlinked-capped finding counts the pairs left out, so a capped run never " +
-			"looks cleaner than it is. --max-similar-per-node sets the number, and 0 shows " +
+			"looks cleaner than it is. Under --since it counts only the pairs left out on the " +
+			"changed nodes. --max-similar-per-node sets the number, and 0 shows " +
 			"every pair.\n\n" +
 			"--since keeps only findings on nodes added or modified since a git ref, " +
 			"counting changes not yet committed and new files git doesn't track yet. It applies " +
 			"to every check, keyed on the node a finding names, so findings about the whole " +
-			"bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. A one-way-link finding " +
+			"bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. similar-unlinked-capped " +
+			"is the exception: it stays and counts only the changed nodes' pairs. A one-way-link finding " +
 			"is kept when the changed node is the one that links without a link back. A ref git " +
 			"can't resolve, or a bundle outside a git repository, exits 1 before any check runs. " +
 			"--min-backlinks, with --since, flags each node added since the ref that fewer " +
@@ -251,6 +253,10 @@ func newLintCmd() *cobra.Command {
 				}
 			}
 			findings := okf.Lint(b, okf.LintOptions{CoverageThreshold: coverageThreshold, Checks: resolvedChecks})
+			// The capped finding names no node, so the --since filter would
+			// drop it. Under --since it already counts only the dropped pairs
+			// on changed nodes, so it is held back and added after the filter.
+			var capped []okf.LintFinding
 			if semantic {
 				// A missing index is an error rather than a quiet structural-only
 				// pass: a CI job must never believe it ran semantic checks when it
@@ -259,14 +265,25 @@ func newLintCmd() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				findings = append(findings, okf.LintSemantic(b, idx, okf.SemanticOptions{
+				opts := okf.SemanticOptions{
 					SimilarityThreshold: similarityThreshold,
 					MinNeighborScore:    minNeighborScore,
 					MaxSimilarPerNode:   maxSimilarPerNode,
-				})...)
+				}
+				if scope != nil {
+					opts.Scope = scope.changed
+				}
+				for _, f := range okf.LintSemantic(b, idx, opts) {
+					if scope != nil && f.Check == okf.CheckSimilarUnlinkedCapped {
+						capped = append(capped, f)
+						continue
+					}
+					findings = append(findings, f)
+				}
 			}
 			if scope != nil {
 				findings = okf.FilterLintFindings(findings, scope.changed)
+				findings = append(findings, capped...)
 				findings = append(findings, okf.LintMinBacklinks(b, scope.added, minBacklinks)...)
 				okf.SortLintFindings(findings)
 				if len(findings) == 0 {

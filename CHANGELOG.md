@@ -19,6 +19,8 @@ tagged release, goreleaser generates the release notes from the commit log
   `okf/semantic/similar-unlinked-capped`, counts the pairs left out, in
   text, JSON, and SARIF. Like every semantic rule it's a note. On the
   606-node knowledge bundle the check drops from 30,663 findings to 2,333.
+  With `--since`, the capped finding stays and counts only the pairs left
+  out on the changed nodes.
   The new `--max-similar-per-node` flag sets the number. To get the old
   output, pass `--max-similar-per-node 0`, which prints the same bytes as
   v0.22.0.

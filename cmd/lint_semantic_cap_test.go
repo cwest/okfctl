@@ -203,6 +203,70 @@ func TestLint_SemanticCapIsANoteAndGlobbable(t *testing.T) {
 	}
 }
 
+// --since keeps the capped finding, counting only the dropped pairs that the
+// scoped run would otherwise show, so a scoped capped run says what it left
+// out too. Editing n6.md puts the three pairs reported on it (with n7, n8,
+// and n9) in scope; the bundle-wide cap drops all three, since n6..n9 rank
+// last for every node they pair with.
+func TestLint_SemanticCapSurvivesSince(t *testing.T) {
+	dir := capBundle(t)
+	git(t, dir, "init", "-q", "-b", "main")
+	git(t, dir, "config", "commit.gpgsign", "false")
+	git(t, dir, "add", "-A")
+	git(t, dir, "commit", "-qm", "base")
+	raw, err := os.ReadFile(filepath.Join(dir, "n6.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "n6.md"), append(raw, '\n'), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	scoped := func(args ...string) (kept int, capped []string) {
+		t.Helper()
+		out, _, err := runMachine(t, append([]string{"lint", "--semantic", "--since", "HEAD"}, args...)...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return similarCounts(out)
+	}
+	all, none := scoped("--max-similar-per-node", "0", dir)
+	if all != 3 || len(none) != 0 {
+		t.Fatalf("cap 0 under --since: want n6's 3 pairs and no capped line, got %d, %q", all, none)
+	}
+	kept, capped := scoped(dir)
+	if kept >= all {
+		t.Fatalf("default cap should drop some of n6's pairs, kept %d of %d", kept, all)
+	}
+	wantMsg := fmt.Sprintf("%d similar-unlinked pair(s) beyond the top 5 per node not shown; --max-similar-per-node 0 shows all", all-kept)
+	if len(capped) != 1 || capped[0] != wantMsg {
+		t.Errorf("want one capped line %q under --since, got %q", wantMsg, capped)
+	}
+
+	var envCapped []lintFindingData
+	for _, f := range envelopeFindings(t, "lint", "--semantic", "--since", "HEAD", dir) {
+		if f.Check == okf.CheckSimilarUnlinkedCapped {
+			envCapped = append(envCapped, f)
+		}
+	}
+	if len(envCapped) != 1 || envCapped[0].Message != wantMsg {
+		t.Errorf("--format json under --since: capped %+v", envCapped)
+	}
+	log, err := runSARIF(t, "--semantic", "--since", "HEAD", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, r := range log.Runs[0].Results {
+		if r.RuleID == capRuleID && r.Message.Text == wantMsg {
+			n++
+		}
+	}
+	if n != 1 {
+		t.Errorf("SARIF under --since: want one capped result, got %d", n)
+	}
+}
+
 // A negative cap is a usage error, reported before the bundle loads.
 func TestLint_SemanticCapRejectsNegative(t *testing.T) {
 	stdout, stderr, err := runMachine(t, "lint", "--semantic", "--max-similar-per-node", "-1", "--format", "json", goodBundle)
