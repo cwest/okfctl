@@ -662,7 +662,9 @@ A link to a file that exists nowhere isn't a finding. The spec treats it as know
 
 `--semantic` adds two checks that read the index okfctl-search index build writes. similar-unlinked flags two nodes that read alike with no link between them. no-semantic-neighbors flags a node with nothing close to it. Nodes added since the last build aren't in the index. lint can't check them and names them in one stale-index finding. lint loads no model to do this. It reads the index. With no index on disk, lint exits 1 and says to build one.
 
-`--since` keeps only findings on nodes added or modified since a git ref, counting changes not yet committed and new files git doesn't track yet. It applies to every check, keyed on the node a finding names, so findings about the whole bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. A one-way-link finding is kept when the changed node is the one that links without a link back. A ref git can't resolve, or a bundle outside a git repository, exits 1 before any check runs. `--min-backlinks`, with `--since`, flags each node added since the ref that fewer other nodes link to than the number you give. Links from index.md and log.md don't count.
+similar-unlinked shows each node's five best pairs by default. A pair stays when it is in the top five of either node, and is still reported once. One similar-unlinked-capped finding counts the pairs left out, so a capped run never looks cleaner than it is. Under `--since` it counts only the pairs left out on the changed nodes. `--max-similar-per-node` sets the number, and 0 shows every pair.
+
+`--since` keeps only findings on nodes added or modified since a git ref, counting changes not yet committed and new files git doesn't track yet. It applies to every check, keyed on the node a finding names, so findings about the whole bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. similar-unlinked-capped is the exception: it stays and counts only the changed nodes' pairs. A one-way-link finding is kept when the changed node is the one that links without a link back. A ref git can't resolve, or a bundle outside a git repository, exits 1 before any check runs. `--min-backlinks`, with `--since`, flags each node added since the ref that fewer other nodes link to than the number you give. Links from index.md and log.md don't count.
 
 Every finding has a rule ID, such as okf/link/broken; the rule reference lists them. `--strict-rules` takes a glob over rule IDs and exits 1 only when a finding's rule matches, so CI can fail on broken links and leave the rest as advice. `--ignore-rules` drops matching findings from every output. In a glob, * stays within one part of the ID and ** crosses the slashes. Both flags repeat. A glob that matches no rule is an error, so a typo can't switch a gate off.
 
@@ -687,6 +689,9 @@ okfctl lint --format json ./mykb
 # Add the similarity checks (needs okfctl-search index build ./mykb first)
 okfctl lint --semantic ./mykb
 
+# Show every similar-unlinked pair, not just each node's top five
+okfctl lint --semantic --max-similar-per-node 0 ./mykb
+
 # On a pull request, list missing backlinks from the nodes it changed
 okfctl lint --check one-way-link --since origin/main ./mykb
 
@@ -707,6 +712,7 @@ Flags:
       --coverage-threshold int       min distinct nodes that must mention a term to report a coverage gap (default 3)
       --format string                output format: text (the report for people), json (the versioned JSON envelope, schema okfctl.dev/v1), or sarif (a SARIF 2.1.0 log for code scanning) (default "text")
       --ignore-rules stringArray     drop findings whose rule ID matches this glob from every output format (repeatable; same glob syntax as --strict-rules)
+      --max-similar-per-node int     show each node's top N similar-unlinked pairs and count the rest in one finding; 0 shows all (used only with --semantic) (default 5)
       --min-backlinks int            with --since, flag each node added since the ref that fewer than N other nodes link to
       --min-neighbor-score float     score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)
       --no-ignore[=true|false]       walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle

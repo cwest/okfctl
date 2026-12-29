@@ -341,6 +341,27 @@ The semantic pass adds two checks:
 Add nodes after the last `index build` and `lint --semantic` lists them in one
 `stale-index` finding.
 
+On a large bundle `similar-unlinked` can flag thousands of pairs, more than
+anyone can work through. So by default lint shows each node's five best pairs.
+A node ranks every unlinked pair it's in by score (ties go to the other node's
+path, in order), and a pair stays when it's in the top five of either node.
+It's still reported once, on the path that sorts first. Then one
+`similar-unlinked-capped` finding with no path says how many pairs it left
+out, so a capped run never reads as fewer problems:
+
+```text
+28330 similar-unlinked pair(s) beyond the top 5 per node not shown; --max-similar-per-node 0 shows all
+```
+
+`--max-similar-per-node` sets the number. `0` shows every pair, which is the
+output before the cap existed. The capped finding is a note like the other
+semantic checks. `--ignore-rules okf/semantic/similar-unlinked-capped` drops
+it, and `--strict-rules` can gate on it.
+
+With `--since`, the cap still ranks every pair in the bundle, and the capped
+finding stays in the output even though it has no path. It counts only the
+pairs left out on the changed nodes, the ones `--since` would otherwise show.
+
 The findings are only as good as the index. With the default `hash` embedder
 the index compares words, and `similar-unlinked` means two nodes use the same
 vocabulary. Build it with a language model (`--embedder model2vec`) and it
@@ -444,9 +465,11 @@ okfctl lint --check one-way-link --since origin/main ./mykb
 `--since <ref>` keeps only findings on nodes added or modified since the ref,
 counting edits not yet committed and new files git doesn't track yet. It
 scopes every check, not just this one, so a node you didn't touch never shows
-up. A one-way-link finding is kept when the changed node is the one that
-links without a link back. A ref git can't resolve, or a bundle outside a git
-repository, exits 1 before any check runs.
+up. Findings about the whole bundle drop out, except the `--semantic`
+`similar-unlinked-capped` count described above. A one-way-link finding is
+kept when the changed node is the one that links without a link back. A ref
+git can't resolve, or a bundle outside a git repository, exits 1 before any
+check runs.
 
 With `--format json`, each one-way-link object in `data` carries `from` and
 `to`, so a script can list the backlinks to add (`to` should link to `from`).

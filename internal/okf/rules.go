@@ -39,6 +39,7 @@ const (
 	CheckSimilarUnlinked       = "similar-unlinked"
 	CheckNoSemanticNeighbors   = "no-semantic-neighbors"
 	CheckStaleIndex            = "stale-index"
+	CheckSimilarUnlinkedCapped = "similar-unlinked-capped"
 	CheckGradeMissing          = "grade-missing"
 	CheckGradeVocabulary       = "grade-vocabulary"
 	CheckUncited               = "uncited"
@@ -202,6 +203,8 @@ var rules = []Rule{
 		"no other node reads close to this one"),
 	rule("okf/semantic/stale-index", CheckStaleIndex, "StaleSemanticIndex", cmdLintSemantic,
 		"nodes missing from the semantic index, which lint could not check"),
+	rule("okf/semantic/similar-unlinked-capped", CheckSimilarUnlinkedCapped, "SimilarUnlinkedCapped", cmdLintSemantic,
+		"similar-unlinked pairs outside the top N of both their nodes, which lint counts in one finding instead of listing"),
 
 	// Trust: okfctl's own TACA Transparency checks, not spec rules.
 	rule("okf/trust/grade-missing", CheckGradeMissing, "GradeMissing", cmdEval,

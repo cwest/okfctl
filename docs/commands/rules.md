@@ -40,6 +40,7 @@ This page is generated from the rule registry in the okfctl source
 | [`okf/semantic/similar-unlinked`](#okf-semantic-similar-unlinked) | `similar-unlinked` | `okfctl lint --semantic` | two nodes read alike and have no link between them |
 | [`okf/semantic/no-neighbors`](#okf-semantic-no-neighbors) | `no-semantic-neighbors` | `okfctl lint --semantic` | no other node reads close to this one |
 | [`okf/semantic/stale-index`](#okf-semantic-stale-index) | `stale-index` | `okfctl lint --semantic` | nodes missing from the semantic index, which lint could not check |
+| [`okf/semantic/similar-unlinked-capped`](#okf-semantic-similar-unlinked-capped) | `similar-unlinked-capped` | `okfctl lint --semantic` | similar-unlinked pairs outside the top N of both their nodes, which lint counts in one finding instead of listing |
 | [`okf/trust/grade-missing`](#okf-trust-grade-missing) | `grade-missing` | `okfctl eval transparency` | the node has neither an epistemic nor an authority grade |
 | [`okf/trust/grade-vocabulary`](#okf-trust-grade-vocabulary) | `grade-vocabulary` | `okfctl eval transparency` | a grade value so few nodes use that it is likely a typo |
 | [`okf/trust/uncited`](#okf-trust-uncited) | `uncited` | `okfctl eval transparency` | the node cites nothing: its sources list and Citations section are empty, and it links to no other node |
@@ -329,6 +330,18 @@ Nodes missing from the semantic index, which lint could not check.
 
 - Check: `stale-index`
 - Name: `StaleSemanticIndex`
+- Level: `note`
+- Run by: `okfctl lint --semantic`
+- Spec: okfctl's own curation check, not a rule the OKF spec states
+
+<a id="okf-semantic-similar-unlinked-capped"></a>
+
+## `okf/semantic/similar-unlinked-capped`
+
+Similar-unlinked pairs outside the top N of both their nodes, which lint counts in one finding instead of listing.
+
+- Check: `similar-unlinked-capped`
+- Name: `SimilarUnlinkedCapped`
 - Level: `note`
 - Run by: `okfctl lint --semantic`
 - Spec: okfctl's own curation check, not a rule the OKF spec states

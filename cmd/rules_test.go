@@ -39,7 +39,7 @@ func allRulesBundle(t *testing.T) string {
 		"index.md": "---\ntype: Index\ntitle: Index\n---\n\n# Index\n\n" +
 			"- [Alpha](alpha.md)\n- [Bravo Node](bravo.md)\n- [Deploy](deploy.md)\n- [Z](z.md)\n" +
 			"- [C1](c1.md)\n- [C2](c2.md)\n- [C3](c3.md)\n- [Fm](fm.md)\n- [Fn](fn.md)\n" +
-			"- [Tannin](tannin.md)\n- [Astringency](astringency.md)\n- [Lonely](lonely.md)\n",
+			"- [Tannin](tannin.md)\n- [Astringency](astringency.md)\n- [Mouthfeel](grip.md)\n- [Lonely](lonely.md)\n",
 		// broken-link (./sub/deploy.md is missing, deploy.md exists),
 		// missing-xref (names "Bravo Node" without a link), one-way-link
 		// (links deploy.md, which does not link back).
@@ -73,6 +73,9 @@ func allRulesBundle(t *testing.T) string {
 		// similar-unlinked: same words, no link between them.
 		"tannin.md":      c("Concept", "Tannin", "epistemic: observed\n", "astringent polyphenol grip structure"),
 		"astringency.md": c("Concept", "Astringency", "epistemic: observed\n", "astringent polyphenol grip structure"),
+		// similar-unlinked-capped: a third node with the same words gives each
+		// of the three two candidates, so --max-similar-per-node 1 drops one.
+		"grip.md": c("Concept", "Mouthfeel", "epistemic: observed\n", "astringent polyphenol grip structure"),
 		// no-semantic-neighbors: words no other node uses.
 		"lonely.md": c("Concept", "Lonely", "epistemic: observed\n", "zebra xylophone quasar"),
 		// The five Attested Computation rules. ac1: no runtime, a computation
@@ -144,7 +147,7 @@ func TestRules_EveryRuleIsReachableFromAFixture(t *testing.T) {
 	// tannin/astringency pair under the 0.80 default; the default threshold is
 	// covered by the semantic lint tests, and this run only proves reachability.
 	all = append(all, envelopeFindings(t, "lint", "--check", "one-way-link", "--semantic",
-		"--similarity-threshold", "0.5", dir)...)
+		"--similarity-threshold", "0.5", "--max-similar-per-node", "1", dir)...)
 	all = append(all, envelopeFindings(t, "lint", "--since", "base", "--min-backlinks", "5", dir)...)
 	all = append(all, envelopeFindings(t, "eval", "transparency", dir)...)
 	assertRegisteredRuleIDs(t, "all-rules fixture", all)
