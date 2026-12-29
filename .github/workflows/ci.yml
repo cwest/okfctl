@@ -62,6 +62,13 @@ jobs:
         run: CGO_ENABLED=0 go build ./...
       - name: test
         run: go test ./... -race
+      - name: built-binary smoke
+        # Builds the shipped binary the way release does (CGO_ENABLED=0) and
+        # runs `help`, `--help` and `__complete` for every command through
+        # main() and cmd.Execute, the path in-process tests skip.
+        run: |
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/okfctl" .
+          OKFCTL_SMOKE_BIN="$RUNNER_TEMP/okfctl" go test ./cmd/ -run '^TestBuiltBinary_Smoke$' -count=1 -v
       - name: conflict markers
         # No tracked text file may hold a git conflict marker line left over
         # from a rebase. Also covered by the test step; named so the failure
