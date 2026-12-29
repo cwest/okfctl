@@ -315,6 +315,27 @@ func TestSearch_PostNotAllowed405(t *testing.T) {
 // byte, against a handler built the pre-search way was — here, against a second
 // handler over the same bundle, since both must be deterministic and identical.
 func TestSearch_DoesNotPerturbStatsAndGraph(t *testing.T) {
+	assertStatsAndGraphUnperturbed(t)
+}
+
+// Regression: /stats carries a top-level generated_at read from the package
+// clock, so two requests that straddle a second boundary differ there and
+// nowhere else. A clock that advances one second on every read forces that
+// boundary on each request; the comparison must still hold.
+func TestSearch_DoesNotPerturbStatsAndGraph_ClockTicksBetweenRequests(t *testing.T) {
+	orig := now
+	var ticks atomic.Int64
+	base := time.Date(2026, 12, 29, 16, 46, 19, 0, time.UTC)
+	now = func() time.Time { return base.Add(time.Duration(ticks.Add(1)) * time.Second) }
+	t.Cleanup(func() { now = orig })
+
+	assertStatsAndGraphUnperturbed(t)
+}
+
+// assertStatsAndGraphUnperturbed serves /stats and /graph from a handler with
+// search enabled and one with it disabled, and requires identical bodies.
+func assertStatsAndGraphUnperturbed(t *testing.T) {
+	t.Helper()
 	dir := searchBundleDir(t)
 	e := buildIndex(t, dir)
 	b := loadBundle(t, dir)
@@ -326,12 +347,41 @@ func TestSearch_DoesNotPerturbStatsAndGraph(t *testing.T) {
 	hNoSearch := NewHandler(b, nil)
 
 	for _, path := range []string{"/api/v1/stats", "/api/v1/graph"} {
-		withSearch := doSearch(t, h, path).Body.String()
-		noSearch := doSearch(t, hNoSearch, path).Body.String()
+		withSearch := withoutResponseClock(t, path, doSearch(t, h, path).Body.String())
+		noSearch := withoutResponseClock(t, path, doSearch(t, hNoSearch, path).Body.String())
 		if withSearch != noSearch {
 			t.Errorf("%s body differs when search is enabled vs disabled:\n with: %s\n without: %s", path, withSearch, noSearch)
 		}
 	}
+}
+
+// withoutResponseClock drops the /stats top-level generated_at, the per-request
+// response clock, so two /stats bodies compare on bundle content alone. It
+// requires the field to be present and RFC 3339 first, so dropping it cannot
+// hide a missing clock. /graph is returned unchanged: its per-node generated_at
+// is node data, not a clock, and must still match byte for byte.
+func withoutResponseClock(t *testing.T, path, body string) string {
+	t.Helper()
+	if path != "/api/v1/stats" {
+		return body
+	}
+	var m map[string]any
+	if err := json.Unmarshal([]byte(body), &m); err != nil {
+		t.Fatalf("%s: bad JSON: %v", path, err)
+	}
+	ts, ok := m["generated_at"].(string)
+	if !ok {
+		t.Fatalf("%s: generated_at missing or not a string: %v", path, m["generated_at"])
+	}
+	if _, err := time.Parse(time.RFC3339, ts); err != nil {
+		t.Fatalf("%s: generated_at %q is not RFC 3339: %v", path, ts, err)
+	}
+	delete(m, "generated_at")
+	out, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		t.Fatalf("%s: re-encode: %v", path, err)
+	}
+	return string(out)
 }
 
 // Staleness positive control: rebuild the index while the handler is resident;
