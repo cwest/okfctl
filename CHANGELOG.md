@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-29
+
 ### Changed
 
 - `okfctl lint --semantic` now shows each node's five best `similar-unlinked`
@@ -23,14 +25,14 @@ tagged release, goreleaser generates the release notes from the commit log
   out on the changed nodes.
   The new `--max-similar-per-node` flag sets the number. To get the old
   output, pass `--max-similar-per-node 0`, which prints the same bytes as
-  v0.22.0.
+  v0.22.0. (#396)
 - `okfctl lint --semantic --since <ref>` now keeps the
   `okf/semantic/stale-index` finding when a changed node is missing from the
   semantic index, and names only the changed nodes that are missing. Before,
   `--since` dropped the finding because it names no node, so a node added
   since the last `okfctl-search index build` skipped the semantic checks
   silently, and the run read as clean. A missing node that didn't change stays
-  out of scope. Without `--since` the output is unchanged.
+  out of scope. Without `--since` the output is unchanged. (#397)
 
 ## [0.22.0] - 2026-12-29
 
@@ -1657,7 +1659,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/cwest/okfctl/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/cwest/okfctl/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/cwest/okfctl/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/cwest/okfctl/compare/v0.19.1...v0.20.0
