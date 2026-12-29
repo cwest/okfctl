@@ -169,8 +169,10 @@ func newLintCmd() *cobra.Command {
 			"--since keeps only findings on nodes added or modified since a git ref, " +
 			"counting changes not yet committed and new files git doesn't track yet. It applies " +
 			"to every check, keyed on the node a finding names, so findings about the whole " +
-			"bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. similar-unlinked-capped " +
-			"is the exception: it stays and counts only the changed nodes' pairs. A one-way-link finding " +
+			"bundle (type-hygiene, tag-hygiene, coverage-gap) drop out. Two semantic findings " +
+			"are the exception and stay, scoped to the changed nodes: similar-unlinked-capped " +
+			"counts only the changed nodes' pairs, and stale-index names only the changed nodes " +
+			"missing from the index. A one-way-link finding " +
 			"is kept when the changed node is the one that links without a link back. A ref git " +
 			"can't resolve, or a bundle outside a git repository, exits 1 before any check runs. " +
 			"--min-backlinks, with --since, flags each node added since the ref that fewer " +
@@ -253,10 +255,13 @@ func newLintCmd() *cobra.Command {
 				}
 			}
 			findings := okf.Lint(b, okf.LintOptions{CoverageThreshold: coverageThreshold, Checks: resolvedChecks})
-			// The capped finding names no node, so the --since filter would
-			// drop it. Under --since it already counts only the dropped pairs
-			// on changed nodes, so it is held back and added after the filter.
-			var capped []okf.LintFinding
+			// similar-unlinked-capped and stale-index name no node, so the
+			// --since filter would drop them. Under --since each is scoped to
+			// the changed nodes, held back, and added after the filter: the
+			// capped finding counts only the changed nodes' dropped pairs, and
+			// stale-index lists only the changed nodes missing from the index,
+			// so a new node lint never checked never reads as clean.
+			var scoped []okf.LintFinding
 			if semantic {
 				// A missing index is an error rather than a quiet structural-only
 				// pass: a CI job must never believe it ran semantic checks when it
@@ -275,15 +280,18 @@ func newLintCmd() *cobra.Command {
 				}
 				for _, f := range okf.LintSemantic(b, idx, opts) {
 					if scope != nil && f.Check == okf.CheckSimilarUnlinkedCapped {
-						capped = append(capped, f)
+						scoped = append(scoped, f)
 						continue
 					}
 					findings = append(findings, f)
 				}
+				if scope != nil {
+					scoped = append(scoped, okf.StaleIndexFindings(b, idx, scope.changed)...)
+				}
 			}
 			if scope != nil {
 				findings = okf.FilterLintFindings(findings, scope.changed)
-				findings = append(findings, capped...)
+				findings = append(findings, scoped...)
 				findings = append(findings, okf.LintMinBacklinks(b, scope.added, minBacklinks)...)
 				okf.SortLintFindings(findings)
 				if len(findings) == 0 {
