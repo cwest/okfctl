@@ -114,7 +114,7 @@ func nodeLinkSets(b *Bundle) map[string]map[string]bool {
 		paths = append(paths, p)
 	}
 	sets := make([]map[string]bool, len(paths))
-	forEachIndex(len(paths), func(i int) {
+	ForEachIndex(len(paths), func(i int) {
 		sets[i] = linkedTargets(b, paths[i], b.Nodes[paths[i]])
 	})
 	out := make(map[string]map[string]bool, len(paths))

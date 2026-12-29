@@ -41,7 +41,7 @@ var (
 func lintFootnoteRefRepeats(b *Bundle) []LintFinding {
 	paths := sortedNodePaths(b)
 	perNode := make([][]LintFinding, len(paths))
-	forEachIndex(len(paths), func(idx int) {
+	ForEachIndex(len(paths), func(idx int) {
 		p := paths[idx]
 		n := b.Nodes[p]
 		var out []LintFinding

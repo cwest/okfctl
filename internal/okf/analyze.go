@@ -356,7 +356,7 @@ func analyzeCoverage(b *Bundle, opts AnalyzeOptions, prose map[string]string) Co
 		citations int
 	}
 	per := make([]nodeCoverage, len(paths))
-	forEachIndex(len(paths), func(i int) {
+	ForEachIndex(len(paths), func(i int) {
 		p := paths[i]
 		n := b.Nodes[p]
 		per[i] = nodeCoverage{
@@ -628,7 +628,7 @@ func analyzeFreshness(b *Bundle, opts AnalyzeOptions, prose map[string]string) F
 	// link URL or code span (text a reader never sees) is not mistaken for a
 	// genuine time-sensitive claim in the node's prose.
 	markersAt := make([][]string, len(paths))
-	forEachIndex(len(paths), func(i int) {
+	ForEachIndex(len(paths), func(i int) {
 		markersAt[i] = timeSensitiveMarkers(prose[paths[i]])
 	})
 	for i, p := range paths {

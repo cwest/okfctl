@@ -20,9 +20,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"runtime"
-	"sync"
-	"sync/atomic"
 
 	"github.com/cwest/okfctl/internal/envelope"
 	"github.com/cwest/okfctl/internal/flagalias"
@@ -64,7 +61,7 @@ func loadSemanticIndex(bundleDir string, b *okf.Bundle) (okf.SemanticIndex, erro
 	// the store only, so the nodes are ranked across CPUs.
 	neighbors := make([][]okf.Neighbor, len(paths))
 	errs := make([]error, len(paths))
-	forEachNode(len(paths), func(i int) {
+	okf.ForEachIndex(len(paths), func(i int) {
 		res, err := search.Related(s, paths[i], k)
 		if err != nil {
 			errs[i] = err
@@ -91,34 +88,6 @@ func loadSemanticIndex(bundleDir string, b *okf.Bundle) (okf.SemanticIndex, erro
 		idx[path] = neighbors[i]
 	}
 	return idx, nil
-}
-
-// forEachNode calls fn(i) for every i in [0, n) across up to GOMAXPROCS
-// goroutines and returns when all calls have finished. fn must only write
-// state owned by index i.
-func forEachNode(n int, fn func(i int)) {
-	workers := runtime.GOMAXPROCS(0)
-	if workers > n {
-		workers = n
-	}
-	var (
-		wg   sync.WaitGroup
-		next atomic.Int64
-	)
-	for w := 0; w < workers; w++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for {
-				i := int(next.Add(1) - 1)
-				if i >= n {
-					return
-				}
-				fn(i)
-			}
-		}()
-	}
-	wg.Wait()
 }
 
 func newLintCmd() *cobra.Command {
