@@ -29,10 +29,20 @@ import (
 )
 
 // Every validate rule needs a fixture that trips it and a lookalike that does
-// not. A rule here is one `Finding{..., Message: ...}` literal in this
-// package's non-test source, keyed by its enclosing function and the message
-// shape (string literals kept, everything computed replaced by %v). The test
-// below parses the source, so a new Finding with no entry in
+// not. A rule is one message `okfctl validate` can print. The okf names
+// cmd/validate.go uses are listed in validateCmdRefs, and a test parses that
+// file, so a new name fails until it is listed. Each listed name is one kind
+// of message source:
+//   - findings: a function that builds Finding or DriftFinding literals. Each
+//     literal with a Message is a rule, keyed by its enclosing function and the
+//     message shape (string literals kept, everything computed replaced by %v);
+//   - message: a const whose value validate prints, or a func returning
+//     (string, bool) whose non-empty message validate prints. Each such
+//     message is a rule, keyed by the const or func name;
+//   - none: a name that is not a message (a type, a version, the template
+//     resolver).
+//
+// The test below parses this package's source, so a new rule with no entry in
 // validateRuleFixtures fails it, and so does an entry whose rule is gone.
 //
 // Each rule carries:
@@ -108,6 +118,30 @@ func driftBundle(modified string) ruleBundle {
 			t.Fatalf("Load(%s): %v", dir, err)
 		}
 		return b
+	}
+}
+
+// templateBundle is withShell plus a template for type Rezept carrying the
+// given frontmatter lines, and the given node at küche/strudel.md.
+func templateBundle(tmplFields, node string) ruleBundle {
+	return withShell(map[string]string{
+		"templates/rezept.md": "---\ntype: Type Template\ntitle: Rezept\ntarget_type: Rezept\n" + tmplFields + "---\n\n# Rezept\n",
+		"küche/strudel.md":    node,
+	})
+}
+
+// escapeBundle is withShell plus a link a.md whose target target returns,
+// given the bundle dir and a second temp dir outside it.
+func escapeBundle(target func(bundle, outside string) string) ruleBundle {
+	return func(t *testing.T, dir string) *Bundle {
+		t.Helper()
+		outside := t.TempDir()
+		writeFile(t, outside, "secret.md", "---\ntype: Concept\n---\n# Outside\n")
+		writeFile(t, dir, "notes/inside.md", "---\ntype: Concept\n---\n# Inside\n")
+		if err := os.Symlink(target(dir, outside), filepath.Join(dir, "a.md")); err != nil {
+			t.Skipf("symlinks unsupported here: %v", err)
+		}
+		return withShell(nil)(t, dir)
 	}
 }
 
@@ -233,6 +267,80 @@ var validateRuleFixtures = map[string]ruleFixture{
 		positive: []rulePositive{{"modified before the commit day", driftBundle("2026-07-01T00:00:00Z"), "wine/tannin.md"}},
 		negative: []ruleNegative{{"modified on the commit day", driftBundle("2026-07-20T09:30:00Z")}},
 	},
+	// Template overlay (validate --templates): a governed node lacks a
+	// required field. Warning-class, never conformance (PRD §9.4, OKF §11).
+	"TemplateDriftWith: missing required field: %v (template %v)": {
+		positive: []rulePositive{{"field absent", templateBundle("required_fields: [summary]\n", "---\ntype: Rezept\ntitle: Strudel\n---\n\n# Strudel\n"), "küche/strudel.md"}},
+		negative: []ruleNegative{
+			{"field present", templateBundle("required_fields: [summary]\n", "---\ntype: Rezept\ntitle: Strudel\nsummary: Äpfel im Teig\n---\n\n# Strudel\n")},
+			{"type with no template", templateBundle("required_fields: [summary]\n", "---\ntype: Mehlspeise\ntitle: Strudel\n---\n\n# Strudel\n")},
+		},
+	},
+	// Template overlay: a governed node lacks a body section heading.
+	"TemplateDriftWith: missing body section: %v (template %v)": {
+		positive: []rulePositive{{"heading absent", templateBundle("body_sections: [Zutaten]\n", "---\ntype: Rezept\ntitle: Strudel\n---\n\n# Strudel\n"), "küche/strudel.md"}},
+		negative: []ruleNegative{{"heading in another case", templateBundle("body_sections: [Zutaten]\n", "---\ntype: Rezept\ntitle: Strudel\n---\n\n# Strudel\n\n## zutaten\n")}},
+	},
+	// §8.1, §12: index.md and the legacy .okf sidecar declare different
+	// okf_version values. The index wins and validate warns.
+	"VersionConflict: okf_version %v in the bundle-root index.md disagrees with %v in the legacy .okf sidecar; the index.md declaration wins": {
+		positive: []rulePositive{{"index 0.3, sidecar 0.2", files(map[string]string{"index.md": "---\nokf_version: \"0.3\"\n---\n# Index\n", ".okf": "okf_version: 0.2\n"}), "index.md"}},
+		negative: []ruleNegative{
+			{"both 0.3", files(map[string]string{"index.md": "---\nokf_version: \"0.3\"\n---\n# Index\n", ".okf": "okf_version: \"0.3\"\n"})},
+			{"sidecar only", files(map[string]string{"index.md": "# Index\n", ".okf": "okf_version: 0.2\n"})},
+		},
+	},
+	// §3.2 rule 5, §11.2: a symlink that resolves outside the bundle root is
+	// not read, and validate warns.
+	"EscapedSymlinkMessage: symlink resolves outside the bundle root; not read": {
+		positive: []rulePositive{{"link to a file outside", escapeBundle(func(_, outside string) string { return filepath.Join(outside, "secret.md") }), "a.md"}},
+		negative: []ruleNegative{{"link to a file inside", escapeBundle(func(bundle, _ string) string { return filepath.Join(bundle, "notes", "inside.md") })}},
+	},
+}
+
+// validateCmdRefs lists every okf name cmd/validate.go uses and the kind of
+// message source it is (see the comment at the top of this file).
+var validateCmdRefs = map[string]string{
+	"Validate":              "findings",
+	"ValidateWarnings":      "findings",
+	"DriftFindings":         "findings",
+	"TemplateDriftWith":     "findings",
+	"VersionConflict":       "message",
+	"EscapedSymlinkMessage": "message",
+	"DriftFinding":          "none", // the type
+	"ResolveTemplates":      "none", // returns templates, not messages
+	"SpecVersion":           "none", // the version in the OK banner
+}
+
+// TestValidateRules_EveryValidateSourceIsListed parses cmd/validate.go and
+// fails when it uses an okf name validateCmdRefs does not list, or when a
+// listed message source is no longer used. It is the boundary of the coverage
+// gate: a new kind of message validate prints shows up as a new name here.
+func TestValidateRules_EveryValidateSourceIsListed(t *testing.T) {
+	f, err := parser.ParseFile(token.NewFileSet(), filepath.Join("..", "..", "cmd", "validate.go"), nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	used := map[string]bool{}
+	ast.Inspect(f, func(n ast.Node) bool {
+		if sel, ok := n.(*ast.SelectorExpr); ok {
+			if id, ok := sel.X.(*ast.Ident); ok && id.Name == "okf" {
+				used[sel.Sel.Name] = true
+			}
+		}
+		return true
+	})
+	for name := range used {
+		if _, ok := validateCmdRefs[name]; !ok {
+			t.Errorf("cmd/validate.go uses okf.%s, which validateCmdRefs does not list; add it with its kind, and fixtures if it prints a message", name)
+		}
+	}
+	// A stale "none" entry gates nothing, so only a stale message source fails.
+	for name, kind := range validateCmdRefs {
+		if !used[name] && kind != "none" {
+			t.Errorf("validateCmdRefs lists okf.%s, which cmd/validate.go no longer uses", name)
+		}
+	}
 }
 
 // TestValidateRules_EveryRuleHasFixtures fails when a Finding literal in the
@@ -314,12 +422,19 @@ func b(n int) Finding { return Finding{Path: "p", Message: fmt.Sprintf("x %q y %
 func c(n int) Finding { return Finding{Message: "off " + strconv.Itoa(n) + " end"} }
 func d() Finding { return Finding{} }
 func e() LintFinding { return LintFinding{Message: "not a validate finding"} }
+func f() []DriftFinding { return []DriftFinding{{Message: fmt.Sprintf("drift %s", "x")}} }
+func VersionConflict(ok bool) (string, bool) {
+	if !ok { return "", false }
+	return fmt.Sprintf("v %q "+"w", "x"), true
+}
+const EscapedSymlinkMessage = "escaped"
+const OtherMessage = "not printed by validate"
 `
 	if err := os.WriteFile(filepath.Join(dir, "x.go"), []byte(src), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	got := findingRules(t, dir)
-	want := []string{"a: plain", "b: x %v y %v", "c: off %v end"}
+	want := []string{"EscapedSymlinkMessage: escaped", "VersionConflict: v %v w", "a: plain", "b: x %v y %v", "c: off %v end", "f: drift %v"}
 	var keys []string
 	for k := range got {
 		keys = append(keys, k)
@@ -333,19 +448,36 @@ func e() LintFinding { return LintFinding{Message: "not a validate finding"} }
 	}
 }
 
-// allValidateFindings runs every entry point that returns Finding.
+// allValidateFindings collects every message validate can print, from each
+// source validateCmdRefs lists, as Findings. The template overlay runs with
+// the templates validate --templates resolves.
 func allValidateFindings(b *Bundle) []Finding {
 	var out []Finding
 	out = append(out, Validate(b)...)
 	out = append(out, ValidateWarnings(b)...)
+	for _, p := range b.EscapedSymlinks {
+		out = append(out, Finding{Path: p, Message: EscapedSymlinkMessage})
+	}
+	tmpls := Templates(b)
 	if b.Root != "" {
 		out = append(out, DriftFindings(b)...)
+		if rt, err := ResolveTemplates(b, ""); err == nil {
+			tmpls = rt.ByType
+		}
+		if msg, ok := VersionConflict(b); ok {
+			out = append(out, Finding{Path: "index.md", Message: msg})
+		}
+	}
+	for _, d := range TemplateDriftWith(b, tmpls) {
+		out = append(out, Finding{Path: d.Path, Message: d.Message})
 	}
 	return out
 }
 
-// findingRules maps "func: shape" to a source position for every Finding
-// composite literal with a Message in the non-test .go files of dir.
+// findingRules maps "name: shape" to a source position for every rule in the
+// non-test .go files of dir: each Finding or DriftFinding composite literal
+// with a Message, keyed by its enclosing function, and each message from a
+// "message" source in validateCmdRefs, keyed by its own name.
 func findingRules(t *testing.T, dir string) map[string]string {
 	t.Helper()
 	paths, err := filepath.Glob(filepath.Join(dir, "*.go"))
@@ -363,8 +495,34 @@ func findingRules(t *testing.T, dir string) map[string]string {
 			t.Fatalf("parse %s: %v", p, err)
 		}
 		for _, decl := range f.Decls {
+			if gd, ok := decl.(*ast.GenDecl); ok && gd.Tok == token.CONST {
+				for _, spec := range gd.Specs {
+					vs, ok := spec.(*ast.ValueSpec)
+					if !ok {
+						continue
+					}
+					for i, name := range vs.Names {
+						if validateCmdRefs[name.Name] == "message" && i < len(vs.Values) {
+							out[name.Name+": "+messageShape(vs.Values[i])] = fset.Position(name.Pos()).String()
+						}
+					}
+				}
+				continue
+			}
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok || fn.Body == nil {
+				continue
+			}
+			if validateCmdRefs[fn.Name.Name] == "message" {
+				// Each return whose message is not "" is one rule.
+				ast.Inspect(fn.Body, func(n ast.Node) bool {
+					if rs, ok := n.(*ast.ReturnStmt); ok && len(rs.Results) > 0 {
+						if shape := messageShape(rs.Results[0]); shape != "" {
+							out[fn.Name.Name+": "+shape] = fset.Position(rs.Pos()).String()
+						}
+					}
+					return true
+				})
 				continue
 			}
 			record := func(cl *ast.CompositeLit) {
@@ -401,10 +559,11 @@ func findingRules(t *testing.T, dir string) map[string]string {
 	return out
 }
 
-// isFindingIdent reports whether e names the Finding type.
+// isFindingIdent reports whether e names a type validate prints findings of:
+// Finding, or DriftFinding from the template overlay.
 func isFindingIdent(e ast.Expr) bool {
 	id, ok := e.(*ast.Ident)
-	return ok && id.Name == "Finding"
+	return ok && (id.Name == "Finding" || id.Name == "DriftFinding")
 }
 
 var fmtVerb = regexp.MustCompile(`%[-+# 0-9.]*[a-zA-Z]`)
@@ -427,11 +586,8 @@ func messageShape(e ast.Expr) string {
 		return messageShape(v.X)
 	case *ast.CallExpr:
 		if sel, ok := v.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "Sprintf" && len(v.Args) > 0 {
-			if lit, ok := v.Args[0].(*ast.BasicLit); ok && lit.Kind == token.STRING {
-				if s, err := strconv.Unquote(lit.Value); err == nil {
-					return fmtVerb.ReplaceAllString(s, "%v")
-				}
-			}
+			// The format may be one literal or a "+" of literals.
+			return fmtVerb.ReplaceAllString(messageShape(v.Args[0]), "%v")
 		}
 	}
 	return "%v"
