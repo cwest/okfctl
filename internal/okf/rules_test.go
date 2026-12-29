@@ -215,6 +215,7 @@ func TestRules_IDsArePinned(t *testing.T) {
 		CheckSimilarUnlinked:       "okf/semantic/similar-unlinked",
 		CheckNoSemanticNeighbors:   "okf/semantic/no-neighbors",
 		CheckStaleIndex:            "okf/semantic/stale-index",
+		CheckSimilarUnlinkedCapped: "okf/semantic/similar-unlinked-capped",
 		CheckGradeMissing:          "okf/trust/grade-missing",
 		CheckGradeVocabulary:       "okf/trust/grade-vocabulary",
 		CheckUncited:               "okf/trust/uncited",

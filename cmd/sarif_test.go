@@ -153,7 +153,7 @@ func TestLintSARIF_WriteAllRulesLogs(t *testing.T) {
 	}
 	dir := allRulesBundle(t)
 	for name, args := range map[string][]string{
-		"all-rules":         {"--check", "one-way-link", "--semantic", "--similarity-threshold", "0.5", dir},
+		"all-rules":         {"--check", "one-way-link", "--semantic", "--similarity-threshold", "0.5", "--max-similar-per-node", "1", dir},
 		"all-rules-since":   {"--since", "base", "--min-backlinks", "5", dir},
 		"all-rules-strict":  {"--strict-rules", "okf/link/*", "--strict-rules", "okf/frontmatter/**", dir},
 		"all-rules-ignored": {"--ignore-rules", "okf/**", dir},
@@ -176,7 +176,7 @@ func TestLintSARIF_EveryLintRuleBecomesAResult(t *testing.T) {
 	dir := allRulesBundle(t)
 	var results []sarifResult
 	for _, args := range [][]string{
-		{"--check", "one-way-link", "--semantic", "--similarity-threshold", "0.5", dir},
+		{"--check", "one-way-link", "--semantic", "--similarity-threshold", "0.5", "--max-similar-per-node", "1", dir},
 		{"--since", "base", "--min-backlinks", "5", dir},
 	} {
 		log, _ := runSARIF(t, args...)

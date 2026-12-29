@@ -1,0 +1,975 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "okfctl",
+          "version": "0.22.0",
+          "informationUri": "https://okfctl.dev/",
+          "rules": [
+            {
+              "id": "okf/link/broken",
+              "name": "BrokenLink",
+              "shortDescription": {
+                "text": "a link or path field resolves to no node, but a node with that file name exists elsewhere in the bundle"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-link-broken",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/link/missing-xref",
+              "name": "MissingCrossReference",
+              "shortDescription": {
+                "text": "the body names another node's title but does not link to it"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-link-missing-xref",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/link/one-way",
+              "name": "OneWayLink",
+              "shortDescription": {
+                "text": "a node links to another node that does not link back (opt-in)"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-link-one-way",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/graph/orphan",
+              "name": "Orphan",
+              "shortDescription": {
+                "text": "no node, index.md, or log.md links to the node"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-graph-orphan",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/graph/min-backlinks",
+              "name": "MinBacklinks",
+              "shortDescription": {
+                "text": "a node added since the ref has fewer inbound links from other nodes than the minimum given (opt-in)"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-graph-min-backlinks",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/coverage/gap",
+              "name": "CoverageGap",
+              "shortDescription": {
+                "text": "an alias a node declares is mentioned by several nodes but has no node of its own"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-coverage-gap",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/hygiene/type",
+              "name": "TypeHygiene",
+              "shortDescription": {
+                "text": "type values that differ only by case or a plural s"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-hygiene-type",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/hygiene/tag",
+              "name": "TagHygiene",
+              "shortDescription": {
+                "text": "tags that fold to one spelling by case, separators, or a plural of a tag already in use"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-hygiene-tag",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/frontmatter/status-lifecycle",
+              "name": "StatusLifecycle",
+              "shortDescription": {
+                "text": "a status the spec does not define, so the node is not stable"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-frontmatter-status-lifecycle",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/frontmatter/spec-version",
+              "name": "PerNodeSpecVersion",
+              "shortDescription": {
+                "text": "a per-node okf_spec_version key; the version belongs on the bundle-root index.md"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-frontmatter-spec-version",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/frontmatter/source-missing-resource",
+              "name": "SourceMissingResource",
+              "shortDescription": {
+                "text": "a sources entry with no resource"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-frontmatter-source-missing-resource",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/frontmatter/timestamp-form",
+              "name": "TimestampForm",
+              "shortDescription": {
+                "text": "a timestamp that is neither an RFC 3339 date-time with an offset nor a plain date"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-frontmatter-timestamp-form",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/frontmatter/verified-event",
+              "name": "VerifiedEvent",
+              "shortDescription": {
+                "text": "a verified event missing its by or at key"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-frontmatter-verified-event",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/frontmatter/superseded-by",
+              "name": "SupersededBy",
+              "shortDescription": {
+                "text": "a superseded_by that finds no concept, or sits on a node that is not deprecated"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-frontmatter-superseded-by",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/computation/runtime",
+              "name": "ComputationRuntime",
+              "shortDescription": {
+                "text": "an Attested Computation with no runtime, which the type requires"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-computation-runtime",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/computation/missing",
+              "name": "ComputationMissing",
+              "shortDescription": {
+                "text": "an Attested Computation that gives a consumer nothing to run: it sets no computation file, and its Computation section holds no fenced code block, so it is not attestable"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-computation-missing",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/computation/file-and-fence",
+              "name": "ComputationFileAndFence",
+              "shortDescription": {
+                "text": "an Attested Computation that gives its computation both as a file and as a fenced code block"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-computation-file-and-fence",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/computation/path",
+              "name": "ComputationPath",
+              "shortDescription": {
+                "text": "a computation value that is not a path, or a path that finds no file in the bundle, so the concept is not attestable"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-computation-path",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/computation/parameter",
+              "name": "ComputationParameter",
+              "shortDescription": {
+                "text": "a parameters entry on an Attested Computation missing its name or type"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-computation-parameter",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/footnote/definition",
+              "name": "FootnoteDefinition",
+              "shortDescription": {
+                "text": "a footnote label defined twice, or a definition with no text"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-footnote-definition",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/footnote/ref-repeat",
+              "name": "FootnoteRefRepeat",
+              "shortDescription": {
+                "text": "one footnote label twice in a run of adjacent references"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-footnote-ref-repeat",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/semantic/similar-unlinked",
+              "name": "SimilarUnlinked",
+              "shortDescription": {
+                "text": "two nodes read alike and have no link between them"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-semantic-similar-unlinked",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/semantic/no-neighbors",
+              "name": "NoSemanticNeighbors",
+              "shortDescription": {
+                "text": "no other node reads close to this one"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-semantic-no-neighbors",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/semantic/stale-index",
+              "name": "StaleSemanticIndex",
+              "shortDescription": {
+                "text": "nodes missing from the semantic index, which lint could not check"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-semantic-stale-index",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/trust/grade-missing",
+              "name": "GradeMissing",
+              "shortDescription": {
+                "text": "the node has neither an epistemic nor an authority grade"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-trust-grade-missing",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/trust/grade-vocabulary",
+              "name": "GradeVocabulary",
+              "shortDescription": {
+                "text": "a grade value so few nodes use that it is likely a typo"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-trust-grade-vocabulary",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/trust/uncited",
+              "name": "Uncited",
+              "shortDescription": {
+                "text": "the node cites nothing: its sources list and Citations section are empty, and it links to no other node"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-trust-uncited",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            },
+            {
+              "id": "okf/trust/citation-unresolved",
+              "name": "CitationUnresolved",
+              "shortDescription": {
+                "text": "a sources entry names a .md path in the bundle that does not exist"
+              },
+              "helpUri": "https://okfctl.dev/reference/rules/#okf-trust-citation-unresolved",
+              "defaultConfiguration": {
+                "level": "note"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n3.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n1.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n4.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n1.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n5.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n1.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n6.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n1.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n1.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n1.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n1.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.83 semantically similar to n2.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n1.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.83 semantically similar to n3.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n2.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.83 semantically similar to n4.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n2.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.83 semantically similar to n5.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n2.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.83 semantically similar to n6.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n2.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.83 semantically similar to n7.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n2.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.83 semantically similar to n8.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n2.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.83 semantically similar to n9.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n2.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n4.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n3.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n5.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n3.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n6.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n3.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n3.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n3.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n3.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n5.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n4.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n6.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n4.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n4.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n4.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n4.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n6.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n5.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n5.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n5.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n5.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n6.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n6.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n6.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n7.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n7.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "okf/semantic/similar-unlinked",
+          "ruleIndex": 21,
+          "level": "note",
+          "message": {
+            "text": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "n8.md",
+                  "uriBaseId": "BUNDLEROOT"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+[
+  {
+    "check": "similar-unlinked",
+    "path": "n1.md",
+    "message": "0.81 semantically similar to n3.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n1.md",
+    "message": "0.81 semantically similar to n4.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n1.md",
+    "message": "0.81 semantically similar to n5.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n1.md",
+    "message": "0.81 semantically similar to n6.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n1.md",
+    "message": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n1.md",
+    "message": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n1.md",
+    "message": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n1.md",
+    "message": "0.83 semantically similar to n2.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n2.md",
+    "message": "0.83 semantically similar to n3.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n2.md",
+    "message": "0.83 semantically similar to n4.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n2.md",
+    "message": "0.83 semantically similar to n5.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n2.md",
+    "message": "0.83 semantically similar to n6.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n2.md",
+    "message": "0.83 semantically similar to n7.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n2.md",
+    "message": "0.83 semantically similar to n8.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n2.md",
+    "message": "0.83 semantically similar to n9.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n3.md",
+    "message": "0.81 semantically similar to n4.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n3.md",
+    "message": "0.81 semantically similar to n5.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n3.md",
+    "message": "0.81 semantically similar to n6.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n3.md",
+    "message": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n3.md",
+    "message": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n3.md",
+    "message": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n4.md",
+    "message": "0.81 semantically similar to n5.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n4.md",
+    "message": "0.81 semantically similar to n6.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n4.md",
+    "message": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n4.md",
+    "message": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n4.md",
+    "message": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n5.md",
+    "message": "0.81 semantically similar to n6.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n5.md",
+    "message": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n5.md",
+    "message": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n5.md",
+    "message": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n6.md",
+    "message": "0.81 semantically similar to n7.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n6.md",
+    "message": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n6.md",
+    "message": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n7.md",
+    "message": "0.81 semantically similar to n8.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n7.md",
+    "message": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+  },
+  {
+    "check": "similar-unlinked",
+    "path": "n8.md",
+    "message": "0.81 semantically similar to n9.md with no link between them — missing cross-reference?"
+  }
+]

@@ -11,6 +11,18 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Changed
+
+- `okfctl lint --semantic` now shows each node's five best `similar-unlinked`
+  pairs, not every pair. A pair stays when it ranks in the top five of
+  either node, and it's still reported once. One new bundle-level finding,
+  `okf/semantic/similar-unlinked-capped`, counts the pairs left out, in
+  text, JSON, and SARIF. Like every semantic rule it's a note. On the
+  606-node knowledge bundle the check drops from 30,663 findings to 2,333.
+  The new `--max-similar-per-node` flag sets the number. To get the old
+  output, pass `--max-similar-per-node 0`, which prints the same bytes as
+  v0.22.0.
+
 ## [0.22.0] - 2026-12-29
 
 ### Changed

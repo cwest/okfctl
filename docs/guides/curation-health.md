@@ -341,6 +341,23 @@ The semantic pass adds two checks:
 Add nodes after the last `index build` and `lint --semantic` lists them in one
 `stale-index` finding.
 
+On a large bundle `similar-unlinked` can flag thousands of pairs, more than
+anyone can work through. So by default lint shows each node's five best pairs.
+A node ranks every unlinked pair it's in by score (ties go to the other node's
+path, in order), and a pair stays when it's in the top five of either node.
+It's still reported once, on the path that sorts first. Then one
+`similar-unlinked-capped` finding with no path says how many pairs it left
+out, so a capped run never reads as fewer problems:
+
+```text
+28330 similar-unlinked pair(s) beyond the top 5 per node not shown; --max-similar-per-node 0 shows all
+```
+
+`--max-similar-per-node` sets the number. `0` shows every pair, which is the
+output before the cap existed. The capped finding is a note like the other
+semantic checks. `--ignore-rules okf/semantic/similar-unlinked-capped` drops
+it, and `--strict-rules` can gate on it.
+
 The findings are only as good as the index. With the default `hash` embedder
 the index compares words, and `similar-unlinked` means two nodes use the same
 vocabulary. Build it with a language model (`--embedder model2vec`) and it

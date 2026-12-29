@@ -97,6 +97,7 @@ func newLintCmd() *cobra.Command {
 	var semantic bool
 	var similarityThreshold float64
 	var minNeighborScore float64
+	var maxSimilarPerNode int
 	var noIgnore *bool
 	var checks []string
 	var since string
@@ -159,6 +160,11 @@ func newLintCmd() *cobra.Command {
 			"last build aren't in the index. lint can't check them and names them in one " +
 			"stale-index finding. lint loads no model to do this. It reads the index. With no " +
 			"index on disk, lint exits 1 and says to build one.\n\n" +
+			"similar-unlinked shows each node's five best pairs by default. A pair stays when it " +
+			"is in the top five of either node, and is still reported once. One " +
+			"similar-unlinked-capped finding counts the pairs left out, so a capped run never " +
+			"looks cleaner than it is. --max-similar-per-node sets the number, and 0 shows " +
+			"every pair.\n\n" +
 			"--since keeps only findings on nodes added or modified since a git ref, " +
 			"counting changes not yet committed and new files git doesn't track yet. It applies " +
 			"to every check, keyed on the node a finding names, so findings about the whole " +
@@ -187,6 +193,8 @@ func newLintCmd() *cobra.Command {
 			"  okfctl lint --format json ./mykb\n\n" +
 			"  # Add the similarity checks (needs okfctl-search index build ./mykb first)\n" +
 			"  okfctl lint --semantic ./mykb\n\n" +
+			"  # Show every similar-unlinked pair, not just each node's top five\n" +
+			"  okfctl lint --semantic --max-similar-per-node 0 ./mykb\n\n" +
 			"  # On a pull request, list missing backlinks from the nodes it changed\n" +
 			"  okfctl lint --check one-way-link --since origin/main ./mykb\n\n" +
 			"  # Also flag new nodes that fewer than two others link to\n" +
@@ -211,6 +219,9 @@ func newLintCmd() *cobra.Command {
 			ignoreRules, err := compileRuleFlag("--ignore-rules", ignoreRulePatterns)
 			if err != nil {
 				return err
+			}
+			if maxSimilarPerNode < 0 {
+				return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--max-similar-per-node must be 0 or more, got %d", maxSimilarPerNode))
 			}
 			dir := "."
 			if len(args) == 1 {
@@ -251,6 +262,7 @@ func newLintCmd() *cobra.Command {
 				findings = append(findings, okf.LintSemantic(b, idx, okf.SemanticOptions{
 					SimilarityThreshold: similarityThreshold,
 					MinNeighborScore:    minNeighborScore,
+					MaxSimilarPerNode:   maxSimilarPerNode,
 				})...)
 			}
 			if scope != nil {
@@ -326,6 +338,7 @@ func newLintCmd() *cobra.Command {
 	c.Flags().Float64Var(&similarityThreshold, "similarity-threshold", 0, "cosine score at/above which two unlinked nodes are reported (default 0.80; used only with --semantic)")
 	c.Flags().Float64Var(&minNeighborScore, "min-neighbor-score", 0, "score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)")
 	flagalias.Add(c.Flags(), "isolation-floor", "min-neighbor-score")
+	c.Flags().IntVar(&maxSimilarPerNode, "max-similar-per-node", 5, "show each node's top N similar-unlinked pairs and count the rest in one finding; 0 shows all (used only with --semantic)")
 	c.Flags().StringArrayVar(&checks, "check", nil, "also run an optional check: one-way-link (repeatable; adds to the .okf lint_checks key)")
 	c.Flags().StringVar(&since, "since", "", "report only findings on nodes added or modified since this git ref (e.g. origin/main)")
 	c.Flags().IntVar(&minBacklinks, "min-backlinks", 0, "with --since, flag each node added since the ref that fewer than N other nodes link to")
