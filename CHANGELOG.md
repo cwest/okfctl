@@ -27,6 +27,16 @@ tagged release, goreleaser generates the release notes from the commit log
   same bytes as before on that bundle, the four-copy bundle, and every
   fixture, at default and non-default thresholds. `scripts/scale-bundle.go`
   writes the multi-copy bundle.
+- `okfctl lint --semantic` now costs about what plain `lint` costs. The
+  similar-unlinked check scanned both nodes' bodies for links once per
+  candidate pair. It now scans each body once per run. Reading the semantic
+  index ranks each node against every other across CPUs. Text output is
+  buffered, and the semantic findings sort without reflection. On the
+  606-node knowledge bundle, `lint --semantic` dropped from a median 18 s
+  (49.8 s on a busier machine) to 0.39 s. On the four-copy, 2,424-node
+  bundle it takes 2.4 s, against 33 minutes before. `lint --semantic` and
+  `lint --semantic --format json` print the same bytes as before on both
+  bundles and on every fixture. Plain `lint` is unchanged.
 
 ## [0.21.0] - 2026-12-27
 

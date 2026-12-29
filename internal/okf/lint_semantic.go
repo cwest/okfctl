@@ -16,7 +16,9 @@ package okf
 
 import (
 	"fmt"
+	"slices"
 	"sort"
+	"strings"
 )
 
 // Neighbor is one ranked semantic neighbor of a node: the neighbor's path and
@@ -82,27 +84,44 @@ func LintSemantic(b *Bundle, idx SemanticIndex, opts SemanticOptions) []LintFind
 	findings = append(findings, lintSimilarUnlinked(b, idx, threshold)...)
 	findings = append(findings, lintNoSemanticNeighbors(b, idx, minScore)...)
 
-	sort.SliceStable(findings, func(i, j int) bool {
-		if findings[i].Path != findings[j].Path {
-			return findings[i].Path < findings[j].Path
+	// slices.SortStableFunc is the same stable (path, check) order as
+	// sort.SliceStable without its reflection-based swaps, which dominate on
+	// a large --semantic run.
+	slices.SortStableFunc(findings, func(x, y LintFinding) int {
+		if c := strings.Compare(x.Path, y.Path); c != 0 {
+			return c
 		}
-		return findings[i].Check < findings[j].Check
+		return strings.Compare(x.Check, y.Check)
 	})
 	assignLintRuleIDs(findings)
 	return findings
 }
 
-// edgeExists reports whether either node links to the other. A missing-link
+// edgeExists reports whether either node links to the other, given each node's
+// link set (links[p] == linkedTargets(b, p, b.Nodes[p])). A missing-link
 // finding is about the PAIR being disconnected, so a link in either direction
 // clears it.
-func edgeExists(b *Bundle, a, z string) bool {
-	if n, ok := b.Nodes[a]; ok && linkedTargets(b, a, n)[z] {
-		return true
+func edgeExists(links map[string]map[string]bool, a, z string) bool {
+	return links[a][z] || links[z][a]
+}
+
+// nodeLinkSets returns linkedTargets for every concept node, keyed by path.
+// The pair check asks about each node many times, and a link scan costs about
+// the size of the body, so each body is scanned once per run, across CPUs.
+func nodeLinkSets(b *Bundle) map[string]map[string]bool {
+	paths := make([]string, 0, len(b.Nodes))
+	for p := range b.Nodes {
+		paths = append(paths, p)
 	}
-	if n, ok := b.Nodes[z]; ok && linkedTargets(b, z, n)[a] {
-		return true
+	sets := make([]map[string]bool, len(paths))
+	forEachIndex(len(paths), func(i int) {
+		sets[i] = linkedTargets(b, paths[i], b.Nodes[paths[i]])
+	})
+	out := make(map[string]map[string]bool, len(paths))
+	for i, p := range paths {
+		out[p] = sets[i]
 	}
-	return false
+	return out
 }
 
 // lintSimilarUnlinked reports node pairs scoring at or above threshold with no
@@ -137,9 +156,13 @@ func lintSimilarUnlinked(b *Bundle, idx SemanticIndex, threshold float64) []Lint
 		}
 	}
 
+	if len(best) == 0 {
+		return nil
+	}
+	links := nodeLinkSets(b)
 	var out []LintFinding
 	for p, score := range best {
-		if edgeExists(b, p.a, p.z) {
+		if edgeExists(links, p.a, p.z) {
 			continue
 		}
 		out = append(out, LintFinding{
@@ -149,7 +172,7 @@ func lintSimilarUnlinked(b *Bundle, idx SemanticIndex, threshold float64) []Lint
 				score, p.z),
 		})
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Message < out[j].Message })
+	slices.SortFunc(out, func(x, y LintFinding) int { return strings.Compare(x.Message, y.Message) })
 	return out
 }
 
