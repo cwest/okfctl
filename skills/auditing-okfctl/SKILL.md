@@ -85,11 +85,14 @@ isn't a bundle. Only the topmost root counts: a bundle's subdirectories are
 part of it.
 
 Then look in the MCP config for an entry that runs `okfctl mcp serve` with
-that bundle's path. A bundle with none is a finding.
+that bundle's absolute path as a whole value. A path that only shares a
+prefix (`/src/kb2` for `/src/kb`) doesn't count, and neither does a relative
+path, because it depends on the directory the client starts in. A bundle with
+no such entry is a finding.
 
 **Fix:** add an entry for it,
 `{"command": "okfctl", "args": ["mcp", "serve", "<bundle>"]}`, named for the
-bundle.
+bundle, with `<bundle>` as an absolute path.
 
 ## Check 2: okfctl's skills are installed and current
 
@@ -156,8 +159,11 @@ okfctl lint --strict=x --help
 after a group command prints the group's help and still exits 0. Read the
 `Usage:` line instead: it names the full command (`okfctl node list`) for a
 real one and only the group (`okfctl node [command]`) for an unknown one. For
-a flag, pass `--<flag>=x --help`: an unknown flag fails with
-`unknown flag: --<flag>`, and a known one doesn't.
+a flag, pass `--<flag>=x --help` and read stderr, not the exit code. An
+unknown flag prints `unknown flag: --<flag>`. A known flag may still exit 1
+when `x` isn't a valid value (`okfctl lint --strict=x --help` reports
+`invalid argument "x" for "--strict"`, because `--strict` is a boolean), and
+that error proves the flag exists.
 
 A word okfctl doesn't know may be a plugin: okfctl runs `okfctl-<name>` from
 your `PATH` for `okfctl <name>`. Check `okfctl plugin list` before calling it
@@ -184,7 +190,7 @@ bundles:
   /src/wiki  okf_version: 0.2 (declared in .okf)  mcp: no
 findings: 3
 F1 /src/wiki
-   problem: no okfctl MCP server serves this bundle
+   problem: no okfctl MCP server serves this bundle by its absolute path
    fix: add {"command": "okfctl", "args": ["mcp", "serve", "/src/wiki"]} to the agent's MCP config
 F2 agent/scripts/count-nodes.sh:4
    problem: touches bundle files without okfctl: find /src/team-kb -name '*.md' | wc -l

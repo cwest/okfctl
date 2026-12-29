@@ -122,6 +122,16 @@ if [ ${#roots[@]} -gt 0 ]; then
   )
 fi
 
+# config_values FILE prints each value in an MCP config on its own line: every
+# quoted string with its quotes removed, and every bare word between JSON, YAML,
+# or TOML punctuation. A bundle path matches only as a whole value. A relative
+# path depends on the client's working directory, so the audit can't resolve
+# it, and the bundle shows as unserved until the config names it absolutely.
+config_values() {
+  grep -oE "\"[^\"]*\"|'[^']*'|[^][[:space:]\"',{}=]+" "$1" 2>/dev/null |
+    sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
+}
+
 echo "bundles:"
 [ ${#bundles[@]} -gt 0 ] || echo "  (none found)"
 for b in "${bundles[@]+"${bundles[@]}"}"; do
@@ -131,11 +141,13 @@ for b in "${bundles[@]+"${bundles[@]}"}"; do
     mcp="no"
     for c in "${mcps[@]}"; do
       # A server for this bundle names okfctl, mcp serve, and the bundle path.
-      if grep -qF "$b" "$c" 2>/dev/null && grep -q 'okfctl' "$c" && grep -q 'serve' "$c"; then
+      # The path must be a whole value in the config, so /src/kb2 doesn't
+      # count as serving /src/kb.
+      if grep -qxF -e "$b" -e "$b/" <<< "$(config_values "$c")" && grep -q 'okfctl' "$c" && grep -q 'serve' "$c"; then
         mcp="yes"
       fi
     done
-    [ "$mcp" = "yes" ] || finding "$b" "no okfctl MCP server serves this bundle" \
+    [ "$mcp" = "yes" ] || finding "$b" "no okfctl MCP server serves this bundle by its absolute path" \
       "add {\"command\": \"okfctl\", \"args\": [\"mcp\", \"serve\", \"$b\"]} to the agent's MCP config"
   fi
   echo "  $b  okf_version: ${decl:-unknown}  mcp: $mcp"

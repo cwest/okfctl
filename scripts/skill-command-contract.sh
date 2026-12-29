@@ -391,6 +391,20 @@ workflow_audit() {
   assert_contains "$out" '`okfctl frobnicate` is not a command' "audit: fabricated command"
   # shellcheck disable=SC2016
   assert_contains "$out" '`--frobnicate` is not a flag of `okfctl lint`' "audit: unknown flag"
+
+  # A bundle path matches only as a whole config value: serving prefix/kb2
+  # does not serve prefix/kb, and a relative path is not resolved.
+  "$OKFCTL" bundle init "$w/prefix/kb" >/dev/null 2>&1 || fail "audit: bundle init prefix/kb"
+  "$OKFCTL" bundle init "$w/prefix/kb2" >/dev/null 2>&1 || fail "audit: bundle init prefix/kb2"
+  printf '{"mcpServers": {"kb2": {"command": "okfctl", "args": ["mcp", "serve", "%s"]}, "rel": {"command": "okfctl", "args": ["mcp", "serve", "prefix/kb"]}}}\n' "$w/prefix/kb2" > "$w/mcp-prefix.json"
+  set +e
+  out="$(cd "$w" && bash "$audit" --roots prefix --mcp-config mcp-prefix.json 2>&1)"
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || fail "audit: prefix env exited $rc, want 1: $out"
+  assert_contains "$out" "prefix/kb  okf_version: 0.3 (declared in index.md)  mcp: no" "audit: kb2 entry does not serve kb"
+  assert_contains "$out" "prefix/kb2  okf_version: 0.3 (declared in index.md)  mcp: yes" "audit: kb2 entry serves kb2"
+  assert_contains "$out" "findings: 1" "audit: prefix env finding count"
   rm -rf "$w"
   echo "  auditing-okfctl workflow OK"
 }

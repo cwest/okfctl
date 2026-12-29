@@ -86,12 +86,12 @@ one. The MCP server is read-only, so every write goes through the CLI.
 | Read one node | `okfctl node show <path> --bundle <dir>` (`--format json` for frontmatter) | `okf_node` |
 | Find nodes by word | `okfctl search <query> <dir>` | `okf_search` |
 | Find nodes by meaning | `okfctl-search index build <dir>`, then `okfctl-search --semantic "<query>" <dir>` | `okf_semantic_search` |
-| Find nodes similar to one node | `okfctl-search related <path> <dir>` | |
-| See what links to or near a node | `okfctl search --neighbors <path> <dir>` | `okf_search` with `neighbors` |
+| Find nodes similar to one node | `okfctl-search related <path>.md <dir>` (needs the `.md` suffix) | |
+| See what links to or near a node | `okfctl search --neighbors <path>.md <dir>` (needs the `.md` suffix) | `okf_search` with `neighbors` |
 | Get the whole link graph | `okfctl graph export <dir>` | `okf_graph` |
 | Create a node | `okfctl node new <path> --type <type> --bundle <dir>` | |
 | Edit a node's body or frontmatter | `okfctl node edit <path> --set <key>=<value> --bundle <dir>`, or `--body-file -` for the body | |
-| Add a link between nodes | read with `okfctl node show <path> --bundle <dir>`, then write the body back with `okfctl node edit <path> --body-file - --bundle <dir>` | |
+| Add a link between nodes | read the body from `okfctl node show <path> --format json --bundle <dir>` (`.data.body`), add the link, then write it back with `okfctl node edit <path> --body-file <file> --bundle <dir>` (see [Add a link](#add-a-link)) | |
 | Rename or move a node | `okfctl node mv <old> <new> --bundle <dir>` | |
 | Delete a node | `okfctl node rm <path> --bundle <dir>` | |
 | Record that someone checked a node | `okfctl node verify <path> --by <actor> --bundle <dir>` | |
@@ -111,6 +111,23 @@ one. The MCP server is read-only, so every write goes through the CLI.
 | Read or change okfctl's settings | `okfctl config list`, `okfctl config get <key>`, `okfctl config set <key> <value>` | |
 | Find or install okfctl plugins | `okfctl plugin list`, `okfctl plugin install <source>` | |
 | Set up shell completion | `okfctl completion zsh` | |
+
+### Add a link
+
+Read the body from the JSON envelope, not from text `node show`. Text output
+opens with `path:` and `type:` lines, and `node edit --body-file` stores all
+of its input as the body, so piping text `show` into `edit` writes those lines
+into the node.
+
+```sh
+okfctl node show wine/oak --format json --bundle kb | jq -j .data.body > body.md
+printf 'See [tannin](tannin.md).\n' >> body.md
+okfctl node edit wine/oak --body-file body.md --bundle kb
+```
+
+`node edit` keeps the frontmatter, sets `modified`, and logs the edit.
+
+### The other okfctl skills
 
 The other okfctl skills go deeper on their rows: `okf-authoring` on the `node`
 and `bundle` commands, `okf-curation-health` on `validate` and `lint`,
