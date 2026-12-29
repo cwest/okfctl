@@ -169,6 +169,14 @@ filters. For lexical or link-graph search with no index, use the main binary's
 Link the pair in either direction and `similar-unlinked` clears on the next lint.
 Lint reads links from the bundle itself (the index stores only vectors).
 
+By default lint shows each node's five best `similar-unlinked` pairs, not every
+pair. A pair stays when it's in the top five of either node. One more finding,
+`similar-unlinked-capped`, has no path and counts the pairs left out, so a
+capped run is not the whole list. Work the pairs it shows, link them, and lint
+again: the next-best pairs move up. `--max-similar-per-node` sets the number,
+and `0` shows every pair. Under `--since` the capped finding counts only the
+pairs left out on the changed nodes.
+
 ## Tune the thresholds
 
 The `--min-neighbor-score` default started at 0.30. It came down to 0.20 after a test of
@@ -197,6 +205,9 @@ two bands. Another model or corpus will want different numbers.
 6. Lint after an edit reads the old vectors until you rebuild. Only added or
    removed paths show up as drift.
 7. The text lines for semantic findings have no path. Pass `--json`.
+8. The default `similar-unlinked` list is capped at five pairs per node. A
+   `similar-unlinked-capped` finding means more pairs exist. Link what's
+   shown and lint again, or pass `--max-similar-per-node 0` to see them all.
 
 ## Verification Checklist
 
