@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-29
+
 ### Changed
 
 - `okfctl analyze` now takes about as long as `okfctl lint`. It computes each
@@ -20,24 +22,26 @@ tagged release, goreleaser generates the release notes from the commit log
   hold a marker word. The prose seam that lint, analyze, and `eval sample` all
   read replaces four of its regex passes with linear scanners and skips any
   pass whose trigger text is absent. On the 608-node knowledge bundle,
-  `analyze` dropped from a median 3.51 s to 0.38 s and `lint` from 0.88 s to
-  0.52 s. On a four-copy, 2,428-node bundle, `analyze` takes 2.3 s, about
-  what `lint` takes there, against 13 s or more before. `analyze`,
-  `analyze --format json`, `lint --format json`, and `eval sample` print the
-  same bytes as before on that bundle, the four-copy bundle, and every
-  fixture, at default and non-default thresholds. `scripts/scale-bundle.go`
-  writes the multi-copy bundle.
+  `analyze` dropped from a median 3.51 s on v0.21.0 to 0.38 s and `lint`
+  from 0.88 s to 0.52 s. On a four-copy, 2,428-node bundle, `analyze` takes
+  2.3 s, about what `lint` takes there, against 13 s or more before.
+  `analyze`, `analyze --format json`, `lint --format json`, and
+  `eval sample` print the same bytes as before on that bundle, the
+  four-copy bundle, and every fixture, at default and non-default
+  thresholds. `scripts/scale-bundle.go` writes the multi-copy bundle.
+  (#391)
 - `okfctl lint --semantic` now costs about what plain `lint` costs. The
   similar-unlinked check scanned both nodes' bodies for links once per
   candidate pair. It now scans each body once per run. Reading the semantic
   index ranks each node against every other across CPUs. Text output is
   buffered, and the semantic findings sort without reflection. On the
-  606-node knowledge bundle, `lint --semantic` dropped from a median 18 s
-  to 0.39 s (v0.21.0 took 49.8 s). On the four-copy, 2,424-node bundle it
-  takes 2.4 s, against about 12 minutes before (v0.21.0 took 33 minutes).
+  606-node knowledge bundle, `lint --semantic` takes a median 0.39 s. It
+  took 49.8 s on v0.21.0, and 18 s with only the `analyze` change above. On
+  the four-copy, 2,424-node bundle it takes 2.4 s, against 33 minutes on
+  v0.21.0 and about 12 minutes with only the `analyze` change.
   `lint --semantic` and `lint --semantic --format json` print the same
   bytes as before on both bundles and on every fixture. Plain `lint` is
-  unchanged.
+  unchanged. (#392)
 
 ## [0.21.0] - 2026-12-27
 
@@ -1632,7 +1636,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/cwest/okfctl/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/cwest/okfctl/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/cwest/okfctl/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/cwest/okfctl/compare/v0.19.0...v0.19.1
