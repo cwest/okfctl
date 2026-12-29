@@ -4,9 +4,9 @@ Install okfctl's plugin in an agent client and the agent learns to run okfctl
 the way these docs do. It renames a node with `node mv` and the links follow.
 It reads `lint --json` in place of scraping text. If `migrate` returns a
 judgment item, it stops there and doesn't make up a source. The plugin holds
-four skills. Each skill is one Markdown file telling an agent what command to
+six skills. Each skill is one Markdown file telling an agent what command to
 run, what output to look for, and which mistakes to avoid. This page lists the
-four, shows how a client installs them, and runs one of them on a bundle.
+six, shows how a client installs them, and runs one of them on a bundle.
 
 None of this comes from the
 [OKF v0.3 spec](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md).
@@ -15,14 +15,22 @@ about packaging instructions for an agent. Where it mentions a Skill at all, as
 one thing that can sit behind a computation's `resource`, it calls the choice
 "a packaging decision" and leaves it open. It does name `SKILL.md` among the
 files a bundle can hold. Readers skip any Markdown file with no `type`.
-These four skills and their packaging are okfctl's own. Each follows the
-[Agent Skills](https://agentskills.io/specification) format, and the four are
+These six skills and their packaging are okfctl's own. Each follows the
+[Agent Skills](https://agentskills.io/specification) format, and the six are
 packaged as one [Agent Plugins 1.0.0](https://agent-plugins.org) plugin.
 
-## The four skills
+## The six skills
 
 Each skill is a folder under `skills/` in the
-[okfctl repository](https://github.com/cwest/okfctl), holding one `SKILL.md`:
+[okfctl repository](https://github.com/cwest/okfctl), holding one `SKILL.md`.
+Two of them cover okfctl as a whole:
+
+| Skill | Use it when | What it does |
+|---|---|---|
+| `using-okfctl` | an agent is about to read or write any OKF bundle | States the rule (every bundle read and write goes through okfctl or its MCP tools, never `cat`, `grep`, `sed`, or a script) and maps each task to the command and MCP tool for it. It also covers setup: install, finding your bundles, one `okfctl mcp serve` per bundle, and checking the installed version. |
+| `auditing-okfctl` | you just installed or upgraded okfctl | Runs a read-only audit of an agent's setup. It lists the bundles and which ones have an MCP server, checks okfctl's skills are installed and match the release, and flags scripts and instructions that touch bundle files without okfctl or name an okfctl command or flag that's gone. Each finding names the file, the problem, and the fix. |
+
+The other four each cover one job:
 
 | Skill | Use it when | Commands it covers |
 |---|---|---|
@@ -31,30 +39,52 @@ Each skill is a folder under `skills/` in the
 | `okf-migrate-plan` | a bundle is on OKF v0.1 or v0.2 and you want v0.3 | `migrate` with `--plan`, `--generated-by`, `--resolve`, `--dry-run`, and `--apply` |
 | `okf-semantic-search` | you want the nodes that say the same thing and don't link each other | `okfctl-search index build`, `okfctl-search --semantic`, `okfctl-search related`, `lint --semantic` |
 
-Each `SKILL.md` opens with a worked run on a bundle of two or three nodes.
+Each task skill opens with a worked run on a bundle of two or three nodes.
 After that come a When to Use section, the commands one by one, Common
 Pitfalls, and a Verification Checklist the agent ticks off last. The skills
-send work to each other, too. `okf-authoring` points broken links at
+send work to each other, too. `using-okfctl` sends each deep task to the skill
+that covers it. `okf-authoring` points broken links at
 `okf-curation-health`, and the two of them point similarity at
 `okf-semantic-search`.
 
 At startup an agent reads only each skill's name and description. The Agent
 Skills format has clients read the rest of the file after a task matches. Tell
 yours to rename `tannin.md` to `tannins.md` and `okf-authoring` is the skill
-whose description matches.
+whose description matches. `using-okfctl` matches any bundle task, so an agent
+that has it loaded reaches for okfctl first even when no task skill does.
 
 CI runs the skills' commands. The doc test behind this page's examples also
 replays the command blocks in `skills/`, using okfctl compiled from that
 commit. Another job installs the latest release, checks each subcommand the
 skills name with `--help`, and runs the main job of each skill end to end.
+For `using-okfctl` and `auditing-okfctl` that job also checks every flag, and
+it runs the audit on a made-up agent setup. A Go test fails when okfctl gains a
+command or an MCP tool that `using-okfctl`'s task table has no row for.
 Rename a command or flag and forget the skills, and CI fails on the stale
 line.
+
+## Check your agent's setup
+
+Run `auditing-okfctl` after you install okfctl and after each upgrade. Its
+script sits next to the skill and only reads:
+
+```sh
+bash skills/auditing-okfctl/scripts/audit-okfctl.sh \
+  --roots ~/src --env ~/.agent/skills --env ~/.agent/AGENTS.md \
+  --mcp-config ~/.agent/mcp.json --skills-dir ~/.agent/skills
+```
+
+Swap in your agent's own paths. The script finds each bundle under `--roots`
+by a marker: a root `index.md` with frontmatter, or an `okf_version` that
+`okfctl bundle info` reports as declared. It doesn't use `validate` for this,
+because `validate` passes on an empty directory. It exits 1 when it has
+findings, so it can gate a setup script too.
 
 ## Install the skills in an agent client
 
 The repository root is the plugin. Its `plugin.json`, trimmed here to the keys
 this section uses, names the package, the Agent Plugins version it targets,
-and the four skills:
+and the six skills:
 
 ```json
 {
@@ -63,6 +93,8 @@ and the four skills:
   "extensions": {
     "dev.okfctl": {
       "skills": [
+        "using-okfctl",
+        "auditing-okfctl",
         "okf-authoring",
         "okf-curation-health",
         "okf-migrate-plan",
@@ -210,9 +242,10 @@ agent. okfctl's plugin doesn't load it.
 
 ## Next
 
-Each skill has a guide for people that goes deeper on the same ground:
+Each task skill has a guide for people that goes deeper on the same ground:
 
 - [Starting and authoring a bundle](authoring.md) for `okf-authoring`
 - [Curation health](curation-health.md) for `okf-curation-health`
 - [Migrating a bundle to OKF v0.3](migrating.md) for `okf-migrate-plan`
 - [Search](search.md) for `okf-semantic-search`
+- [MCP server](mcp.md) for the MCP tools `using-okfctl` maps tasks to

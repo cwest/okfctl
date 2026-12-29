@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "okfctl",
-  "description": "Skills that drive okfctl, a command-line tool for Open Knowledge Format (OKF) bundles. Use them to add and rename nodes with the links kept intact, to check a bundle with validate and lint, to bring v0.1 and v0.2 bundles up to OKF v0.3 with migrate, and to find look-alike nodes with okfctl-search. You'll need the okfctl binary.",
+  "description": "Skills that drive okfctl, a command-line tool for Open Knowledge Format (OKF) bundles. using-okfctl routes every bundle read and write through okfctl and its MCP tools, and auditing-okfctl checks an agent setup after each upgrade. The others add and rename nodes with the links kept intact, check a bundle with validate and lint, bring v0.1 and v0.2 bundles up to OKF v0.3 with migrate, and find look-alike nodes with okfctl-search. You'll need the okfctl binary.",
   "author": {
     "name": "Casey West",
     "email": "casey@geeknest.com",
@@ -21,6 +21,8 @@
   "extensions": {
     "dev.okfctl": {
       "skills": [
+        "using-okfctl",
+        "auditing-okfctl",
         "okf-authoring",
         "okf-curation-health",
         "okf-migrate-plan",
