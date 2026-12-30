@@ -75,10 +75,15 @@ bash skills/auditing-okfctl/scripts/audit-okfctl.sh \
 ```
 
 Swap in your agent's own paths. The script finds each bundle under `--roots`
-by a marker: a root `index.md` with frontmatter, or an `okf_version` that
-`okfctl bundle info` reports as declared. It doesn't use `validate` for this,
-because `validate` passes on an empty directory. It exits 1 when it has
-findings, so it can gate a setup script too.
+by the `okf_version` that `okfctl bundle info` reports as declared. A root
+`index.md` with frontmatter but no declared version is listed apart as a
+possible bundle, since a docs site looks the same, and gets no further
+checks. It doesn't use `validate` for this, because `validate` passes on an
+empty directory. `--exclude <dir>` (repeatable) skips test fixtures or copies
+of a bundle. A full agent home of tens of thousands of files takes seconds:
+the script skips caches, dependency trees, and logs, and asks okfctl about
+each command and flag once. It exits 1 when it has findings, so it can gate a
+setup script too.
 
 ## Install the skills in an agent client
 

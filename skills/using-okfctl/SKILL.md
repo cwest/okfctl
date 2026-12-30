@@ -188,11 +188,15 @@ Do these once per machine, then once per bundle.
 
 ## Is this directory a bundle?
 
-A directory is a bundle root when either is true:
+A directory is a bundle root when it declares an `okf_version`, which
+`okfctl bundle info` reports as `declared in index.md` or `declared in .okf`.
 
-- it has an `index.md` at its root with YAML frontmatter (OKF v0.3 §8.1), or
-- it declares an `okf_version`, which `okfctl bundle info` reports as
-  `declared in index.md` or `declared in .okf`.
+A directory whose root `index.md` has YAML frontmatter (OKF v0.3 §8.1) but
+declares no version is a *possible* bundle. The spec allows it, and §8.1 says
+a bundle SHOULD declare its version, but a static-site generator's docs
+folder looks exactly the same. Ask the person who owns it before you treat it
+as one. If it is a bundle, `okfctl migrate <dir> --plan <file>` and then
+`--apply` add the declaration.
 
 `okfctl validate` passing is NOT proof. A bundle-root `index.md` is optional
 (§3, §8), so validate passes on an empty directory and on almost any directory
@@ -212,13 +216,14 @@ reserved: 3
 okf_version: 0.3 (declared in index.md)
 ```
 
-Read the last line of `okfctl bundle info <dir>`. `declared in ...` is a
-positive marker. `undeclared` means look for the other marker: an `index.md`
-at the directory root whose first line is `---`. With neither, treat the
-directory as not a bundle and leave it alone. This check of a candidate's
-first line is the one place a plain read-only shell command touches bundle
-files, because okfctl has no "is this a bundle" command yet. Once you know a
-directory is a bundle, every other read goes through okfctl.
+Read the last line of `okfctl bundle info <dir>`. `declared in ...` means a
+bundle. `undeclared` means look for the other marker: an `index.md` at the
+directory root whose first line is `---`, which makes it a possible bundle.
+With neither, treat the directory as not a bundle and leave it alone. This
+check of a candidate's first line is the one place a plain read-only shell
+command touches bundle files, because okfctl has no "is this a bundle"
+command yet. Once you know a directory is a bundle, every other read goes
+through okfctl.
 
 Don't make a directory into a bundle to answer the question.
 `okfctl bundle init` on a directory that has an `index.md` or `log.md`

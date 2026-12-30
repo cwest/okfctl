@@ -23,9 +23,13 @@ tagged release, goreleaser generates the release notes from the commit log
   script next to it. It lists the bundles and which have an MCP server, checks
   okfctl's skills match the installed release, and flags scripts and
   instructions that touch bundle files without okfctl or name a command or
-  flag the installed okfctl doesn't have. CI runs every command and flag the
-  two skills name against the latest release, and a test fails when a new
-  command or MCP tool has no row in `using-okfctl`'s task table.
+  flag the installed okfctl doesn't have. A directory counts as a bundle only
+  when it declares `okf_version`; an undeclared `index.md` with frontmatter is
+  listed as a possible bundle, and `--exclude` skips a directory. The script
+  audits an agent home of tens of thousands of files in seconds. CI runs
+  every command and flag the two skills name against the latest release, and
+  a test fails when a new command or MCP tool has no row in `using-okfctl`'s
+  task table.
 
 ## [0.23.0] - 2026-12-29
 

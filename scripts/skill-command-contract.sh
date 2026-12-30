@@ -405,6 +405,76 @@ workflow_audit() {
   assert_contains "$out" "prefix/kb  okf_version: 0.3 (declared in index.md)  mcp: no" "audit: kb2 entry does not serve kb"
   assert_contains "$out" "prefix/kb2  okf_version: 0.3 (declared in index.md)  mcp: yes" "audit: kb2 entry serves kb2"
   assert_contains "$out" "findings: 1" "audit: prefix env finding count"
+
+  # An index.md with frontmatter but no okf_version (a static-site docs page)
+  # is only a possible bundle: listed apart, never given an MCP finding. A
+  # declared bundle beside it still is one. --exclude drops a directory from
+  # discovery and from the environment walk alike.
+  mkdir -p "$w/site/docs/guide" "$w/site/fixtures/kb" "$w/site-env/skip"
+  printf -- '---\ntitle: Guide\nsidebar_position: 2\n---\n\n# Guide\n' > "$w/site/docs/guide/index.md"
+  printf -- '---\nokf_version: "0.3"\n---\n\n# Fixture\n' > "$w/site/fixtures/kb/index.md"
+  printf '{"mcpServers": {}}\n' > "$w/mcp-empty.json"
+  # shellcheck disable=SC2016
+  printf 'Count with `find site/fixtures/kb -name \"*.md\" | wc -l`.\n' > "$w/site-env/skip/AGENTS.md"
+  set +e
+  out="$(cd "$w" && bash "$audit" --roots site --mcp-config mcp-empty.json 2>&1)"
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || fail "audit: possible-bundle env exited $rc, want 1: $out"
+  assert_contains "$out" "possible bundles (index.md has frontmatter, no okf_version declared; not audited):" "audit: possible tier listed"
+  assert_contains "$out" "  $w/site/docs/guide" "audit: frontmatter-only index.md is a possible bundle"
+  assert_contains "$out" "site/fixtures/kb  okf_version: 0.3 (declared in index.md)  mcp: no" "audit: declared bundle still found"
+  assert_contains "$out" "findings: 1" "audit: no MCP finding for a possible bundle"
+  case "$out" in *"site/docs/guide  okf_version"*) fail "audit: a possible bundle was listed as a bundle: $out" ;; esac
+  set +e
+  out="$(cd "$w" && bash "$audit" --roots site --exclude site/fixtures --env site-env --exclude site-env/skip --mcp-config mcp-empty.json 2>&1)"
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || fail "audit: --exclude env exited $rc, want 0: $out"
+  assert_contains "$out" "findings: 0" "audit: --exclude drops the bundle and the env file"
+  case "$out" in *site/fixtures*|*site-env/skip*) fail "audit: an --exclude directory was still audited: $out" ;; esac
+
+  # An unreadable directory under --roots or --env is one note at the end, not
+  # find's error text. Root reads everything, so this half needs a normal user.
+  if [ "$(id -u)" -ne 0 ]; then
+    mkdir -p "$w/locked-env/sealed" "$w/locked-roots/sealed"
+    chmod 000 "$w/locked-env/sealed" "$w/locked-roots/sealed"
+    set +e
+    out="$(cd "$w" && bash "$audit" --roots locked-roots --env locked-env 2>&1)"
+    rc=$?
+    set -e
+    chmod 755 "$w/locked-env/sealed" "$w/locked-roots/sealed"
+    [ "$rc" -eq 0 ] || fail "audit: unreadable-path env exited $rc, want 0: $out"
+    assert_contains "$out" "note: skipped 2 unreadable path(s), first: $w/locked-" "audit: unreadable paths become one note"
+    case "$out" in *"Permission denied"*|*"find:"*) fail "audit: find's error text leaked into the report: $out" ;; esac
+  fi
+
+  # Cost guard: okfctl is asked about each command and flag once, however many
+  # files name them. A wrapper counts the calls; 20 files and 200 files naming
+  # the same commands and flags must cost the same number of okfctl runs (the
+  # old per-line, per-flag spawning made 200 real files take over a minute).
+  local n calls20 calls200 real
+  real="$(command -v "$OKFCTL")"
+  printf '#!/usr/bin/env bash\necho x >> "%s"\nexec "%s" "$@"\n' "$w/calls" "$real" > "$w/okfctl-counting"
+  chmod +x "$w/okfctl-counting"
+  for n in 20 200; do
+    mkdir -p "$w/cost$n"
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      # shellcheck disable=SC2016
+      printf 'Run `okfctl lint --strict <dir>` and `okfctl node list --bundle <dir>`.\n\n```sh\nokfctl search --limit 5 oak <dir>\nokfctl frobnicate <dir>\n```\n' > "$w/cost$n/skill$i.md"
+      i=$((i + 1))
+    done
+    : > "$w/calls"
+    set +e
+    out="$(cd "$w" && OKFCTL="$w/okfctl-counting" bash "$audit" --env "cost$n" 2>&1)"
+    set -e
+    assert_contains "$out" "findings: $n" "audit: cost$n finds the fabricated command in every file"
+    if [ "$n" -eq 20 ]; then calls20="$(grep -c . "$w/calls")"; else calls200="$(grep -c . "$w/calls")"; fi
+  done
+  [ "$calls20" -eq "$calls200" ] || fail "audit: okfctl ran $calls20 times for 20 files but $calls200 for 200; a lookup is not cached"
+  echo "  audit cost: $calls200 okfctl runs for 200 files (same as 20)"
+
   rm -rf "$w"
   echo "  auditing-okfctl workflow OK"
 }

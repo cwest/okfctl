@@ -35,13 +35,22 @@ bash <skill-dir>/scripts/audit-okfctl.sh \
   --roots <dir-with-your-repos> \
   --env <agent-skills-dir> --env <agent-instructions-file> --env <agent-scripts-dir> \
   --mcp-config <agent-mcp-config-file> \
-  --skills-dir <where-okfctl-skills-are-installed>
+  --skills-dir <where-okfctl-skills-are-installed> \
+  --exclude <dir-to-skip>
 ```
 
 Every flag repeats. Pass what you have and leave out the rest; a check whose
 input is missing is skipped, not failed. The script exits 0 with no findings
 and 1 with any. Each check is also written out below, so you can run it by
 hand or adapt it to an environment the script doesn't fit.
+
+The script is meant to run over a whole agent home after every upgrade, so it
+stays fast on tens of thousands of files. It skips directories no agent reads
+instructions from (version control, `node_modules`, virtualenvs, package and
+build caches, `tmp`), files of 1 MiB or more, and `.log` and `.jsonl` files,
+which record what ran rather than say what to run. It asks okfctl about each
+command and flag once, however many files name it. A directory it can't read
+becomes one `note:` line at the end of the report.
 
 ## When to Use
 
@@ -66,10 +75,14 @@ in your client's docs:
 
 ## Check 1: which bundles exist, and which have an MCP server
 
-A directory is a bundle root when its root `index.md` has frontmatter
-(OKF v0.3 §8.1) or `okfctl bundle info` reports an `okf_version` it
-declares. `okfctl validate` can't tell you: it passes on an empty directory,
-because a bundle-root `index.md` is optional (§3, §8).
+A directory is a bundle root when `okfctl bundle info` reports an
+`okf_version` it declares, in its root `index.md` or a `.okf` file. A
+directory whose root `index.md` has frontmatter (OKF v0.3 §8.1) but declares
+no version is a *possible* bundle. The spec allows a bundle like that, but a
+static-site generator's docs folder looks the same, so list it apart and
+check nothing else about it. `okfctl validate` can't tell you either way: it
+passes on an empty directory, because a bundle-root `index.md` is optional
+(§3, §8).
 
 For each candidate directory:
 
@@ -79,16 +92,22 @@ head -n 1 <dir>/index.md
 ```
 
 The last line of `bundle info` reads `okf_version: 0.3 (declared in index.md)`
-or `(declared in .okf)` for a bundle that declares a version. Otherwise, a
-first line of `---` in the root `index.md` marks one. A directory with neither
-isn't a bundle. Only the topmost root counts: a bundle's subdirectories are
-part of it.
+or `(declared in .okf)` for a bundle. Otherwise, a first line of `---` in the
+root `index.md` marks a possible bundle. A directory with neither isn't a
+bundle. Only the topmost root counts: a bundle's subdirectories are part of
+it.
+
+A possible bundle that really is one should declare its version (§8.1
+recommends it), and `okfctl migrate <dir> --plan <file>` then `--apply` does
+that. Leave anything else out of the audit with `--exclude <dir>`, which the
+script also applies to test fixtures and copies of a bundle you don't want
+reported.
 
 Then look in the MCP config for an entry that runs `okfctl mcp serve` with
 that bundle's absolute path as a whole value. A path that only shares a
 prefix (`/src/kb2` for `/src/kb`) doesn't count, and neither does a relative
 path, because it depends on the directory the client starts in. A bundle with
-no such entry is a finding.
+no such entry is a finding. A possible bundle gets no MCP finding.
 
 **Fix:** add an entry for it,
 `{"command": "okfctl", "args": ["mcp", "serve", "<bundle>"]}`, named for the
@@ -188,6 +207,10 @@ okfctl: 0.23.0
 bundles:
   /src/team-kb  okf_version: 0.3 (declared in index.md)  mcp: yes
   /src/wiki  okf_version: 0.2 (declared in .okf)  mcp: no
+possible bundles (index.md has frontmatter, no okf_version declared; not audited):
+  /src/site/docs/guide
+  (a real bundle should declare okf_version, OKF v0.3 §8.1; anything else, skip with --exclude <dir>)
+note: skipped 1 unreadable path(s), first: /home/agent/private
 findings: 3
 F1 /src/wiki
    problem: no okfctl MCP server serves this bundle by its absolute path
@@ -208,6 +231,8 @@ the environment, unless they asked you to make the fixes.
 
 - Calling a directory a bundle because `okfctl validate` passed on it. That
   passes on an empty directory too.
+- Calling a directory a bundle because its `index.md` has frontmatter. Docs
+  sites do too. Without a declared `okf_version` it's only a possible bundle.
 - Running `okfctl bundle init` to "check" a directory. It overwrites
   `index.md` and `log.md`, so the root frontmatter and the change history are
   lost.
