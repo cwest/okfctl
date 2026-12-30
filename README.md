@@ -211,9 +211,13 @@ nodes, then `okfctl-search --semantic "query"`. Skip the build and
 ## Use as an agent plugin
 
 This repo is also an [Agent Plugins 1.0.0](https://agent-plugins.org) package.
-Any agent client that reads the format can install its four okfctl skills
-(`okf-authoring`, `okf-curation-health`, `okf-migrate-plan`, and
-`okf-semantic-search`) in one step from the root [`plugin.json`](plugin.json).
+Any agent client that reads the format can install its six okfctl skills in
+one step from the root [`plugin.json`](plugin.json). Two of them cover okfctl
+as a whole: `using-okfctl` tells an agent to do every bundle read and write
+through okfctl or its MCP tools, with a table from task to command, and
+`auditing-okfctl` checks an agent's setup after each okfctl upgrade. The other
+four (`okf-authoring`, `okf-curation-health`, `okf-migrate-plan`, and
+`okf-semantic-search`) go deep on one job each.
 Clients that read repo instructions pick up the same advice
 from [`AGENTS.md`](AGENTS.md).
 
@@ -231,7 +235,7 @@ brew install cwest/tap/okfctl
 The manifest has no version field. The release tag is the version, and
 `okfctl version` reports it.
 
-The [agent skills guide](docs/guides/agent-skills.md) lists the four, with an
+The [agent skills guide](docs/guides/agent-skills.md) lists the six, with an
 example of an agent using one to check a bundle.
 
 ### Connect an MCP client

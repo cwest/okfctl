@@ -14,17 +14,19 @@
 # limitations under the License.
 
 # skill-command-contract.sh — prove the SHIPPED skills work, not just the
-# manifest. It runs every command the four shipped skills document against the
+# manifest. It runs every command the shipped skills document against the
 # okfctl / okfctl-search binaries already on PATH (the CI job installs the
 # RELEASED binaries there, which is the whole point: a `go build` would hide a
 # packaging break). The manifest gate proves plugin.json is well-formed; this
 # proves an agent following the SKILLs gets working commands.
 #
-# Three parts, each described where it is defined below:
+# Four parts, each described where it is defined below:
 #   1. existence sweep  — every documented subcommand resolves (--help exits 0)
+#   1b. router sweep    — every command AND flag in using-okfctl and
+#                         auditing-okfctl resolves, inline code included
 #   2. workflow runs     — each skill's happy path, asserting output AND exit code
 #   3. --self-test       — the negative control: plant a bogus command, prove
-#                          the sweep goes RED (a job that cannot fail is
+#                          each sweep goes RED (a job that cannot fail is
 #                          decoration)
 #
 # Usage:
@@ -131,6 +133,101 @@ sweep_skills() {
       *) echo "  unresolved: $want (no Usage line names it)"; rc=1 ;;
     esac
   done < <(extract_commands "$skills_dir")
+  return "$rc"
+}
+
+# ---------------------------------------------------------------------------
+# 1b. Router-skill sweep: commands AND flags, fenced and inline code
+# ---------------------------------------------------------------------------
+# using-okfctl and auditing-okfctl teach okfctl as a whole: using-okfctl's task
+# table names every command in `inline code`, and both show flags. The sweep
+# above reads fenced blocks only and checks command names only, so these two
+# get a stricter one: every okfctl invocation in a fenced block (indented or
+# not) or an inline code span must name a real command, and every --flag on it
+# must be one the command accepts AND lists in its --help (okfctl keeps a
+# renamed or legacy flag working but hides it, and a skill must not teach a
+# name that's on its way out). This is the release-over-release guard: the job
+# runs the latest release, so a command or flag that release drops fails here.
+ROUTER_SKILLS=(using-okfctl auditing-okfctl)
+
+# extract_invocations FILE...: print "FILE:LINE<TAB>invocation" for every
+# okfctl or okfctl-search invocation in code. A code line is split on | && ;
+# and $( so a pipeline's okfctl stage is found; a "$ " prompt and leading
+# VAR=value assignments are dropped.
+extract_invocations() {
+  awk '
+    function emit(s,   n, i, seg, segs) {
+      n = split(s, segs, /\||&&|;|\$\(/)
+      for (i = 1; i <= n; i++) {
+        seg = segs[i]
+        sub(/^[[:space:]]*(\$[[:space:]]+)?/, "", seg)
+        while (seg ~ /^[A-Z_][A-Z0-9_]*=[^ ]* /) sub(/^[^ ]+ /, "", seg)
+        if (seg ~ /^okfctl(-search)?[[:space:]]/) print FILENAME ":" FNR "\t" seg
+      }
+    }
+    FNR == 1 { infence = 0 }
+    {
+      if ($0 ~ /^[[:space:]]*```/) { infence = !infence; next }
+      if (infence) { emit($0); next }
+      line = $0
+      while (match(line, /`[^`]+`/)) {
+        emit(substr(line, RSTART + 1, RLENGTH - 2))
+        line = substr(line, RSTART + RLENGTH)
+      }
+    }
+  ' "$@"
+}
+
+# sweep_router_skills SKILLS_DIR: 0 iff every invocation in the router skills
+# resolves, flags included; prints each one that doesn't.
+sweep_router_skills() {
+  local skills_dir="$1" rc=0 files=() s where inv bin prog w1 w2 path help tok flag ferr
+  local -a words cmdwords
+  for s in "${ROUTER_SKILLS[@]}"; do
+    [ -f "$skills_dir/$s/SKILL.md" ] || { echo "  missing: $skills_dir/$s/SKILL.md"; return 1; }
+    files+=("$skills_dir/$s/SKILL.md")
+  done
+  while IFS=$'\t' read -r where inv; do
+    read -ra words <<< "$inv"
+    bin="${words[0]}"
+    prog="$OKFCTL"; [ "$bin" = "okfctl-search" ] && prog="$OKFCTL_SEARCH"
+    w1="" w2=""
+    [[ "${words[1]:-}" =~ ^[a-z][a-z-]*$ ]] && w1="${words[1]}"
+    [ -n "$w1" ] && [[ "${words[2]:-}" =~ ^[a-z][a-z-]*$ ]] && w2="${words[2]}"
+    path="$bin"
+    if [ -n "$w1" ]; then
+      # Same Usage-line rule as sweep_skills: exit 0 alone proves nothing.
+      if ! help="$("$prog" "$w1" --help 2>&1)"; then
+        echo "  unresolved: $where: $bin $w1"; rc=1; continue
+      fi
+      case "$help" in
+        *"$bin $w1 [command]"*)
+          if [ -z "$w2" ]; then
+            path="$bin $w1"
+          elif help="$("$prog" "$w1" "$w2" --help 2>&1)" && [[ "$help" == *"$bin $w1 $w2"* ]]; then
+            path="$bin $w1 $w2"
+          else
+            echo "  unresolved: $where: $bin $w1 $w2"; rc=1; continue
+          fi ;;
+        *"$bin $w1"*) path="$bin $w1" ;;
+        *) echo "  unresolved: $where: $bin $w1 (no Usage line names it)"; rc=1; continue ;;
+      esac
+    fi
+    read -ra cmdwords <<< "${path#"$bin"}"
+    help="$("$prog" "${cmdwords[@]+"${cmdwords[@]}"}" --help 2>&1)"
+    for tok in "${words[@]}"; do
+      [[ "$tok" =~ ^--[a-z][a-z0-9-]*(=.*)?$ ]] || continue
+      flag="${tok%%=*}"
+      [ "$flag" = "--help" ] && continue
+      # An unknown flag fails to parse even with --help; a known one doesn't.
+      ferr="$("$prog" "${cmdwords[@]+"${cmdwords[@]}"}" "$flag=x" --help 2>&1 >/dev/null || true)"
+      if grep -q 'unknown flag' <<< "$ferr"; then
+        echo "  unknown flag: $where: $path $flag"; rc=1
+      elif ! grep -qE -- "(^|[[:space:],])$flag([[:space:]=[]|$)" <<< "$help"; then
+        echo "  hidden (deprecated or legacy) flag: $where: $path $flag"; rc=1
+      fi
+    done
+  done < <(extract_invocations "${files[@]}")
   return "$rc"
 }
 
@@ -242,6 +339,146 @@ run_workflows() {
   rm -rf "$w"
 }
 
+# workflow_audit REPO_ROOT: run auditing-okfctl's script on a made-up agent
+# environment against the installed release. Both controls: the clean
+# environment exits 0 with no findings, and the dirty one exits 1 with exactly
+# the planted findings (raw reads, a missing MCP server, a fabricated command,
+# an unknown flag). A non-bundle directory and an empty one must not be
+# reported as bundles, since validate passes on both.
+workflow_audit() {
+  local repo_root="$1" audit w out rc
+  audit="$repo_root/skills/auditing-okfctl/scripts/audit-okfctl.sh"
+  info "auditing-okfctl: audit-okfctl.sh on a clean and a dirty agent environment"
+  w="$(mktemp -d)"
+  "$OKFCTL" bundle init "$w/repos/kb" >/dev/null 2>&1 || fail "audit: bundle init"
+  "$OKFCTL" node new wine/oak --type Concept --title Oak --bundle "$w/repos/kb" >/dev/null 2>&1 || fail "audit: node new"
+  mkdir -p "$w/repos/wiki" "$w/repos/empty" "$w/repos/notes" "$w/clean" "$w/dirty"
+  printf 'okf_version: 0.2\n' > "$w/repos/wiki/.okf"
+  printf '# Notes\n' > "$w/repos/notes/README.md"
+  printf '{"mcpServers": {"kb": {"command": "okfctl", "args": ["mcp", "serve", "%s"]}}}\n' "$w/repos/kb" > "$w/mcp.json"
+  # shellcheck disable=SC2016  # literal Markdown — no expansion intended
+  printf 'Count nodes with `okfctl bundle info repos/kb`.\n\n```sh\nokfctl lint --strict repos/kb\n```\n' > "$w/clean/AGENTS.md"
+  # shellcheck disable=SC2016
+  printf 'Count nodes with `find repos/kb -name "*.md" | wc -l`.\n\n```sh\nokfctl frobnicate repos/kb\nokfctl lint --frobnicate repos/kb\n```\n' > "$w/dirty/AGENTS.md"
+  printf 'print(open("repos/kb/index.md").read())\n' > "$w/dirty/count.py"
+
+  set +e
+  out="$(cd "$w" && bash "$audit" --roots repos --env clean --mcp-config mcp.json 2>&1)"
+  rc=$?
+  set -e
+  case "$out" in *"findings: 1"*) : ;; *) fail "audit: clean env: want exactly the wiki MCP finding, got: $out" ;; esac
+  [ "$rc" -eq 1 ] || fail "audit: clean env with one finding exited $rc, want 1"
+  assert_contains "$out" "repos/kb  okf_version: 0.3 (declared in index.md)  mcp: yes" "audit: index.md bundle found, MCP seen"
+  assert_contains "$out" "repos/wiki  okf_version: 0.2 (declared in .okf)  mcp: no" "audit: .okf bundle found"
+  case "$out" in *repos/empty*|*repos/notes*) fail "audit: a directory with no bundle marker was reported as a bundle: $out" ;; esac
+
+  set +e
+  out="$(cd "$w" && bash "$audit" --env clean 2>&1)"
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || fail "audit: clean env (no roots) exited $rc, want 0: $out"
+  assert_contains "$out" "findings: 0" "audit: clean env has no findings"
+
+  set +e
+  out="$(cd "$w" && bash "$audit" --roots repos --env dirty 2>&1)"
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || fail "audit: dirty env exited $rc, want 1: $out"
+  assert_contains "$out" "findings: 4" "audit: dirty env finding count"
+  assert_contains "$out" "dirty/AGENTS.md:1" "audit: find | wc over a bundle"
+  assert_contains "$out" "dirty/count.py:1" "audit: open() of index.md"
+  # shellcheck disable=SC2016  # literal backticks in the expected output
+  assert_contains "$out" '`okfctl frobnicate` is not a command' "audit: fabricated command"
+  # shellcheck disable=SC2016
+  assert_contains "$out" '`--frobnicate` is not a flag of `okfctl lint`' "audit: unknown flag"
+
+  # A bundle path matches only as a whole config value: serving prefix/kb2
+  # does not serve prefix/kb, and a relative path is not resolved.
+  "$OKFCTL" bundle init "$w/prefix/kb" >/dev/null 2>&1 || fail "audit: bundle init prefix/kb"
+  "$OKFCTL" bundle init "$w/prefix/kb2" >/dev/null 2>&1 || fail "audit: bundle init prefix/kb2"
+  printf '{"mcpServers": {"kb2": {"command": "okfctl", "args": ["mcp", "serve", "%s"]}, "rel": {"command": "okfctl", "args": ["mcp", "serve", "prefix/kb"]}}}\n' "$w/prefix/kb2" > "$w/mcp-prefix.json"
+  set +e
+  out="$(cd "$w" && bash "$audit" --roots prefix --mcp-config mcp-prefix.json 2>&1)"
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || fail "audit: prefix env exited $rc, want 1: $out"
+  assert_contains "$out" "prefix/kb  okf_version: 0.3 (declared in index.md)  mcp: no" "audit: kb2 entry does not serve kb"
+  assert_contains "$out" "prefix/kb2  okf_version: 0.3 (declared in index.md)  mcp: yes" "audit: kb2 entry serves kb2"
+  assert_contains "$out" "findings: 1" "audit: prefix env finding count"
+
+  # An index.md with frontmatter but no okf_version (a static-site docs page)
+  # is only a possible bundle: listed apart, never given an MCP finding. A
+  # declared bundle beside it still is one. --exclude drops a directory from
+  # discovery and from the environment walk alike.
+  mkdir -p "$w/site/docs/guide" "$w/site/fixtures/kb" "$w/site-env/skip"
+  printf -- '---\ntitle: Guide\nsidebar_position: 2\n---\n\n# Guide\n' > "$w/site/docs/guide/index.md"
+  printf -- '---\nokf_version: "0.3"\n---\n\n# Fixture\n' > "$w/site/fixtures/kb/index.md"
+  printf '{"mcpServers": {}}\n' > "$w/mcp-empty.json"
+  # shellcheck disable=SC2016
+  printf 'Count with `find site/fixtures/kb -name \"*.md\" | wc -l`.\n' > "$w/site-env/skip/AGENTS.md"
+  set +e
+  out="$(cd "$w" && bash "$audit" --roots site --mcp-config mcp-empty.json 2>&1)"
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || fail "audit: possible-bundle env exited $rc, want 1: $out"
+  assert_contains "$out" "possible bundles (index.md has frontmatter, no okf_version declared; not audited):" "audit: possible tier listed"
+  assert_contains "$out" "  $w/site/docs/guide" "audit: frontmatter-only index.md is a possible bundle"
+  assert_contains "$out" "site/fixtures/kb  okf_version: 0.3 (declared in index.md)  mcp: no" "audit: declared bundle still found"
+  assert_contains "$out" "findings: 1" "audit: no MCP finding for a possible bundle"
+  case "$out" in *"site/docs/guide  okf_version"*) fail "audit: a possible bundle was listed as a bundle: $out" ;; esac
+  set +e
+  out="$(cd "$w" && bash "$audit" --roots site --exclude site/fixtures --env site-env --exclude site-env/skip --mcp-config mcp-empty.json 2>&1)"
+  rc=$?
+  set -e
+  [ "$rc" -eq 0 ] || fail "audit: --exclude env exited $rc, want 0: $out"
+  assert_contains "$out" "findings: 0" "audit: --exclude drops the bundle and the env file"
+  case "$out" in *site/fixtures*|*site-env/skip*) fail "audit: an --exclude directory was still audited: $out" ;; esac
+
+  # An unreadable directory under --roots or --env is one note at the end, not
+  # find's error text. Root reads everything, so this half needs a normal user.
+  if [ "$(id -u)" -ne 0 ]; then
+    mkdir -p "$w/locked-env/sealed" "$w/locked-roots/sealed"
+    chmod 000 "$w/locked-env/sealed" "$w/locked-roots/sealed"
+    set +e
+    out="$(cd "$w" && bash "$audit" --roots locked-roots --env locked-env 2>&1)"
+    rc=$?
+    set -e
+    chmod 755 "$w/locked-env/sealed" "$w/locked-roots/sealed"
+    [ "$rc" -eq 0 ] || fail "audit: unreadable-path env exited $rc, want 0: $out"
+    assert_contains "$out" "note: skipped 2 unreadable path(s), first: $w/locked-" "audit: unreadable paths become one note"
+    case "$out" in *"Permission denied"*|*"find:"*) fail "audit: find's error text leaked into the report: $out" ;; esac
+  fi
+
+  # Cost guard: okfctl is asked about each command and flag once, however many
+  # files name them. A wrapper counts the calls; 20 files and 200 files naming
+  # the same commands and flags must cost the same number of okfctl runs (the
+  # old per-line, per-flag spawning made 200 real files take over a minute).
+  local n calls20 calls200 real
+  real="$(command -v "$OKFCTL")"
+  printf '#!/usr/bin/env bash\necho x >> "%s"\nexec "%s" "$@"\n' "$w/calls" "$real" > "$w/okfctl-counting"
+  chmod +x "$w/okfctl-counting"
+  for n in 20 200; do
+    mkdir -p "$w/cost$n"
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      # shellcheck disable=SC2016
+      printf 'Run `okfctl lint --strict <dir>` and `okfctl node list --bundle <dir>`.\n\n```sh\nokfctl search --limit 5 oak <dir>\nokfctl frobnicate <dir>\n```\n' > "$w/cost$n/skill$i.md"
+      i=$((i + 1))
+    done
+    : > "$w/calls"
+    set +e
+    out="$(cd "$w" && OKFCTL="$w/okfctl-counting" bash "$audit" --env "cost$n" 2>&1)"
+    set -e
+    assert_contains "$out" "findings: $n" "audit: cost$n finds the fabricated command in every file"
+    if [ "$n" -eq 20 ]; then calls20="$(grep -c . "$w/calls")"; else calls200="$(grep -c . "$w/calls")"; fi
+  done
+  [ "$calls20" -eq "$calls200" ] || fail "audit: okfctl ran $calls20 times for 20 files but $calls200 for 200; a lookup is not cached"
+  echo "  audit cost: $calls200 okfctl runs for 200 files (same as 20)"
+
+  rm -rf "$w"
+  echo "  auditing-okfctl workflow OK"
+}
+
 # ---------------------------------------------------------------------------
 # 3. Self-test (negative control)
 # ---------------------------------------------------------------------------
@@ -271,6 +508,39 @@ self_test() {
 
   rm -rf "$scratch"
   echo "self-test OK: the sweep catches a bogus documented command"
+
+  router_self_test "$repo_root"
+}
+
+# router_self_test REPO_ROOT: the router sweep's negative control. The pristine
+# router skills sweep green; then each planted defect, one at a time, must turn
+# it red: a fabricated command in inline code (where using-okfctl's table
+# lives), a fabricated subcommand in a fenced block, an unknown flag, and a
+# hidden legacy flag (lint's --json, which --format json replaced).
+router_self_test() {
+  local repo_root="$1" scratch plant
+  scratch="$(mktemp -d)"
+  cp -R "$repo_root/skills" "$scratch/pristine"
+  if ! sweep_router_skills "$scratch/pristine"; then
+    rm -rf "$scratch"
+    fail "self-test: pristine router skills did not sweep green"
+  fi
+  # shellcheck disable=SC2016  # literal command text — no expansion intended
+  for plant in \
+    '| Fabricated task | `okfctl frobnicate <dir>` | |' \
+    $'```sh\n$ okfctl node frobnicate --bundle mykb\n```' \
+    '| Fabricated flag | `okfctl lint --frobnicate <dir>` | |' \
+    '| Legacy flag | `okfctl lint --json <dir>` | |'; do
+    rm -rf "$scratch/planted"
+    cp -R "$scratch/pristine" "$scratch/planted"
+    printf '\n%s\n' "$plant" >> "$scratch/planted/using-okfctl/SKILL.md"
+    if sweep_router_skills "$scratch/planted" >/dev/null 2>&1; then
+      rm -rf "$scratch"
+      fail "self-test: router sweep did NOT go red on: $plant"
+    fi
+  done
+  rm -rf "$scratch"
+  echo "self-test OK: the router sweep catches a fabricated command, subcommand, flag, and a hidden flag"
 }
 
 # ---------------------------------------------------------------------------
@@ -298,8 +568,16 @@ main() {
     fail "existence sweep found a documented command the shipped CLI does not have"
   fi
 
+  info "router sweep — every command and flag using-okfctl and auditing-okfctl name resolves"
+  if sweep_router_skills "$repo_root/skills"; then
+    echo "  router sweep OK"
+  else
+    fail "router sweep found a command or flag the shipped CLI does not have (or hides)"
+  fi
+
   info "workflow runs"
   run_workflows
+  workflow_audit "$repo_root"
 
   echo "ALL SKILL-COMMAND CONTRACT CHECKS PASSED"
 }

@@ -11,6 +11,26 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- Two new agent skills ship in `plugin.json`. `using-okfctl` tells an agent to
+  do every OKF bundle read and write through okfctl or its MCP tools, never
+  `cat`, `grep`, `sed`, or a script, and maps each task to its command and MCP
+  tool. It also covers setup (install, finding bundles, one `okfctl mcp serve`
+  per bundle, checking the installed version) and how to tell a bundle from
+  any other directory, since `validate` passes on an empty one.
+  `auditing-okfctl` is a read-only audit to run after each upgrade, with a
+  script next to it. It lists the bundles and which have an MCP server, checks
+  okfctl's skills match the installed release, and flags scripts and
+  instructions that touch bundle files without okfctl or name a command or
+  flag the installed okfctl doesn't have. A directory counts as a bundle only
+  when it declares `okf_version`; an undeclared `index.md` with frontmatter is
+  listed as a possible bundle, and `--exclude` skips a directory. The script
+  audits an agent home of tens of thousands of files in seconds. CI runs
+  every command and flag the two skills name against the latest release, and
+  a test fails when a new command or MCP tool has no row in `using-okfctl`'s
+  task table.
+
 ## [0.23.0] - 2026-12-29
 
 ### Changed
