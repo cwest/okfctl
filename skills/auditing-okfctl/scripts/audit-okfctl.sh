@@ -104,7 +104,7 @@ walk() {
   for n in "${PRUNE_NAMES[@]}"; do args+=(-name "$n" -o); done
   args+=(-path '*/pkg/mod')
   for x in "${excludes[@]+"${excludes[@]}"}"; do args+=(-o -path "$x"); done
-  find "$d" \( -type d \( "${args[@]}" \) ! -path "$d" -prune \) -o -type f -size -1024k -print 2>> "$errs"
+  LC_ALL=C find "$d" \( -type d \( "${args[@]}" \) ! -path "$d" -prune \) -o -type f -size -1024k -print 2>> "$errs"
 }
 
 # excluded PATH: true when PATH is an --exclude directory or under one.
@@ -182,7 +182,7 @@ if [ ${#roots[@]} -gt 0 ]; then
       r="${r%/}"
       xargs=()
       for x in "${excludes[@]+"${excludes[@]}"}"; do xargs+=(-o -path "$x"); done
-      find "$r" \( -type d \( -name node_modules -o -name '.?*' "${xargs[@]+"${xargs[@]}"}" \) ! -path "$r" -prune \) -o \
+      LC_ALL=C find "$r" \( -type d \( -name node_modules -o -name '.?*' "${xargs[@]+"${xargs[@]}"}" \) ! -path "$r" -prune \) -o \
         -type f \( -name index.md -o -name .okf \) -print 2>> "$errs"
     done | sed 's|/[^/]*$||' | sort -u
   )
@@ -491,7 +491,8 @@ fi
 # note, not a finding: it's outside what the agent can read too.
 if [ -s "$errs" ]; then
   nerr="$(grep -c . "$errs")"
-  first="$(head -n 1 "$errs" | sed -e 's/^[a-z]*: //' -e 's/: [^:]*$//')"
+  # LC_ALL=C makes GNU find quote a path in ASCII ('path' or `path'); drop the quotes.
+  first="$(head -n 1 "$errs" | sed -e 's/^[a-z]*: //' -e 's/: [^:]*$//' | tr -d "'\140")"
   echo "note: skipped $nerr unreadable path(s), first: $first"
 fi
 sort -u "$findings" -o "$findings"
