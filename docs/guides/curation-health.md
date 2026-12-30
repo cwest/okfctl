@@ -302,8 +302,9 @@ really did write notes in a directory called `build`, pass `--no-ignore`. okfctl
 then walks everything except dot directories. It doesn't read `.gitignore`, and
 there's no config file for this list.
 
-`node new`, `mv`, `rm`, `edit`, `refresh`, and `promote` take `--no-ignore` too,
-and use it for every walk they make, the index rebuild included. Without it,
+`node new`, `mv`, `rm`, `edit`, `refresh`, `promote`, and `adopt` take
+`--no-ignore` too, and use it for every walk they make, the index rebuild
+included. Without it,
 a node command still leaves alone an index entry for a skipped directory, such
 as `* [Build](build/) - Build tools.`, along with its description. It can't
 read `build/`, so it doesn't rewrite links inside it either. `node mv

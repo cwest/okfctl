@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.25.0] - 2026-12-30
+
 ### Added
 
 - `okfctl node adopt <path>...` turns existing Markdown files into concept
@@ -33,7 +35,7 @@ tagged release, goreleaser generates the release notes from the commit log
   envelope (`okfctl schema show node-adopt`). Each adopted file gets
   `modified` set and an `adopted <path>` line in `log.md`, and `index.md` is
   rebuilt once. The `okf-authoring` and `using-okfctl` skills gain a recipe
-  for turning an existing Markdown repo into a bundle.
+  for turning an existing Markdown repo into a bundle. (#407)
 
 ## [0.24.0] - 2026-12-29
 
@@ -1705,7 +1707,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.25.0...HEAD
+[0.25.0]: https://github.com/cwest/okfctl/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/cwest/okfctl/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/cwest/okfctl/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/cwest/okfctl/compare/v0.21.0...v0.22.0

@@ -163,7 +163,7 @@ To build and edit a bundle:
 | Command | What it does |
 | :-- | :-- |
 | [`bundle`](docs/commands/README.md#okfctl-bundle) | Create a bundle (`init`) and summarize one (`info`). |
-| [`node`](docs/commands/README.md#okfctl-node) | Work with one node at a time: `new`, `show`, `list`, `edit`, `mv`, `rm`, `refresh`, and `promote`. |
+| [`node`](docs/commands/README.md#okfctl-node) | Work with one node at a time: `new`, `show`, `list`, `edit`, `mv`, `rm`, `refresh`, `promote`, and `verify`. `adopt` turns existing Markdown files into nodes in place. |
 | [`index`](docs/commands/README.md#okfctl-index) | Rebuild (`build`) and check (`check`) the reserved `index.md`. |
 | [`log`](docs/commands/README.md#okfctl-log) | Add to (`append`) and print (`show`) the reserved `log.md` history. |
 
