@@ -129,16 +129,8 @@ func ApplyFieldSets(raw []byte, sets []FieldSet) ([]byte, error) {
 	if len(sets) == 0 {
 		return raw, nil
 	}
-	for _, s := range sets {
-		if strings.TrimSpace(s.Key) == "" || strings.ContainsAny(s.Key, " \t\r\n:") {
-			return nil, fmt.Errorf("--set %q: the key must be a plain frontmatter key name", s.Key)
-		}
-		if why, ok := fieldSetRefused[s.Key]; ok {
-			return nil, fmt.Errorf("--set %s: refused: %s", s.Key, why)
-		}
-		if len(s.Values) > 1 && !listKeys[s.Key] && s.Key != "sources" {
-			return nil, fmt.Errorf("--set %s given %d times; only tags, aliases, and sources take more than one value", s.Key, len(s.Values))
-		}
+	if err := checkFieldSets(sets); err != nil {
+		return nil, err
 	}
 	var refuse error
 	out, err := editFrontmatter(raw, func(root *yaml.Node) {
@@ -156,6 +148,24 @@ func ApplyFieldSets(raw []byte, sets []FieldSet) ([]byte, error) {
 		return nil, errFrontmatterNotMapping
 	}
 	return out, err
+}
+
+// checkFieldSets refuses a FieldSet ApplyFieldSets never writes, before any
+// file is read: a key that is not a plain name, a key in fieldSetRefused, and
+// a single-value key given more than once.
+func checkFieldSets(sets []FieldSet) error {
+	for _, s := range sets {
+		if strings.TrimSpace(s.Key) == "" || strings.ContainsAny(s.Key, " \t\r\n:") {
+			return fmt.Errorf("--set %q: the key must be a plain frontmatter key name", s.Key)
+		}
+		if why, ok := fieldSetRefused[s.Key]; ok {
+			return fmt.Errorf("--set %s: refused: %s", s.Key, why)
+		}
+		if len(s.Values) > 1 && !listKeys[s.Key] && s.Key != "sources" {
+			return fmt.Errorf("--set %s given %d times; only tags, aliases, and sources take more than one value", s.Key, len(s.Values))
+		}
+	}
+	return nil
 }
 
 // applyFieldSet writes one FieldSet into a frontmatter mapping node.
@@ -282,13 +292,9 @@ func ApplySources(raw []byte, entries []SourceEntry) ([]byte, error) {
 	if len(entries) == 0 {
 		return raw, nil
 	}
-	seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
-	for i, e := range entries {
-		item, err := sourceEntryNode(e)
-		if err != nil {
-			return nil, fmt.Errorf("--source #%d: %w", i+1, err)
-		}
-		seq.Content = append(seq.Content, item)
+	seq, err := sourceEntriesSequence(entries)
+	if err != nil {
+		return nil, err
 	}
 	var refuse error
 	out, err := editFrontmatter(raw, func(root *yaml.Node) {
@@ -305,6 +311,20 @@ func ApplySources(raw []byte, entries []SourceEntry) ([]byte, error) {
 		return nil, errFrontmatterNotMapping
 	}
 	return out, err
+}
+
+// sourceEntriesSequence builds the `sources` list node for entries, one
+// mapping per entry (§5.1).
+func sourceEntriesSequence(entries []SourceEntry) (*yaml.Node, error) {
+	seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq"}
+	for i, e := range entries {
+		item, err := sourceEntryNode(e)
+		if err != nil {
+			return nil, fmt.Errorf("--source #%d: %w", i+1, err)
+		}
+		seq.Content = append(seq.Content, item)
+	}
+	return seq, nil
 }
 
 // resourceScalar writes a sources resource: plain for a bundle path that

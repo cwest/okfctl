@@ -80,6 +80,7 @@ one. The MCP server is read-only, so every write goes through the CLI.
 | Count nodes, see the declared OKF version | `okfctl bundle info <dir>` | `okf_stats` |
 | Start a new bundle in an empty directory | `okfctl bundle init <dir>` | |
 | Turn a plain Markdown tree into a bundle | `okfctl bundle import <src> <dest> --write` | |
+| Turn existing Markdown files into nodes in place | `okfctl node adopt <path>... --set type=<type> --bundle <dir>` (`--dry-run` first; see [Turn an existing Markdown repo into a bundle](#turn-an-existing-markdown-repo-into-a-bundle)) | |
 | Save a name for a remote bundle's git URL | `okfctl registry add <name> <git-url>`, `okfctl registry list`, `okfctl registry show <name>`, `okfctl registry remove <name>` | |
 | Clone a remote bundle, or update your copy | `okfctl connect <name> <dir>` | |
 | List every node with its type | `okfctl node list --bundle <dir>` | `okf_graph` |
@@ -126,6 +127,30 @@ okfctl node edit wine/oak --body-file body.md --bundle kb
 ```
 
 `node edit` keeps the frontmatter, sets `modified`, and logs the edit.
+
+### Turn an existing Markdown repo into a bundle
+
+When a repository of notes should become a bundle where it stands, don't
+write a script that moves comments or prepends frontmatter. `okfctl node
+adopt` does it, keeps each body byte for byte, sets `modified`, logs each
+file, and rebuilds the index. It takes a file with no frontmatter (it writes
+a new block) and a file that opens with an HTML comment and then a `---` YAML
+block (it moves the block to line 1 and the comment under it). okfctl reads
+the second shape as having no frontmatter until it is adopted, because OKF
+v0.3 §4 says a concept file starts with a line that is exactly `---`.
+
+```sh
+okfctl validate repo                         # lists each file that isn't a concept yet
+okfctl node adopt speaking/venues/kcd-texas speaking/venues/pycon-us --set type=venue --bundle repo --dry-run
+okfctl node adopt speaking/venues/kcd-texas speaking/venues/pycon-us --set type=venue --bundle repo
+okfctl validate repo
+```
+
+Name the files of one type in one call, `--dry-run` first. Every file has to
+come out with a non-empty `type`. adopt checks every file before it writes
+any, and a refusal (YAML that doesn't parse, text between the comment and the
+`---`) lists each problem and writes nothing: fix those files in an editor and
+run it again. `okf-authoring` has the full recipe.
 
 ### The other okfctl skills
 
@@ -262,6 +287,9 @@ take the shape from `okfctl schema show <command>`, never from an example.
 - Appending to `log.md` with `>>`. Use `okfctl log append --message "<text>"`.
 - Writing a link by hand, then renaming the target with `mv`. The link breaks.
   `okfctl node mv` rewrites it.
+- Moving a leading HTML comment below the YAML, or prepending a `---` block,
+  with `sed` or a script to make files into nodes. `okfctl node adopt` does
+  both and keeps the body byte for byte.
 - Calling a write through the MCP server. Its tools are read-only by design;
   writes go through the CLI.
 - Taking `validate` exit 0 to mean "this is a bundle." See the discovery rule.

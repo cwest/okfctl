@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://okfctl.dev/schemas/v1/node-adopt.schema.json",
+  "title": "okfctl node adopt --format json",
+  "description": "The files node adopt rewrote, or would rewrite, into concepts: each file's shape, its action, and on --dry-run its unified diff. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "okfctl": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "type": "string",
+              "const": "okfctl.dev/v1"
+            },
+            "command": {
+              "type": "string",
+              "const": "node adopt"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "schema",
+            "command",
+            "version"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "const": "ok"
+        },
+        "data": {
+          "$ref": "#/$defs/AdoptResult"
+        }
+      },
+      "required": [
+        "okfctl",
+        "status",
+        "data"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "okfctl": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "type": "string",
+              "const": "okfctl.dev/v1"
+            },
+            "command": {
+              "type": "string",
+              "const": "node adopt"
+            },
+            "version": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "schema",
+            "command",
+            "version"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "const": "error"
+        },
+        "error": {
+          "$ref": "#/$defs/Error"
+        }
+      },
+      "required": [
+        "okfctl",
+        "status",
+        "error"
+      ]
+    }
+  ],
+  "$defs": {
+    "AdoptNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "diff": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "shape",
+        "action"
+      ]
+    },
+    "AdoptResult": {
+      "type": "object",
+      "properties": {
+        "written": {
+          "type": "boolean"
+        },
+        "adopted": {
+          "type": "integer"
+        },
+        "nodes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/AdoptNode"
+          }
+        }
+      },
+      "required": [
+        "written",
+        "adopted",
+        "nodes"
+      ]
+    },
+    "Error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "A registered error code. A later release can add codes, so treat one you don't know as a failure. Registered codes: bundle_not_found, bundle_unreadable, confirmation_required, dest_inside_source, dest_not_empty, git_failed, internal, invalid_git_ref, node_not_found, not_a_bundle, not_a_git_repo, path_outside_bundle, semantic_index_mismatch, semantic_index_missing, semantic_index_unreadable, source_not_found, unknown_check, unknown_field, unknown_format, usage.",
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ]
+    }
+  }
+}

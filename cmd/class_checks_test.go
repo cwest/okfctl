@@ -64,6 +64,7 @@ var commandClasses = map[string]string{
 	"log show":          classReads,
 	"mcp serve":         "a stdio server that runs until its input closes; okf_graph, okf_lint, okf_node, and okf_search answer what graph export, lint, node show, and search print, which readerRuns covers, while okf_stats and okf_semantic_search return okfctl-api /api/v1 envelopes that no check here runs",
 	"migrate":           classWrites,
+	"node adopt":        classWrites,
 	"node edit":         classWrites,
 	"node list":         classReads,
 	"node mv":           classWrites,
@@ -104,6 +105,7 @@ var writerRuns = [][]string{
 	{"node", "verify", "ünïcode/zêta", "--by", "human:zoë", "--bundle", "{kb}"},
 	{"node", "new", "küche/kaiserschmarrn", "--type", "Rezept", "--title", "Kaiserschmarrn", "--bundle", "{kb}"},
 	{"node", "rm", "küche/kaiserschmarrn", "--bundle", "{kb}"},
+	{"node", "adopt", "ünïcode/nötiz", "--set", "type=Notiz", "--bundle", "{kb}"},
 	{"log", "append", "{kb}", "--message", "añadido über café 🍷"},
 	{"migrate", "{kb}", "--plan", "{w}/plan.json", "--generated-by", "human:zoë"},
 	{"migrate", "{kb}", "--apply", "--plan", "{w}/plan.json"},
@@ -174,6 +176,7 @@ func classBundleFiles() map[string]string {
 		"wine/red/epsil.md":   doc("Epsilon", "Acidity", "Epsilon mentions Tannin and ai slop."),
 		"templates/rezept.md": "---\ntype: Type Template\ntitle: Rezept\ntarget_type: Rezept\nrequired_fields: [summary]\nbody_sections: [Zutaten]\n---\n\n# Rezept\n",
 		"küche/strudel.md":    "---\ntype: Rezept\ntitle: Strudel\n---\n\n# Strudel\n",
+		"ünïcode/nötiz.md":    "<!-- nötiz -->\n# Nötiz 🍷\n\nNo frontmatter yet.\n",
 	}
 }
 

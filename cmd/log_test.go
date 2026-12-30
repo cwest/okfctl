@@ -28,7 +28,7 @@ func TestLogAppendHelp_NamesEveryNodeCommandThatLogs(t *testing.T) {
 		t.Fatal(err)
 	}
 	flat := strings.Join(strings.Fields(out), " ")
-	want := "Seven node commands (new, mv, rm, edit, refresh, promote, verify) write their own line."
+	want := "Eight node commands (new, mv, rm, edit, adopt, refresh, promote, verify) write their own line."
 	if !strings.Contains(flat, want) {
 		t.Errorf("log append --help does not name every logging node command; want %q in:\n%s", want, out)
 	}

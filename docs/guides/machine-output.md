@@ -1,9 +1,9 @@
 # Machine-readable output: `--format json`
 
 Scripts, CI jobs, and agents should read okfctl's results as JSON, not scrape
-the report printed for people. Seven commands return a result you can ask for
+the report printed for people. Eight commands return a result you can ask for
 as JSON: `analyze`, `lint`, `search`, `eval transparency`, `node show`,
-`node verify`, and `bundle import`. Give any of them `--format json` and it prints one JSON
+`node verify`, `node adopt`, and `bundle import`. Give any of them `--format json` and it prints one JSON
 document on stdout, in the same shape every time, whether the command worked
 or failed.
 
@@ -43,7 +43,8 @@ The examples use the `mykb` bundle from the
   matching nodes. For `analyze` it's the whole report as one object. For
   `node show` it's one node's path, type, frontmatter, and body. For
   `node verify` it's the event written (or planned) and what happened to each
-  node. For `bundle import` it's the import report as one object (see the
+  node. For `node adopt` it's each file named, with the shape it was in, what
+  happened to it, and on `--dry-run` its diff. For `bundle import` it's the import report as one object (see the
   [import guide](importing.md)).
 
 Read `status` first, then `data`. A script that only wants the findings can
@@ -301,6 +302,7 @@ eval sample        export    array of NodeEvalScaffold
 eval transparency  envelope  array of EvalFinding
 graph export       export    object: Graph
 lint               envelope  array of LintFinding
+node adopt         envelope  object: AdoptResult
 node show          envelope  object: Node
 node verify        envelope  object: VerifyResult
 search             envelope  array of SearchResult; with --neighbors, array of NeighborResult

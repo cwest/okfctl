@@ -116,6 +116,12 @@ func outputSchemas() []outputSchema {
 			legacy:   []reflect.Type{reflect.TypeFor[[]okf.LintFinding]()},
 		},
 		{
+			command:  "node adopt",
+			kind:     kindEnvelope,
+			summary:  "The files node adopt rewrote, or would rewrite, into concepts: each file's shape, its action, and on --dry-run its unified diff.",
+			payloads: []payload{{typ: reflect.TypeFor[okf.AdoptResult]()}},
+		},
+		{
 			command:  "node show",
 			kind:     kindEnvelope,
 			summary:  "One concept node: its bundle-relative path, its type, every frontmatter key, and its Markdown body.",
