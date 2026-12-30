@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.24.0] - 2026-12-29
+
 ### Added
 
 - Two new agent skills ship in `plugin.json`. `using-okfctl` tells an agent to
@@ -29,7 +31,7 @@ tagged release, goreleaser generates the release notes from the commit log
   audits an agent home of tens of thousands of files in seconds. CI runs
   every command and flag the two skills name against the latest release, and
   a test fails when a new command or MCP tool has no row in `using-okfctl`'s
-  task table.
+  task table. (#403)
 
 ## [0.23.0] - 2026-12-29
 
@@ -1679,7 +1681,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.23.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.24.0...HEAD
+[0.24.0]: https://github.com/cwest/okfctl/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/cwest/okfctl/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/cwest/okfctl/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/cwest/okfctl/compare/v0.20.0...v0.21.0
