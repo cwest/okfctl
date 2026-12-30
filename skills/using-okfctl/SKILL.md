@@ -6,7 +6,7 @@ author: okfctl
 license: Apache-2.0
 metadata:
   okfctl:
-    version: "0.23.0"
+    version: "0.24.0"
   hermes:
     tags: [okfctl, okf, router, onboarding, mcp, knowledge-graph]
     related_skills: [auditing-okfctl, okf-authoring, okf-curation-health, okf-migrate-plan, okf-semantic-search]
@@ -181,7 +181,7 @@ Do these once per machine, then once per bundle.
    skills. An Agent Plugins client installs all six from
    https://github.com/cwest/okfctl (the root `plugin.json`). Any other client
    can copy the `skills/<name>/` folders from the release tag that matches
-   your installed okfctl, such as `v0.23.0`.
+   your installed okfctl, such as `v0.24.0`.
 
 6. Run the `auditing-okfctl` skill. It reports anything in your environment
    that still reads bundles by hand.
@@ -231,7 +231,7 @@ overwrites both, and the root frontmatter and the change history are gone.
 
 ## Version awareness
 
-This skill documents okfctl 0.23.0 (the `metadata.okfctl.version` key above).
+This skill documents okfctl 0.24.0 (the `metadata.okfctl.version` key above).
 Commands and flags change from release to release, so trust the binary over
 this file and over memory:
 
