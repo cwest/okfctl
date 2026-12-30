@@ -23,6 +23,9 @@
       "$ref": "#/$defs/lint"
     },
     {
+      "$ref": "#/$defs/node-adopt"
+    },
+    {
       "$ref": "#/$defs/node-show"
     },
     {
@@ -46,6 +49,53 @@
       "required": [
         "claim",
         "expected_grounding"
+      ]
+    },
+    "AdoptNode": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "shape": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "diff": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "shape",
+        "action"
+      ]
+    },
+    "AdoptResult": {
+      "type": "object",
+      "properties": {
+        "written": {
+          "type": "boolean"
+        },
+        "adopted": {
+          "type": "integer"
+        },
+        "nodes": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/AdoptNode"
+          }
+        }
+      },
+      "required": [
+        "written",
+        "adopted",
+        "nodes"
       ]
     },
     "AgingNode": {
@@ -1621,6 +1671,88 @@
                 "command": {
                   "type": "string",
                   "const": "lint"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "command",
+                "version"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "const": "error"
+            },
+            "error": {
+              "$ref": "#/$defs/Error"
+            }
+          },
+          "required": [
+            "okfctl",
+            "status",
+            "error"
+          ]
+        }
+      ]
+    },
+    "node-adopt": {
+      "title": "okfctl node adopt --format json",
+      "description": "The files node adopt rewrote, or would rewrite, into concepts: each file's shape, its action, and on --dry-run its unified diff. The okfctl.dev/v1 envelope: status ok carries data, status error carries error. Ignore members you don't know.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "okfctl": {
+              "type": "object",
+              "properties": {
+                "schema": {
+                  "type": "string",
+                  "const": "okfctl.dev/v1"
+                },
+                "command": {
+                  "type": "string",
+                  "const": "node adopt"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "schema",
+                "command",
+                "version"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "const": "ok"
+            },
+            "data": {
+              "$ref": "#/$defs/AdoptResult"
+            }
+          },
+          "required": [
+            "okfctl",
+            "status",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "okfctl": {
+              "type": "object",
+              "properties": {
+                "schema": {
+                  "type": "string",
+                  "const": "okfctl.dev/v1"
+                },
+                "command": {
+                  "type": "string",
+                  "const": "node adopt"
                 },
                 "version": {
                   "type": "string"

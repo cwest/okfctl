@@ -1,6 +1,6 @@
 ---
 name: okf-authoring
-description: Use when creating or changing nodes in an OKF bundle with okfctl. Covers bundle init, node new/show/list/mv/rm/promote, type templates, and the reserved index.md and log.md files.
+description: Use when creating or changing nodes in an OKF bundle with okfctl. Covers bundle init, node new/show/list/mv/rm/promote/adopt, turning an existing Markdown repo into a bundle in place, type templates, and the reserved index.md and log.md files.
 version: 2.0.0
 author: okfctl
 license: Apache-2.0
@@ -47,6 +47,8 @@ All you need for any command on this page is the `okfctl` binary. Install it wit
 
 - You want to start a bundle.
 - You need to add, edit, rename, or delete some nodes.
+- You have a folder or repository of Markdown files to make into a bundle
+  without moving them.
 - You want new nodes of one type to start from a team template.
 - You want the reserved `index.md` and `log.md` to stay current.
 
@@ -211,6 +213,77 @@ frontmatter, appends to `log.md`, and doesn't touch the root index.
 directory name). Finish with `lint --strict` and check that there are no
 `broken-link` findings.
 
+## Turn an existing Markdown repo into a bundle
+
+A repository of notes is already a bundle on disk. What it lacks is the
+frontmatter that makes each file a concept. `node adopt` adds it in place, so
+nothing moves and git history stays with each file. Use it instead of `sed`
+or a script: it keeps the body byte for byte, stamps `modified`, logs each
+file, and rebuilds the index.
+
+It takes the two shapes a hand-kept repo tends to have. A file with no
+frontmatter gets a new block holding the `--set` fields. A file that opens
+with an HTML comment and then a `---` YAML block isn't a concept (§4: the file
+MUST start with a line that is exactly `---`), and okfctl doesn't read it as
+one. adopt moves the YAML block, bytes unchanged, to line 1 and puts the
+comment right under it as the start of the body:
+
+<!-- transcript: setup
+$ okfctl bundle init writing
+$ printf -- '<!-- authoring notes -->\n---\ntitle: Launch post\nstatus: published\n---\n\nWe shipped.\n' > writing/launch.md
+$ printf '# KCD Texas\n\nOne day of talks.\n' > writing/kcd.md
+-->
+```text
+$ okfctl node adopt launch --set type=post --set publication_status=published --set status= --bundle writing --dry-run
+--- a/launch.md
++++ b/launch.md
+@@ -1,7 +1,10 @@
+-<!-- authoring notes -->
+ ---
+ title: Launch post
+-status: published
++type: post
++publication_status: published
++modified: <TIMESTAMP>
+ ---
++
++<!-- authoring notes -->
+
+ We shipped.
+1 file(s) would be adopted (dry run; nothing written)
+$ okfctl node adopt launch --set type=post --set publication_status=published --set status= --bundle writing
+adopted launch.md (comment-first)
+1 file(s) adopted
+$ okfctl node adopt kcd --set type=venue --bundle writing
+adopted kcd.md (no-frontmatter)
+1 file(s) adopted
+$ okfctl validate writing
+OK: bundle conforms to OKF v0.3
+```
+
+The steps for a whole repository:
+
+1. `okfctl validate <dir>` lists every `.md` file that isn't a concept yet.
+   Decide which ones are notes. A README, a plan, or a test fixture can stay
+   a plain file; the spec allows that.
+2. Run `node adopt` once per type with the files of that type, all in one
+   call, `--dry-run` first. Every file needs a non-empty `type`. `--set`
+   works as it does on `node edit`, so one call can also rename a key
+   (`--set new=value --set old=`).
+3. adopt checks every file before it writes any. YAML after the comment that
+   doesn't parse, text between the comment and the `---`, a `---` right
+   after the comment that opens no closed YAML mapping (a horizontal rule,
+   an unclosed `---`, an empty block), or a file that
+   would fail `validate` makes it list each problem and write nothing. Fix
+   those files in your editor and run it again.
+4. Declare the version with `okfctl migrate` (see `okf-migrate-plan`), then
+   `okfctl index build <dir>`, `okfctl validate <dir>`, and
+   `okfctl lint --strict <dir>`.
+
+`--all` adopts every `.md` file that isn't a concept, which in a mixed repo
+usually takes in files that aren't notes. A file that is already a concept
+keeps its shape; `--set` changes it exactly as `node edit` would.
+
 ## Keep index.md and log.md current
 
 Files added by hand, outside okfctl, make the index stale:
@@ -265,7 +338,7 @@ commands log their own changes. Use `log append` for edits you made by hand.
 - [ ] `okfctl bundle info <dir>` shows the node and reserved counts you wanted
 - [ ] New nodes appear in `okfctl node list --bundle <dir>`
 - [ ] Templated nodes printed `(from <Type> template)` when created
-- [ ] Each `node mv`, `node rm`, and `node promote` was run with `--dry-run`
-      first
+- [ ] Each `node mv`, `node rm`, `node promote`, and `node adopt` was run with
+      `--dry-run` first
 - [ ] `okfctl index check <dir>` exits 0
 - [ ] Hand edits are recorded with `okfctl log append`

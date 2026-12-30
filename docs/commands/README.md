@@ -735,7 +735,7 @@ Add a line to today's entry in log.md
 
 append adds `--message` as one line under today's date in the log.md at the root of dir (the current directory by default), and writes today's date heading first if the log doesn't have one, because dates run newest first. No log.md? append creates it. In the example, `<DATE>` stands for today's date. Today is your local date, or the UTC date of SOURCE_DATE_EPOCH when it is set.
 
-You need it only for changes made outside okfctl. Seven node commands (new, mv, rm, edit, refresh, promote, verify) write their own line.
+You need it only for changes made outside okfctl. Eight node commands (new, mv, rm, edit, adopt, refresh, promote, verify) write their own line.
 
 Whatever sits above the first date heading, your title included, is left alone. The placeholder line `okfctl bundle init` wrote goes away, and older okfctl bullets with their date inline move under a date heading of their own. Only the first line of a message gets in. Leave off `--message` and append exits 1.
 
@@ -903,6 +903,85 @@ Flags:
 ## okfctl node
 
 Create, move, remove, edit, and read concept nodes
+
+
+### okfctl node adopt
+
+Turn existing Markdown files into nodes in place, then update log.md and index.md
+
+adopt makes each Markdown file you name in the bundle `--bundle` names (the current directory by default) into a concept node where it stands. The .md suffix is optional. Use it to bring a repository of notes into a bundle without moving a file. `--all` adopts every .md file that isn't a concept yet. index.md and log.md are never concepts, and adopt refuses them.
+
+The spec says a concept file starts with a line that is exactly `---`. adopt handles three shapes:
+
+A file with no frontmatter gets a new block at the top, holding the `--set` and `--source` fields. The rest of the file becomes the body, byte for byte.
+
+A file that opens with an HTML comment and then a `---` YAML block has the block moved to line 1, its bytes as they were, and the comment put right after it as the start of the body. If the YAML doesn't parse, or text other than blank lines sits between the comment and the `---`, adopt refuses and changes nothing. With only blank lines after the comment, the `---` line has to open a closed block that holds YAML keys: a horizontal rule, an unclosed `---`, or an empty block could be either, so adopt refuses those too. okfctl doesn't read such a file as a concept until you adopt it: validate reports it as not a concept, with no frontmatter.
+
+A file that already starts with `---` keeps its shape. `--set` and `--source` change it exactly as `okfctl node edit` would.
+
+`--set` and `--source` work as they do on node edit, which describes them in full. Every file has to come out with a non-empty type, so a file without one needs `--set` `type=<type>`. A file that changes gets modified set to now and an "adopted `<path>`" line in log.md, and index.md is rebuilt once at the end. A file that is already a concept, with nothing to set, is listed as unchanged and not written.
+
+`--dry-run` prints a unified diff of each change and writes nothing. adopt checks every file before it writes one: a refused file, or a file that would fail validate, makes adopt list each problem, exit 1, and leave every file as it was.
+
+`--format` json prints the result in the okfctl.dev/v1 envelope: one entry per file with its shape, its action, and on `--dry-run` its diff.
+
+```
+okfctl node adopt <path>... [flags]
+```
+
+Example:
+
+<!-- transcript: exit 1 okfctl node adopt draft --bundle drafts -->
+```
+$ okfctl bundle init drafts
+Initialized OKF bundle in drafts
+$ printf '# KCD Texas\n\nOne day of talks.\n' > drafts/kcd.md
+$ printf -- '<!-- draft notes -->\n---\ntitle: Draft\n---\n\nText.\n' > drafts/draft.md
+$ okfctl node adopt draft --bundle drafts
+okfctl: 1 file(s) refused; nothing was written:
+  draft.md: would not be a concept: it has no non-empty type; pass --set type=<type> (OKF spec, "Concepts, assets, and other files")
+$ okfctl node adopt kcd --set type=venue --bundle drafts --dry-run
+--- a/kcd.md
++++ b/kcd.md
+@@ -1,3 +1,8 @@
++---
++type: venue
++modified: <TIMESTAMP>
++---
++
+ # KCD Texas
+
+ One day of talks.
+1 file(s) would be adopted (dry run; nothing written)
+$ okfctl node adopt kcd draft --set type=note --bundle drafts
+adopted draft.md (comment-first)
+adopted kcd.md (no-frontmatter)
+2 file(s) adopted
+$ cat drafts/draft.md
+---
+title: Draft
+type: note
+modified: <TIMESTAMP>
+---
+
+<!-- draft notes -->
+
+Text.
+$ okfctl validate drafts
+OK: bundle conforms to OKF v0.3
+```
+
+Flags:
+
+```
+      --all[=true|false]         adopt every .md file in the bundle that is not a concept yet
+      --bundle string            bundle directory to operate on (default ".")
+      --dry-run[=true|false]     print a unified diff of each change and write nothing
+      --format string            output format: text (the report for people) or json (the versioned JSON envelope, schema okfctl.dev/v1) (default "text")
+      --no-ignore[=true|false]   walk EVERY directory, including vendored/derived ones (node_modules, venv, dist, ...) that are skipped by default; dot directories are never part of the bundle
+      --set stringArray          set a frontmatter field, key=value (repeatable); works as on node edit
+      --source stringArray       add a sources entry, resource=<r>,id=<id>,title=<t> (repeatable); works as on node edit
+```
 
 
 ### okfctl node edit

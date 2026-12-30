@@ -11,6 +11,30 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `okfctl node adopt <path>...` turns existing Markdown files into concept
+  nodes in place, so a repository of notes becomes a bundle without a second
+  directory or a script (#406). A file with no frontmatter gets a new block
+  holding the `--set` and `--source` fields, and the whole file becomes the
+  body, byte for byte. A file that opens with an HTML comment and then a `---`
+  YAML block has the block moved to line 1, its bytes unchanged, and the
+  comment put after it as the start of the body. OKF v0.3 §4 says a concept
+  file starts with a line that is exactly `---`, so okfctl's readers still
+  treat such a file as having no frontmatter until it is adopted. adopt
+  refuses, and writes nothing, when that YAML doesn't parse, when text sits
+  between the comment and the `---`, when only blank lines follow the comment
+  and the `---` line opens no closed YAML mapping (a horizontal rule, an
+  unclosed `---`, or an empty block could be either), when a file would come
+  out with no `type`, or when the bundle would fail `validate`. A file that already starts
+  with `---` is edited exactly as `node edit --set` edits it. Several paths or
+  `--all` adopt many files in one run, `--dry-run` prints a unified diff of
+  each change, and `--format json` prints the result in the `okfctl.dev/v1`
+  envelope (`okfctl schema show node-adopt`). Each adopted file gets
+  `modified` set and an `adopted <path>` line in `log.md`, and `index.md` is
+  rebuilt once. The `okf-authoring` and `using-okfctl` skills gain a recipe
+  for turning an existing Markdown repo into a bundle.
+
 ## [0.24.0] - 2026-12-29
 
 ### Added

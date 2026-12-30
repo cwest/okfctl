@@ -598,6 +598,7 @@ func newNodeCmd() *cobra.Command {
 	editC.Flags().BoolVar(&editNoIgnore, "no-ignore", false, noIgnoreFlagUsage)
 	node.AddCommand(editC)
 
+	node.AddCommand(newNodeAdoptCmd())
 	node.AddCommand(newNodeRefreshCmd())
 	node.AddCommand(newNodePromoteCmd())
 	node.AddCommand(newNodeVerifyCmd())

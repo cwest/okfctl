@@ -6,6 +6,9 @@ tree into a bundle in a new directory. It adds the frontmatter each note
 needs, copies every body byte for byte, and writes the `index.md` and `log.md`
 a bundle keeps. The tree you start from is only read, never changed.
 
+To convert a tree where it stands instead, without a second directory, use
+`okfctl node adopt` (see [Adopt files in place](#adopt-files-in-place)).
+
 Import is a dry run unless you pass `--write`. Run it first without, read
 the report, then run the command the report ends with.
 
@@ -238,6 +241,83 @@ Both checks run before anything is read or written, dry run or not. With
 `--format json`, a refusal is an error document with the code
 `dest_inside_source`, `dest_not_empty`, or `source_not_found` (see
 [Machine-readable output](machine-output.md)).
+
+## Adopt files in place
+
+`bundle import` writes a new directory. When the notes should stay where they
+are, in the repository that already holds them, `okfctl node adopt` turns each
+file into a node in place. It handles the two shapes import can't take on
+without a second copy:
+
+- A file with no frontmatter. adopt writes a block at the top holding the
+  `--set` fields, and the whole file becomes the body, byte for byte.
+- A file that opens with an HTML comment and only then a `---` YAML block.
+  The spec says a concept file starts with a line that is exactly `---`, so
+  okfctl reads such a file as a note with no frontmatter, and `validate` says
+  so. adopt moves the YAML block, bytes unchanged, to the top and puts the
+  comment right under it, as the start of the body.
+
+`--dry-run` shows each change as a unified diff:
+
+<!-- transcript: setup
+$ okfctl bundle init site
+$ printf '# KCD Texas\n\nOne day of talks.\n' > site/kcd.md
+$ printf -- '<!-- authoring notes -->\n---\ntitle: Launch post\n---\n\nWe shipped.\n' > site/launch.md
+-->
+```text
+$ okfctl validate site
+warning kcd.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
+warning launch.md: not a concept (no frontmatter); skipped, does not affect conformance (OKF spec, "Concepts, assets, and other files")
+OK: bundle conforms to OKF v0.3
+$ okfctl node adopt --all --set type=post --bundle site --dry-run
+--- a/kcd.md
++++ b/kcd.md
+@@ -1,3 +1,8 @@
++---
++type: post
++modified: <TIMESTAMP>
++---
++
+ # KCD Texas
+
+ One day of talks.
+--- a/launch.md
++++ b/launch.md
+@@ -1,6 +1,9 @@
+-<!-- authoring notes -->
+ ---
+ title: Launch post
++type: post
++modified: <TIMESTAMP>
+ ---
++
++<!-- authoring notes -->
+
+ We shipped.
+2 file(s) would be adopted (dry run; nothing written)
+```
+
+Drop `--dry-run` to write it. Each file gets an `adopted <path>` line in
+`log.md`, and `index.md` is rebuilt once:
+
+```text
+$ okfctl node adopt --all --set type=post --bundle site
+adopted kcd.md (no-frontmatter)
+adopted launch.md (comment-first)
+2 file(s) adopted
+$ okfctl validate site
+OK: bundle conforms to OKF v0.3
+```
+
+`--all` takes every `.md` file that isn't a concept yet, which is rarely what
+a mixed repository wants: a README or a plan isn't a note. Name the files
+instead, as many as you like in one call, and run adopt once per type. Every
+file has to come out with a non-empty `type`. adopt checks every file before it
+writes any: YAML after the comment that doesn't parse, text between the
+comment and the `---`, a `---` right after the comment that opens no closed
+YAML mapping (a horizontal rule, an unclosed `---`, or an empty block could be
+either, so adopt doesn't guess), or a file that would fail `validate` makes it list
+each problem, exit 1, and write nothing.
 
 ## Read the report from a script
 
