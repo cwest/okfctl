@@ -188,7 +188,7 @@ export const pages = [
     out: "guides/importing.md",
     title: "Adopting an existing Markdown tree",
     sidebarLabel: "Importing a Markdown tree",
-    description: "Turn a folder of Markdown notes into an OKF bundle with okfctl bundle import: plan it as a dry run, give each note a type with ordered rules, and write it with every body byte unchanged.",
+    description: "Turn a folder of Markdown notes into an OKF bundle with okfctl bundle import: plan it as a dry run, give each note a type with ordered rules, and write it with every body byte unchanged. Or convert the files in place with node adopt.",
   },
   {
     src: "guides/templates.md",
