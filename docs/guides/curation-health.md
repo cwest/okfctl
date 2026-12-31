@@ -106,7 +106,9 @@ and a link can't go inside another link. Fix the broken link and that finding
 goes away too. The fix links only a mention `missing-xref` itself counts, and
 only in running prose: never inside code or raw HTML code elements (`<code>`,
 `<kbd>`, `<pre>` and the like), an HTML block, link text, a footnote
-definition, a URL or frontmatter.
+definition, an entry under a `# Citations` heading, a URL or frontmatter. A
+title named only in a citation entry is skipped and stays reported, so the
+citation text is never rewritten.
 It also passes over a mention that's part of a longer name joined by `-`, `_`
 or `.` (`gke-labs`, `vllm-torchtpu`) and links the next one. A node that
 already links the target is left alone, and the link goes in the form most of

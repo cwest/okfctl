@@ -256,6 +256,85 @@ func TestXrefFix_OnlyUnlinkableMentionIsSkipped(t *testing.T) {
 	}
 }
 
+// #419: a mention inside a legacy body `# Citations` entry (Appendix B,
+// §12.1) is citation text, never linked. With no prose mention left, the pair
+// is skipped and missing-xref still reports it.
+func TestXrefFix_CitationOnlyMentionSkipped(t *testing.T) {
+	cases := map[string]string{
+		"bracket key":   "A claim.[1]\n\n# Citations\n\n[1] Tannin study, 2020. https://example.com/t\n",
+		"bold key":      "A claim.\n\n## Citations\n\n- **[8]** Tannin Project. https://example.com/p\n",
+		"ordered":       "A claim.\n\n# Citations\n\n1. Tannin Project. https://example.com/p\n",
+		"wrapped entry": "A claim.\n\n# Citations\n\n[1] A long report on\n    Tannin and oak, 2021.\n",
+		"group heading": "A claim.\n\n# Citations\n\n## Primary\n\n[1] Tannin study.\n",
+		"legend line":   "A claim.\n\n# Citations\n\n[V] = Tannin verified\n\n[1] A study.\n",
+		"crlf":          "A claim.\r\n\r\n# Citations\r\n\r\n[1] Tannin study.\r\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			b, plan := xrefPlanFor(t, body, nil)
+			if len(plan.Links) != 0 || len(plan.Content) != 0 {
+				t.Fatalf("linked a citation mention: %+v", plan.Links)
+			}
+			if len(plan.Skipped) != 1 || plan.Skipped[0].Target != "wine/tannin.md" {
+				t.Fatalf("skipped %+v", plan.Skipped)
+			}
+			if fs := findingsFor(Lint(b, LintOptions{}), CheckMissingXref); len(fs) != 1 {
+				t.Fatalf("want the finding still reported, got %+v", fs)
+			}
+		})
+	}
+}
+
+// #419: a footnote definition (§4.2, §5.1), continuation lines included, is
+// citation text too. proseBody already drops it, so it is never a finding and
+// never linked.
+func TestXrefFix_FootnoteDefinitionNeverLinked(t *testing.T) {
+	b, plan := xrefPlanFor(t, "A claim.[^s1]\n\n[^s1]: Tannin study, 2020.\n    Tannin again, continued.\n", nil)
+	if len(plan.Links) != 0 || len(plan.Content) != 0 || len(plan.Skipped) != 0 {
+		t.Fatalf("planned %+v, skipped %+v", plan.Links, plan.Skipped)
+	}
+	if fs := findingsFor(Lint(b, LintOptions{}), CheckMissingXref); len(fs) != 0 {
+		t.Fatalf("footnote text reported: %+v", fs)
+	}
+}
+
+// #419: a citation mention followed by a prose mention links the prose one,
+// and the citation entry stays byte for byte.
+func TestXrefFix_CitationMentionFallsThroughToProse(t *testing.T) {
+	body := "# Citations\n\n[1] Tannin study, 2020.\n\n# Notes\n\nTannin dries the palate.\n"
+	_, plan := xrefPlanFor(t, body, nil)
+	if len(plan.Links) != 1 || plan.Links[0].Before != "Tannin dries the palate." {
+		t.Fatalf("want the prose mention linked, got %+v", plan.Links)
+	}
+	want := "\n# Citations\n\n[1] Tannin study, 2020.\n\n# Notes\n\n[Tannin](/wine/tannin.md) dries the palate.\n"
+	if got := xrefNewBody(t, plan, "a.md"); got != want {
+		t.Fatalf("body:\n got %q\nwant %q", got, want)
+	}
+}
+
+// Negative control for #419: only the Citations section is passed over. A
+// prose line that opens with a bracket token, a heading that merely contains
+// the word, and the prose after the section still link.
+func TestXrefFix_CitationSkipSparesProse(t *testing.T) {
+	cases := map[string]struct{ body, before string }{
+		"prose before section": {"Tannin first.\n\n# Citations\n\n[1] Tannin study.\n", "Tannin first."},
+		"bracket outside":      {"[1] Tannin is not a citation here.\n", "...Tannin is not a citation here."},
+		"citations in heading": {"# Citations policy\n\nTannin first.\n", "Tannin first."},
+		"after section":        {"# Citations\n\n[1] A study.\n\n# Notes\n\nTannin first.\n", "Tannin first."},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, plan := xrefPlanFor(t, c.body, nil)
+			if len(plan.Links) != 1 {
+				t.Fatalf("want one link, got %+v (skipped %+v)", plan.Links, plan.Skipped)
+			}
+			if got := plan.Links[0].Before; !strings.HasSuffix(got, strings.TrimPrefix(c.before, "...")) {
+				t.Fatalf("linked the wrong mention: %+v", plan.Links[0])
+			}
+		})
+	}
+}
+
 // Negative control (#411): a node that already links the target is untouched,
 // however many unlinked mentions it holds.
 func TestXrefFix_AlreadyLinkedPairUntouched(t *testing.T) {

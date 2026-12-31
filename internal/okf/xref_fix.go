@@ -199,7 +199,8 @@ func (p *XrefFixPlan) Sources() []string {
 // also running prose to a reader (xrefBlockedMask: plain text under prose
 // containers only, so never in any code block, an HTML block, raw HTML or an
 // inline code element, link or image text, or a bare URL), where a link
-// would nest or break the construct. When two titles' mentions overlap, the
+// would nest or break the construct, and outside every legacy body
+// `# Citations` section, where it would rewrite a citation entry. When two titles' mentions overlap, the
 // longer title is linked.
 //
 // The destination takes the form the bundle's own body links use most
@@ -496,7 +497,9 @@ var xrefTagRe = regexp.MustCompile(`^<(/?)([A-Za-z][A-Za-z0-9-]*)[^>]*?(/?)>$`)
 // Everything is blocked except prose text (xrefProseSegments). Inside prose,
 // anything in square brackets (link text goldmark left as text, an
 // unresolved reference, a footnote reference) and bare URLs stay blocked,
-// where a link would nest or break the construct. Bracket depth resets at a
+// where a link would nest or break the construct, and so does every
+// `# Citations` section (citationSectionSpans), where a link would rewrite a
+// citation entry. Bracket depth resets at a
 // blank line, so one stray "[" can't block the rest of the body; a
 // backslash-escaped bracket doesn't count.
 func xrefBlockedMask(body string) []bool {
@@ -537,7 +540,31 @@ func xrefBlockedMask(body string) []bool {
 			blocked[i] = true
 		}
 	}
+	for _, sp := range citationSectionSpans(body) {
+		for i := sp[0]; i < sp[1]; i++ {
+			blocked[i] = true
+		}
+	}
 	return blocked
+}
+
+// citationSectionSpans returns the byte span of every legacy body
+// `# Citations` section in body (v0.3 Appendix B, read under §12.1), each
+// found by citationSectionSpan, the recognizer migrate removes the list with:
+// heading to the next heading of the same or a higher level. Every entry in
+// it is citation text, so the fix never links there; it links the next prose
+// mention, or skips the pair (#419).
+func citationSectionSpans(body string) [][2]int {
+	var out [][2]int
+	for off := 0; off < len(body); {
+		s, e, ok := citationSectionSpan(body[off:])
+		if !ok {
+			break
+		}
+		out = append(out, [2]int{off + s, off + e})
+		off += e
+	}
+	return out
 }
 
 // xrefProseSegments returns the byte ranges of body that hold prose: the
