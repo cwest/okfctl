@@ -138,6 +138,7 @@ type LintOptions = github.com/cwest/okfctl/internal/okf.LintOptions
 	field CoverageThreshold int
 	field Checks []string
 	field TitleMaxChars int
+	field XrefIgnore []string
 type LoadOption = github.com/cwest/okfctl/internal/okf.LoadOption
 	func(*loadConfig)
 type NeighborResult = github.com/cwest/okfctl/internal/okf.NeighborResult

@@ -59,7 +59,8 @@ okfctl: 6 lint finding(s)
 exit status: 1
 ```
 
-Put `lint --strict` in CI. Neither form ever changes a file.
+Put `lint --strict` in CI. Neither form ever changes a file; only `--fix`,
+below, does.
 
 ## Reading the `lint` findings
 
@@ -84,6 +85,48 @@ at all, `lint` still accepts a path field that works only from the root.
 
 The two `missing-xref` lines are simpler. `oak.md` says "acidity" and `legs.md`
 says "body", and neither one links to the node with that title. Add the links.
+
+`lint --fix missing-xref` adds them for you. In each node it finds the first
+mention of the other node's title and turns it into a link, with the text kept
+as written. Try it with `--dry-run` first. That prints each link it would add,
+the line before and after, and writes nothing:
+
+```text
+$ okfctl lint --fix missing-xref --dry-run mykb
+would link wine/oak.md:11 "acidity" -> wine/acidity.md
+  - Oak barrels add tannin to red wine and soften its acidity.
+  + Oak barrels add tannin to red wine and soften its [acidity](/wine/acidity.md).
+skip wine/legs.md: no linkable mention of "Body" (notes/body.md)
+1 link(s) in 1 node(s) would be added (dry run; nothing written)
+1 finding(s) skipped: every mention is where a link can't go
+```
+
+`legs.md` is skipped because its only "body" is the text of the broken link,
+and a link can't go inside another link. Fix the broken link and that finding
+goes away too. The fix links only a mention `missing-xref` itself counts, and
+only in running prose: never inside code or raw HTML code elements (`<code>`,
+`<kbd>`, `<pre>` and the like), an HTML block, link text, a footnote
+definition, a URL or frontmatter.
+It also passes over a mention that's part of a longer name joined by `-`, `_`
+or `.` (`gke-labs`, `vllm-torchtpu`) and links the next one. A node that
+already links the target is left alone, and the link goes in the form most of
+the bundle's links use: `/`-rooted, or relative to the file.
+
+Without `--dry-run`, each changed node goes through the same steps as
+`okfctl node edit`: the whole bundle is validated with the new text first, and
+nothing is written if that fails. Then each node gets `modified` set to now and
+an `edited` line in `log.md`, and `index.md` is rebuilt once. `--since <ref>`
+fixes only the nodes changed since that ref. A second run finds nothing left
+to link.
+
+A short title can also be a plain word. A node titled `Grain` matches "against
+the grain", and the dry run is where you see it. List such titles under
+`xref_ignore` in the bundle's `.okf` file and `lint` neither reports nor links
+them:
+
+```text
+xref_ignore: grain, baseline
+```
 
 `type-hygiene` caught `Reference` and `reference`, two spellings that probably
 mean one type. OKF lets you name types however you like. `lint` won't guess

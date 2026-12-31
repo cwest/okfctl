@@ -154,7 +154,7 @@ for it to be reported (the default is 3).
 | finding | means | fix |
 |---|---|---|
 | `orphan` | this concept has zero inbound links, counting links from `index.md` | link it from a related node, or run `okfctl index build` |
-| `missing-xref` | a node's prose names another node's title as a whole word without linking it | add `[Title](path.md)`, or reword an incidental mention |
+| `missing-xref` | a node's prose names another node's title as a whole word without linking it | `okfctl lint --fix missing-xref --dry-run`, read the plan, then run it without `--dry-run`; or add `[Title](path.md)` by hand, or reword an incidental mention. A title that is also a plain word goes under `xref_ignore` in `.okf` |
 | `broken-link` | a body link or §6.2 path field (`sources[].resource`, `superseded_by`, …) resolves to no node, and a node with the same basename exists elsewhere | change the path to the one the finding suggests |
 | `coverage-gap` | a known term (some node's `title` or `aliases` entry) is mentioned by at least the threshold of nodes, and no node's title is the term or starts with it | write that node |
 | `type-hygiene` | two `type` values fold to one form by case or a trailing `s` | pick one spelling |

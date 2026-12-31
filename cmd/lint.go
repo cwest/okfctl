@@ -103,6 +103,8 @@ func newLintCmd() *cobra.Command {
 	var since string
 	var minBacklinks int
 	var strictRulePatterns, ignoreRulePatterns []string
+	var fix string
+	var dryRun bool
 	c := &cobra.Command{
 		Use:   "lint [bundle-dir]",
 		Short: "Report what a curator should look at: orphans, unlinked mentions, broken links, hygiene",
@@ -110,7 +112,7 @@ func newLintCmd() *cobra.Command {
 			"validate with a node no other node links to, or with a node that names another and " +
 			"doesn't link it. lint prints one line per finding, then a count. It exits 0 by " +
 			"default. Run lint --strict in CI and it exits 1 on any finding.\n\n" +
-			"It never edits a file. No finding makes a bundle fail the spec, so validate can " +
+			"It never edits a file unless you pass --fix. No finding makes a bundle fail the spec, so validate can " +
 			"pass where lint doesn't. These are its checks:\n\n" +
 			"    orphan                   nothing links to the node, not index.md or log.md either\n" +
 			"    missing-xref             the body names another node's title but doesn't link it\n" +
@@ -196,7 +198,23 @@ func newLintCmd() *cobra.Command {
 			"rule and gives each finding the path of the node it's about, relative to the " +
 			"bundle. A finding about the whole bundle has no location. Every rule is a note " +
 			"unless --strict-rules matches it, and then it's an error. okfctl writes the file " +
-			"and uploads nothing.",
+			"and uploads nothing.\n\n" +
+			"--fix missing-xref edits nodes instead of reporting. In each node it links the " +
+			"first mention of each title missing-xref found, keeping the text as written. It " +
+			"links only a mention the check counts, and only in running prose: never inside " +
+			"code or raw HTML code elements (<code>, <kbd>, <pre> and the like), an HTML " +
+			"block, link text, a footnote definition, a URL or frontmatter. It passes over a mention joined into " +
+			"a longer name by -, _ or . (gke-labs) for the next one. The destination takes " +
+			"the form most of the bundle's links use, /-rooted or relative to the file. A " +
+			"finding with no mention a link can go on (only inside other link text, say) is " +
+			"listed as skipped. --dry-run prints each planned link with its line before and " +
+			"after and writes nothing. Without it, each changed node goes through node edit's " +
+			"steps: the bundle is validated with every new body first and nothing is written " +
+			"if that fails, then each node gets modified set to now and an \"edited <path>\" " +
+			"line in log.md, and index.md is rebuilt once. --since narrows the fix to nodes " +
+			"changed since the ref. A title listed under xref_ignore in the bundle's .okf file " +
+			"(xref_ignore: grain, baseline) is never reported or linked, for a title that is " +
+			"also a plain word.",
 		Example: "  # Report findings for the bundle in the current directory (exits 0)\n" +
 			"  okfctl lint\n\n" +
 			"  # Fail CI on any finding\n" +
@@ -216,7 +234,10 @@ func newLintCmd() *cobra.Command {
 			"  # Fail CI on link findings only, and leave the semantic checks out\n" +
 			"  okfctl lint --strict-rules 'okf/link/*' --ignore-rules 'okf/semantic/*' ./mykb\n\n" +
 			"  # Write a SARIF log for a code-scanning upload\n" +
-			"  okfctl lint --format sarif ./mykb > okfctl.sarif",
+			"  okfctl lint --format sarif ./mykb > okfctl.sarif\n\n" +
+			"  # Preview the links --fix would add for missing-xref, then add them\n" +
+			"  okfctl lint --fix missing-xref --dry-run ./mykb\n" +
+			"  okfctl lint --fix missing-xref ./mykb",
 		Args: usageArgs(cobra.MaximumNArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			mode, err := outFlags.mode(cmd)
@@ -236,6 +257,9 @@ func newLintCmd() *cobra.Command {
 			}
 			if maxSimilarPerNode < 0 {
 				return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--max-similar-per-node must be 0 or more, got %d", maxSimilarPerNode))
+			}
+			if err := checkFixFlags(cmd, fix, dryRun, mode); err != nil {
+				return err
 			}
 			dir := "."
 			if len(args) == 1 {
@@ -268,7 +292,15 @@ func newLintCmd() *cobra.Command {
 					return err
 				}
 			}
-			findings := okf.Lint(b, okf.LintOptions{CoverageThreshold: coverageThreshold, Checks: resolvedChecks, TitleMaxChars: titleMaxChars})
+			if fix != "" {
+				return runLintFixXref(cmd, dir, b, scope, dryRun, *noIgnore)
+			}
+			findings := okf.Lint(b, okf.LintOptions{
+				CoverageThreshold: coverageThreshold,
+				Checks:            resolvedChecks,
+				TitleMaxChars:     titleMaxChars,
+				XrefIgnore:        okf.XrefIgnoreFromSidecar(b.Root),
+			})
 			// similar-unlinked-capped and stale-index name no node, so the
 			// --since filter would drop them. Under --since each is scoped to
 			// the changed nodes, held back, and added after the filter: the
@@ -381,6 +413,8 @@ func newLintCmd() *cobra.Command {
 	c.Flags().StringArrayVar(&checks, "check", nil, "also run an optional check: one-way-link, title-length, title-subtitle (repeatable; adds to the .okf lint_checks, title_max_chars, and title_subtitle keys)")
 	c.Flags().StringVar(&since, "since", "", "report only findings on nodes added or modified since this git ref (e.g. origin/main)")
 	c.Flags().IntVar(&minBacklinks, "min-backlinks", 0, "with --since, flag each node added since the ref that fewer than N other nodes link to")
+	c.Flags().StringVar(&fix, "fix", "", "edit nodes to fix one check's findings instead of reporting them: missing-xref links each title's first mention")
+	c.Flags().BoolVar(&dryRun, "dry-run", false, "with --fix: print each planned edit and write nothing")
 	noIgnore = addNoIgnoreFlag(c)
 	return c
 }
