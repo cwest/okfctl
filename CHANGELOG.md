@@ -11,6 +11,23 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Added
+
+- `okfctl lint` gains two opt-in title checks, `title-length`
+  (`okf/hygiene/title-length`) and `title-subtitle`
+  (`okf/hygiene/title-subtitle`), for titles that grew into summaries (#410).
+  A bundle turns them on in `.okf` with `title_max_chars: <n>` and
+  `title_subtitle: forbid`, or for one run with `--check title-length` (limit
+  60 with no key) and `--check title-subtitle`. Length counts characters, not
+  bytes. A subtitle is text after ` — `, ` – `, `: `, or `; `, so `llm-d`,
+  `10:30`, and `https://x` don't count. Both are notes, `--since` scopes them
+  like every per-node check, and `--strict-rules 'okf/hygiene/title*'` makes
+  them a gate. A `.okf` value okfctl can't read exits 1. `node new` and
+  `node edit --set title=` print a warning, never a refusal, when the title
+  breaks a key the bundle sets. OKF v0.3 §4.1 puts no bound on `title`, so
+  these are lint advice and never a `validate` finding. A bundle without the
+  keys gets the same lint output as before.
+
 ## [0.25.0] - 2026-12-30
 
 ### Added

@@ -293,6 +293,20 @@ okfctl's word for a note that stops matching something it should is *drift*,
 and here it's the template.
 `okfctl template list` prints the templates a bundle has.
 
+## Settings in `.okf`
+
+A bundle can hold a small settings file named `.okf` at its root, one
+`key: value` per line. The spec doesn't define it; okfctl reads these keys and
+ignores any other:
+
+| key | what it does | guide |
+|---|---|---|
+| `templates` | a path, from the bundle root, to another bundle whose templates this one uses | [Starting and authoring a bundle](guides/authoring.md) |
+| `lint_checks` | opt-in lint checks to run on every `lint`, comma-separated, such as `one-way-link` | [Curation health](guides/curation-health.md) |
+| `title_max_chars` | turns on the `title-length` lint check with this many characters as the limit, and makes `node new` and `node edit --set title=` warn past it | [Curation health](guides/curation-health.md) |
+| `title_subtitle` | `forbid` turns on the `title-subtitle` lint check and the same warnings; `allow` is the same as leaving it out | [Curation health](guides/curation-health.md) |
+| `okf_version` | the spec version an older bundle was written for; a version in the root `index.md` wins | [How okfctl reads a bundle's OKF version](guides/versions.md) |
+
 ## Next
 
 - [Starting and authoring a bundle](guides/authoring.md) walks through new,

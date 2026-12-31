@@ -45,6 +45,8 @@ This page is generated from the rule registry in the okfctl source
 | [`okf/trust/grade-vocabulary`](#okf-trust-grade-vocabulary) | `grade-vocabulary` | `okfctl eval transparency` | a grade value so few nodes use that it is likely a typo |
 | [`okf/trust/uncited`](#okf-trust-uncited) | `uncited` | `okfctl eval transparency` | the node cites nothing: its sources list and Citations section are empty, and it links to no other node |
 | [`okf/trust/citation-unresolved`](#okf-trust-citation-unresolved) | `citation-unresolved` | `okfctl eval transparency` | a sources entry names a .md path in the bundle that does not exist |
+| [`okf/hygiene/title-length`](#okf-hygiene-title-length) | `title-length` | `okfctl lint --check title-length` | a title longer than the bundle's title_max_chars, counted in characters (opt-in) |
+| [`okf/hygiene/title-subtitle`](#okf-hygiene-title-subtitle) | `title-subtitle` | `okfctl lint --check title-subtitle` | a title that carries a subtitle after an em dash, an en dash, a colon, or a semicolon followed by a space (opt-in) |
 
 <a id="okf-link-broken"></a>
 
@@ -393,3 +395,27 @@ A sources entry names a .md path in the bundle that does not exist.
 - Level: `note`
 - Run by: `okfctl eval transparency`
 - Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 6.2 Path fields
+
+<a id="okf-hygiene-title-length"></a>
+
+## `okf/hygiene/title-length`
+
+A title longer than the bundle's title_max_chars, counted in characters (opt-in).
+
+- Check: `title-length`
+- Name: `TitleLength`
+- Level: `note`
+- Run by: `okfctl lint --check title-length`
+- Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 4.1 Frontmatter
+
+<a id="okf-hygiene-title-subtitle"></a>
+
+## `okf/hygiene/title-subtitle`
+
+A title that carries a subtitle after an em dash, an en dash, a colon, or a semicolon followed by a space (opt-in).
+
+- Check: `title-subtitle`
+- Name: `TitleSubtitle`
+- Level: `note`
+- Run by: `okfctl lint --check title-subtitle`
+- Spec: [OKF v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md), 4.1 Frontmatter

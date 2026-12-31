@@ -130,6 +130,32 @@ func bundleNodeKeys(b *okf.Bundle, bundleAbs, base, out string) []string {
 	return keys
 }
 
+// resolveTitleChecks adds the title checks the bundle's .okf turns on
+// (title_max_chars, title_subtitle: forbid) to checks, and returns the limit
+// title-length applies. A value okfctl can't read is a usage error, so a typo
+// never switches a gate off.
+func resolveTitleChecks(checks []string, root string) ([]string, int, error) {
+	r, err := okf.TitleRulesFromSidecar(root)
+	if err != nil {
+		return nil, 0, envelope.WithCode(envelope.CodeUsage, "", err)
+	}
+	has := func(name string) bool {
+		for _, c := range checks {
+			if c == name {
+				return true
+			}
+		}
+		return false
+	}
+	if r.MaxChars > 0 && !has(okf.CheckTitleLength) {
+		checks = append(checks, okf.CheckTitleLength)
+	}
+	if r.ForbidSubtitle && !has(okf.CheckTitleSubtitle) {
+		checks = append(checks, okf.CheckTitleSubtitle)
+	}
+	return checks, r.MaxChars, nil
+}
+
 // resolveLintChecks merges the --check values with the bundle's .okf
 // lint_checks key, de-duplicated, and rejects any name lint doesn't know.
 func resolveLintChecks(flagChecks []string, root string) ([]string, error) {

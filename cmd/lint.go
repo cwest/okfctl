@@ -148,6 +148,14 @@ func newLintCmd() *cobra.Command {
 			"lint_checks in the bundle's .okf file (lint_checks: one-way-link):\n\n" +
 			"    one-way-link             a node links to another that doesn't link back;\n" +
 			"                             one finding per pair, keyed on the linking node\n\n" +
+			"Two title checks are off by default too. Turn each on with --check, or with " +
+			"its own key in the bundle's .okf file:\n\n" +
+			"    title-length             a title longer than title_max_chars, counted in\n" +
+			"                             characters, not bytes (--check alone uses 60)\n" +
+			"    title-subtitle           a title with a subtitle after \" — \", \" – \", \": \",\n" +
+			"                             or \"; \" (.okf: title_subtitle: forbid)\n\n" +
+			"A node with no title is never a title finding. A .okf value okfctl can't read, " +
+			"such as title_max_chars: sixty, exits 1 before any check runs.\n\n" +
 			"A link to a file that exists nowhere isn't a finding. The spec treats it as " +
 			"knowledge no one has written yet. analyze lists it under coverage. The two " +
 			"hygiene checks group spellings that look alike, but two tags can look alike and " +
@@ -201,6 +209,8 @@ func newLintCmd() *cobra.Command {
 			"  okfctl lint --semantic --max-similar-per-node 0 ./mykb\n\n" +
 			"  # On a pull request, list missing backlinks from the nodes it changed\n" +
 			"  okfctl lint --check one-way-link --since origin/main ./mykb\n\n" +
+			"  # Gate titles on the nodes a pull request changed (.okf: title_max_chars: 60)\n" +
+			"  okfctl lint --strict-rules 'okf/hygiene/title*' --since origin/main ./mykb\n\n" +
 			"  # Also flag new nodes that fewer than two others link to\n" +
 			"  okfctl lint --since origin/main --min-backlinks 2 ./mykb\n\n" +
 			"  # Fail CI on link findings only, and leave the semantic checks out\n" +
@@ -239,6 +249,10 @@ func newLintCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			resolvedChecks, titleMaxChars, err := resolveTitleChecks(resolvedChecks, b.Root)
+			if err != nil {
+				return err
+			}
 			if minBacklinks < 0 {
 				return envelope.WithCode(envelope.CodeUsage, "", fmt.Errorf("--min-backlinks must be 0 or more, got %d", minBacklinks))
 			}
@@ -254,7 +268,7 @@ func newLintCmd() *cobra.Command {
 					return err
 				}
 			}
-			findings := okf.Lint(b, okf.LintOptions{CoverageThreshold: coverageThreshold, Checks: resolvedChecks})
+			findings := okf.Lint(b, okf.LintOptions{CoverageThreshold: coverageThreshold, Checks: resolvedChecks, TitleMaxChars: titleMaxChars})
 			// similar-unlinked-capped and stale-index name no node, so the
 			// --since filter would drop them. Under --since each is scoped to
 			// the changed nodes, held back, and added after the filter: the
@@ -364,7 +378,7 @@ func newLintCmd() *cobra.Command {
 	c.Flags().Float64Var(&minNeighborScore, "min-neighbor-score", 0, "score a node's best neighbor must reach to count as connected (default 0.20; used only with --semantic)")
 	flagalias.Add(c.Flags(), "isolation-floor", "min-neighbor-score")
 	c.Flags().IntVar(&maxSimilarPerNode, "max-similar-per-node", 5, "show each node's top N similar-unlinked pairs and count the rest in one finding; 0 shows all (used only with --semantic)")
-	c.Flags().StringArrayVar(&checks, "check", nil, "also run an optional check: one-way-link (repeatable; adds to the .okf lint_checks key)")
+	c.Flags().StringArrayVar(&checks, "check", nil, "also run an optional check: one-way-link, title-length, title-subtitle (repeatable; adds to the .okf lint_checks, title_max_chars, and title_subtitle keys)")
 	c.Flags().StringVar(&since, "since", "", "report only findings on nodes added or modified since this git ref (e.g. origin/main)")
 	c.Flags().IntVar(&minBacklinks, "min-backlinks", 0, "with --since, flag each node added since the ref that fewer than N other nodes link to")
 	noIgnore = addNoIgnoreFlag(c)
