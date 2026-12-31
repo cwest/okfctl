@@ -172,7 +172,7 @@ To check a bundle:
 | Command | What it does |
 | :-- | :-- |
 | [`validate`](docs/commands/README.md#okfctl-validate) | Check that the bundle conforms to the OKF spec, and to your type templates with `--templates`. |
-| [`lint`](docs/commands/README.md#okfctl-lint) | Report curation findings such as orphans, broken links, and missing links. `--strict` makes findings fail CI. |
+| [`lint`](docs/commands/README.md#okfctl-lint) | Report curation findings such as orphans, broken links, missing links, and titles that grew into summaries. `--strict` makes findings fail CI, and `--fix missing-xref` adds the missing links. |
 | [`eval`](docs/commands/README.md#okfctl-eval) | Check that each node has a grade and citations (`transparency`), and draft a spot-check set for accuracy, alignment, and calibration, which a person has to judge (`sample`). |
 
 To explore what you've made:

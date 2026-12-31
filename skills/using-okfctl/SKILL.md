@@ -6,7 +6,7 @@ author: okfctl
 license: Apache-2.0
 metadata:
   okfctl:
-    version: "0.25.0"
+    version: "0.26.0"
   hermes:
     tags: [okfctl, okf, router, onboarding, mcp, knowledge-graph]
     related_skills: [auditing-okfctl, okf-authoring, okf-curation-health, okf-migrate-plan, okf-semantic-search]
@@ -101,6 +101,7 @@ one. The MCP server is read-only, so every write goes through the CLI.
 | See the type templates a bundle uses | `okfctl template list <dir>`, `okfctl template show <type> <dir>` | |
 | Check spec conformance | `okfctl validate <dir>` | |
 | Find curation problems (orphans, broken links) | `okfctl lint <dir>`, `okfctl lint --strict <dir>` for CI | `okf_lint` |
+| Link the title mentions `missing-xref` finds | `okfctl lint --fix missing-xref --dry-run <dir>`, then the same without `--dry-run` | |
 | Find thin, stale, or poorly linked areas | `okfctl analyze <dir>` | |
 | Check how far to trust nodes | `okfctl eval transparency <dir>`, `okfctl eval sample <dir>` | |
 | Rebuild or check `index.md` | `okfctl index build <dir>`, `okfctl index check <dir>` | |
@@ -206,7 +207,7 @@ Do these once per machine, then once per bundle.
    skills. An Agent Plugins client installs all six from
    https://github.com/cwest/okfctl (the root `plugin.json`). Any other client
    can copy the `skills/<name>/` folders from the release tag that matches
-   your installed okfctl, such as `v0.25.0`.
+   your installed okfctl, such as `v0.26.0`.
 
 6. Run the `auditing-okfctl` skill. It reports anything in your environment
    that still reads bundles by hand.
@@ -256,7 +257,7 @@ overwrites both, and the root frontmatter and the change history are gone.
 
 ## Version awareness
 
-This skill documents okfctl 0.25.0 (the `metadata.okfctl.version` key above).
+This skill documents okfctl 0.26.0 (the `metadata.okfctl.version` key above).
 Commands and flags change from release to release, so trust the binary over
 this file and over memory:
 
