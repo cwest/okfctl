@@ -22,6 +22,10 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/text"
 )
 
 // sidecarXrefIgnoreKey is the .okf key listing node titles missing-xref
@@ -451,12 +455,17 @@ var (
 	xrefHTMLCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
 	// An HTML tag on one line.
 	xrefHTMLTagRe = regexp.MustCompile(`</?[A-Za-z][^<>\n]*>`)
+	// A <pre> element, tags and body, across lines. A browser shows the body
+	// verbatim, so it is code to a reader even though proseBody keeps it.
+	xrefPreRe = regexp.MustCompile(`(?is)<pre(?:\s[^>]*)?>.*?</pre\s*>`)
 )
 
 // xrefBlockedMask marks the bytes of body where a link can't be inserted even
 // though proseBody keeps them as prose: anything inside square brackets (link
 // text, image alt text, reference usages, footnote references), bare URLs,
-// and HTML comments and tags. Bracket depth resets at a blank line, so one
+// HTML comments and tags, <pre> elements, and indented code blocks. The last
+// two are code, but proseBody (and so the check) keeps them; masking them here
+// turns a mention there into a skip rather than an edit inside code. Bracket depth resets at a blank line, so one
 // stray "[" can't block the rest of the body; a backslash-escaped bracket
 // doesn't count.
 func xrefBlockedMask(body string) []bool {
@@ -484,14 +493,50 @@ func xrefBlockedMask(body string) []bool {
 			blocked[i] = true
 		}
 	}
-	for _, re := range []*regexp.Regexp{xrefBareURLRe, xrefHTMLCommentRe, xrefHTMLTagRe} {
+	for _, re := range []*regexp.Regexp{xrefBareURLRe, xrefHTMLCommentRe, xrefHTMLTagRe, xrefPreRe} {
 		for _, m := range re.FindAllStringIndex(body, -1) {
 			for i := m[0]; i < m[1]; i++ {
 				blocked[i] = true
 			}
 		}
 	}
+	for _, seg := range indentedCodeSpans(body) {
+		for i := seg[0]; i < seg[1]; i++ {
+			blocked[i] = true
+		}
+	}
 	return blocked
+}
+
+// indentedCodeSpans returns the byte ranges of body that CommonMark parses as
+// indented code blocks (4 spaces or a tab after a paragraph break). It asks
+// goldmark rather than matching indentation, so an indented list continuation
+// stays prose. A body with no indented line skips the parse.
+func indentedCodeSpans(body string) [][2]int {
+	if !strings.HasPrefix(body, "    ") && !strings.HasPrefix(body, "\t") &&
+		!strings.Contains(body, "\n    ") && !strings.Contains(body, "\n\t") {
+		return nil
+	}
+	src := []byte(body)
+	doc := goldmark.DefaultParser().Parse(text.NewReader(src))
+	var out [][2]int
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering || n.Kind() != ast.KindCodeBlock {
+			return ast.WalkContinue, nil
+		}
+		lines := n.Lines()
+		for i := 0; i < lines.Len(); i++ {
+			seg := lines.At(i)
+			// Start at the line's own start so the indentation is masked too.
+			start := seg.Start
+			for start > 0 && src[start-1] != '\n' {
+				start--
+			}
+			out = append(out, [2]int{start, seg.Stop})
+		}
+		return ast.WalkSkipChildren, nil
+	})
+	return out
 }
 
 // xrefWindow is how many bytes of context lineWindow keeps on each side of a

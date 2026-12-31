@@ -94,6 +94,10 @@ func TestXrefFix_NeverLinksNonProse(t *testing.T) {
 		"image alt":      "![Tannin chart](chart.png)\n\nThen Tannin.\n",
 		"reference text": "See [Tannin][t].\n\nThen Tannin.\n\n[t]: https://example.com\n",
 		"ref definition": "[tannin]: https://example.com/tannin\n\nThen Tannin.\n\nSee [the source][tannin].\n",
+		"indented code":  "Example config:\n\n    level: Tannin\n\nThen Tannin.\n",
+		"tab code":       "Example config:\n\n\tlevel: Tannin\n\nThen Tannin.\n",
+		"pre block":      "<pre>\nmeasure Tannin\n</pre>\n\nThen Tannin.\n",
+		"pre inline":     "Output: <pre class=\"x\">Tannin\nlevels</pre>\n\nThen Tannin.\n",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -103,6 +107,24 @@ func TestXrefFix_NeverLinksNonProse(t *testing.T) {
 			}
 			if plan.Links[0].Before != "Then Tannin." {
 				t.Fatalf("linked the wrong mention: %+v", plan.Links[0])
+			}
+		})
+	}
+}
+
+// Negative controls for the code-block mask: an indented list continuation is
+// prose, not an indented code block, and a tag that merely starts with "pre"
+// (<presigned>) opens no pre span. Both mentions still get the link.
+func TestXrefFix_CodeBlockMaskSparesProse(t *testing.T) {
+	cases := map[string]struct{ body, before string }{
+		"list continuation": {"- First item\n\n    Tannin dries the palate.\n", "    Tannin dries the palate."},
+		"presigned tag":     {"Fetch the <presigned> url.\n\nThen Tannin.\n", "Then Tannin."},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, plan := xrefPlanFor(t, c.body, nil)
+			if len(plan.Links) != 1 || plan.Links[0].Before != c.before {
+				t.Fatalf("want one link on %q, got %+v (skipped %+v)", c.before, plan.Links, plan.Skipped)
 			}
 		})
 	}
