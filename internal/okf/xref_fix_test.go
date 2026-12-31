@@ -98,6 +98,11 @@ func TestXrefFix_NeverLinksNonProse(t *testing.T) {
 		"tab code":       "Example config:\n\n\tlevel: Tannin\n\nThen Tannin.\n",
 		"pre block":      "<pre>\nmeasure Tannin\n</pre>\n\nThen Tannin.\n",
 		"pre inline":     "Output: <pre class=\"x\">Tannin\nlevels</pre>\n\nThen Tannin.\n",
+		// Left as plain text by the parser, so only the bracket and URL masks
+		// keep a link out of them.
+		"non-linkified url":  "Copy s3://bucket/tannin first.\n\nThen Tannin.\n",
+		"unresolved ref":     "See [Tannin][nope] here.\n\nThen Tannin.\n",
+		"unresolved bracket": "A [draft about Tannin] note.\n\nThen Tannin.\n",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
