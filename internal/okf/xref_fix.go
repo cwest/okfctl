@@ -688,43 +688,18 @@ func blankInBundleLabels(b *Bundle, fromFile, body string) (string, bool) {
 	}
 	var spans [][2]int
 	for _, loc := range inlineLinkSpans(body) {
-		if loc[0] > 0 && body[loc[0]-1] == '!' {
+		// The link text is the run after the LAST `[` before `](`: a stray
+		// earlier `[` on the line is prose, not part of the label.
+		open := loc[0] + strings.LastIndexByte(body[loc[0]:loc[2]-2], '[')
+		if open > 0 && body[open-1] == '!' {
 			continue // image, not a link
 		}
 		if inBundle(loc[2], loc[3]) {
-			spans = append(spans, [2]int{loc[0] + 1, loc[2] - 2})
+			spans = append(spans, [2]int{open + 1, loc[2] - 2})
 		}
 	}
 	if strings.Contains(body, "]:") {
-		lower := strings.ToLower(body)
-		for _, def := range refDefMatches(body) {
-			label := body[def[2]:def[3]]
-			if strings.HasPrefix(label, "^") || !inBundle(def[4], def[5]) {
-				continue
-			}
-			needle := "[" + strings.ToLower(label) + "]"
-			for i := 0; ; {
-				j := strings.Index(lower[i:], needle)
-				if j < 0 {
-					break
-				}
-				at := i + j
-				i = at + len(needle)
-				if at >= def[0] && at < def[1] || i < len(lower) && lower[i] == ':' {
-					continue // a definition, not a usage
-				}
-				if i < len(lower) && lower[i] == '(' {
-					continue // an inline link's text, resolved above
-				}
-				spans = append(spans, [2]int{at + 1, i - 1})
-				if at > 0 && body[at-1] == ']' {
-					// `[text][ref]`: the visible label is the text before.
-					if k := strings.LastIndexByte(body[:at-1], '['); k >= 0 {
-						spans = append(spans, [2]int{k + 1, at - 1})
-					}
-				}
-			}
-		}
+		spans = append(spans, inBundleRefUsages(body, inBundle)...)
 	}
 	if len(spans) == 0 {
 		return body, false
@@ -738,4 +713,68 @@ func blankInBundleLabels(b *Bundle, fromFile, body string) (string, bool) {
 		}
 	}
 	return string(out), true
+}
+
+// inBundleRefUsages returns the label spans of reference-link usages
+// (`[text][ref]`, `[ref][]`, `[ref]`) whose definition resolves in-bundle.
+// Reference labels match case-insensitively, so only the short label is
+// lowered, as a set key; every offset stays in body coordinates because
+// lowering can change a rune's byte length.
+func inBundleRefUsages(body string, inBundle func(start, end int) bool) [][2]int {
+	defs := refDefMatches(body)
+	refs := map[string]bool{}
+	for _, def := range defs {
+		label := body[def[2]:def[3]]
+		if strings.HasPrefix(label, "^") || !inBundle(def[4], def[5]) {
+			continue
+		}
+		refs[strings.ToLower(label)] = true
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	inDef := func(at int) bool {
+		for _, d := range defs {
+			if at >= d[0] && at < d[1] {
+				return true
+			}
+		}
+		return false
+	}
+	var spans [][2]int
+	for i := 0; ; {
+		j := strings.IndexByte(body[i:], '[')
+		if j < 0 {
+			break
+		}
+		at := i + j
+		k := strings.IndexByte(body[at+1:], ']')
+		if k < 0 {
+			break // no `]` after at, so none after a later `[`
+		}
+		end := at + 1 + k // the `]` closing this group
+		i = at + 1
+		if !refs[strings.ToLower(body[at+1:end])] {
+			continue
+		}
+		var next byte
+		if end+1 < len(body) {
+			next = body[end+1]
+		}
+		if next == ':' || inDef(at) {
+			continue // a definition, not a usage
+		}
+		if next == '(' {
+			continue // an inline link's text, resolved above
+		}
+		spans = append(spans, [2]int{at + 1, end})
+		if at > 0 && body[at-1] == ']' {
+			// `[text][ref]`: the visible label is the text before.
+			if t := strings.LastIndexByte(body[:at-1], '['); t >= 0 {
+				spans = append(spans, [2]int{t + 1, at - 1})
+			}
+		}
+		i = end + 1
+	}
+	return spans
 }

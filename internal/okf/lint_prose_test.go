@@ -370,6 +370,11 @@ func TestLint_MissingXref_InBundleLinkLabelIsNotAMention(t *testing.T) {
 		"reference full":   "See [Foo, Bar, and Baz][cmp] for the comparison.\n\n[cmp]: other.md",
 		"reference short":  "See [Foo, Bar, and Baz] for the comparison.\n\n[Foo, Bar, and Baz]: other.md",
 		"reference collap": "See [Foo, Bar, and Baz][] for the comparison.\n\n[foo, bar, and baz]: other.md",
+		// Lowercasing U+023A grows it from 2 to 3 bytes; offsets taken from a
+		// lowered copy overrun body and used to panic lint.
+		"length-growing rune":   strings.Repeat("\u023a", 40) + " See [Foo, Bar, and Baz][cmp].\n\n[cmp]: other.md",
+		"length-shrinking rune": strings.Repeat("\u212a", 40) + " See [Foo, Bar, and Baz][cmp].\n\n[cmp]: other.md",
+		"case-folded reference": "See [Foo, Bar, and Baz][CMP].\n\n[cmp]: other.md",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -398,6 +403,12 @@ func TestLint_MissingXref_InBundleLabelRuleKeepsRealMentions(t *testing.T) {
 		"broken in-bundle":    "See [Foo, Bar, and Baz](missing.md) for the comparison.",
 		"external reference":  "See [Bar][ext].\n\n[ext]: https://example.com",
 		"non-concept in-tree": "See [Bar script](refs/run.py) for the comparison.",
+		// A stray `[` earlier on the line is not part of the link text: the
+		// label is only the run after the last `[` before `](`.
+		"stray bracket before link": "Note [Bar matters here. See [Foo](other.md).",
+		// Lowercasing Kelvin sign (3 bytes) yields k (1 byte): label offsets
+		// must stay in body coordinates or the wrong bytes get blanked.
+		"length-shrinking rune": strings.Repeat("\u212a", 40) + " Bar matters. See [Foo, Bar, and Baz][cmp].\n\n[cmp]: other.md",
 	}
 	for name, body := range cases {
 		t.Run(name, func(t *testing.T) {
