@@ -218,6 +218,37 @@ func TestLintFix_ReportsSkipped(t *testing.T) {
 	}
 }
 
+// #419: --fix --dry-run lists a pair whose only mention is a citation entry
+// as skipped, and the real run leaves the entry alone while lint keeps
+// reporting the finding.
+func TestLintFix_SkipsCitationEntry(t *testing.T) {
+	entry := "[8] Tannin Project. https://example.com/tannin-project"
+	dir := writeLintFixture(t, map[string]string{
+		"index.md":       fixIndex,
+		"a.md":           doc("Concept", "A", "A claim.[8]\n\n## Citations\n\n"+entry),
+		"b.md":           doc("Concept", "B", "Nothing."),
+		"wine/tannin.md": doc("Concept", "Tannin", "Astringency."),
+	})
+	out, err := runOKF(t, "lint", "--fix", "missing-xref", "--dry-run", dir)
+	if err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if !strings.Contains(out, `skip a.md: no linkable mention of "Tannin" (wine/tannin.md)`) ||
+		!strings.Contains(out, "0 link(s) in 0 node(s) would be added") || strings.Contains(out, "would link") {
+		t.Fatalf("dry-run output:\n%s", out)
+	}
+	before := readFile(t, filepath.Join(dir, "a.md"))
+	if out, err = runOKF(t, "lint", "--fix", "missing-xref", dir); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	if got := readFile(t, filepath.Join(dir, "a.md")); got != before {
+		t.Fatalf("citation entry edited:\n%s", got)
+	}
+	if lint, _ := runOKF(t, "lint", dir); !strings.Contains(lint, "missing-xref") {
+		t.Fatalf("finding no longer reported:\n%s", lint)
+	}
+}
+
 // --since narrows the fix to nodes changed since the ref, as it narrows the
 // report.
 func TestLintFix_SinceScopesSources(t *testing.T) {

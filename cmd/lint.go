@@ -203,7 +203,7 @@ func newLintCmd() *cobra.Command {
 			"first mention of each title missing-xref found, keeping the text as written. It " +
 			"links only a mention the check counts, and only in running prose: never inside " +
 			"code or raw HTML code elements (<code>, <kbd>, <pre> and the like), an HTML " +
-			"block, link text, a footnote definition, a URL or frontmatter. It passes over a mention joined into " +
+			"block, link text, a footnote definition, a # Citations entry, a URL or frontmatter. It passes over a mention joined into " +
 			"a longer name by -, _ or . (gke-labs) for the next one. The destination takes " +
 			"the form most of the bundle's links use, /-rooted or relative to the file. A " +
 			"finding with no mention a link can go on (only inside other link text, say) is " +
