@@ -21,7 +21,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/cwest/okfctl/internal/okf"
 )
@@ -585,7 +587,32 @@ func TestHandler_UnknownPath404(t *testing.T) {
 	}
 }
 
+// The package clock is pinned so the /stats response clock (generated_at) is
+// the same on both calls; with the wall clock, two calls that straddle a
+// second boundary differ there and the comparison flakes.
 func TestHandler_Deterministic(t *testing.T) {
+	fixedNow(t)
+	assertIdenticalAcrossCalls(t, func(_ *testing.T, _, body string) string { return body })
+}
+
+// Regression: /stats stamps a top-level generated_at from the package clock.
+// A clock that advances one second on every read forces a second boundary
+// between the two calls; bundle content must still be identical once that
+// per-request response clock is set aside.
+func TestHandler_Deterministic_ClockTicksBetweenCalls(t *testing.T) {
+	orig := now
+	var ticks atomic.Int64
+	base := time.Date(2026, 12, 30, 23, 59, 59, 0, time.UTC)
+	now = func() time.Time { return base.Add(time.Duration(ticks.Add(1)) * time.Second) }
+	t.Cleanup(func() { now = orig })
+
+	assertIdenticalAcrossCalls(t, withoutResponseClock)
+}
+
+// assertIdenticalAcrossCalls requests /stats and /graph twice each and requires
+// identical bodies after normalize.
+func assertIdenticalAcrossCalls(t *testing.T, normalize func(t *testing.T, path, body string) string) {
+	t.Helper()
 	dir := writeBundle(t)
 	b := loadBundle(t, dir)
 	h := NewHandler(b, nil)
@@ -593,7 +620,7 @@ func TestHandler_Deterministic(t *testing.T) {
 	body := func(path string) string {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
-		return rec.Body.String()
+		return normalize(t, path, rec.Body.String())
 	}
 	for _, p := range []string{"/api/v1/stats", "/api/v1/graph"} {
 		if body(p) != body(p) {
