@@ -542,3 +542,18 @@ func TestLineWindow(t *testing.T) {
 		t.Fatalf("after %q", after)
 	}
 }
+
+// The fix reads the same detector as the check: a title quoted only in the
+// label of an in-bundle link is no finding, so it is neither linked nor listed
+// as skipped. The external-label pair is still a finding the fix cannot link.
+func TestXrefFix_InBundleLabelIsNoFinding(t *testing.T) {
+	extra := map[string]string{"b.md": "---\ntype: Concept\ntitle: Oak and Tannin\n---\n\nBarrels.\n"}
+	_, plan := xrefPlanFor(t, "See [Oak and Tannin](b.md).\n", extra)
+	if len(plan.Links) != 0 || len(plan.Skipped) != 0 {
+		t.Fatalf("in-bundle label: links %+v skipped %+v", plan.Links, plan.Skipped)
+	}
+	_, plan = xrefPlanFor(t, "See [Tannin](https://example.com/t).\n", nil)
+	if len(plan.Links) != 0 || len(plan.Skipped) != 1 || plan.Skipped[0].Target != "wine/tannin.md" {
+		t.Fatalf("external label: links %+v skipped %+v", plan.Links, plan.Skipped)
+	}
+}

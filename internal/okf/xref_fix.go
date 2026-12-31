@@ -64,10 +64,16 @@ type xrefPair struct {
 // A title shared by more than one node is ambiguous and never matched; a
 // title in ignore (lowercased keys) is never matched either.
 //
+// The label of a link that resolves to a concept node of the bundle is not
+// read: it names the node the link already goes to, so a title quoted inside
+// it ("[Foo, Bar, and Baz](other.md)" quoting "Bar") is part of that node's
+// name, not a concept this node discusses. The label of an external or broken
+// link is still prose a reader sees.
+//
 // The check reports every pair; the fix links the pairs that have a linkable
-// mention and lists the rest as skipped (a title seen only as the text of
-// another link, for example: link text is prose a reader sees, so the pair is
-// a real missing-xref, but no edit can nest a link there).
+// mention and lists the rest as skipped (a title seen only as the text of an
+// external link, for example: the pair is a real missing-xref, but no edit can
+// nest a link there).
 func missingXrefPairs(b *Bundle, prose map[string]string, ignore map[string]bool) []xrefPair {
 	titleToPath := map[string]string{}
 	ambiguous := map[string]bool{}
@@ -100,6 +106,11 @@ func missingXrefPairs(b *Bundle, prose map[string]string, ignore map[string]bool
 		mentioned := idx.matches(strings.ToLower(prose[path]))
 		if len(mentioned) == 0 {
 			return
+		}
+		// Only a node that mentions some title pays for the label pass;
+		// blanking labels can remove mentions, never add one.
+		if body, ok := blankInBundleLabels(b, path, b.Nodes[path].Body); ok {
+			mentioned = idx.matches(strings.ToLower(proseBody(&Node{Body: body})))
 		}
 		linked := linkedTargets(b, path, b.Nodes[path])
 		for _, title := range mentioned {
@@ -657,4 +668,113 @@ func lineWindow(line string, s, e int, repl string) (string, string) {
 	before := pre + line[from:to] + post
 	after := pre + line[from:s] + repl + line[e:to] + post
 	return before, after
+}
+
+// blankInBundleLabels returns body with the label of every link that resolves
+// to a concept node of the bundle overwritten by spaces, and whether it
+// changed anything. Inline links `[label](target)` and reference usages
+// (`[text][ref]`, `[ref][]`, `[ref]`) whose definition resolves in-bundle are
+// both covered; images, external links, and links that resolve to no concept
+// node keep their label. Resolution is the shared §6 resolver scanNodeLinks
+// uses, so "in-bundle" here means exactly what an edge means.
+func blankInBundleLabels(b *Bundle, fromFile, body string) (string, bool) {
+	inBundle := func(start, end int) bool {
+		l, ok := newRawLink(body, start, end)
+		if !ok {
+			return false
+		}
+		r := b.ResolveLink(fromFile, l.url)
+		return r.Kind == RefBundle && r.IsConcept
+	}
+	var spans [][2]int
+	for _, loc := range inlineLinkSpans(body) {
+		// The link text is the run after the LAST `[` before `](`: a stray
+		// earlier `[` on the line is prose, not part of the label.
+		open := loc[0] + strings.LastIndexByte(body[loc[0]:loc[2]-2], '[')
+		if open > 0 && body[open-1] == '!' {
+			continue // image, not a link
+		}
+		if inBundle(loc[2], loc[3]) {
+			spans = append(spans, [2]int{open + 1, loc[2] - 2})
+		}
+	}
+	if strings.Contains(body, "]:") {
+		spans = append(spans, inBundleRefUsages(body, inBundle)...)
+	}
+	if len(spans) == 0 {
+		return body, false
+	}
+	out := []byte(body)
+	for _, s := range spans {
+		for k := s[0]; k < s[1]; k++ {
+			if out[k] != '\n' {
+				out[k] = ' '
+			}
+		}
+	}
+	return string(out), true
+}
+
+// inBundleRefUsages returns the label spans of reference-link usages
+// (`[text][ref]`, `[ref][]`, `[ref]`) whose definition resolves in-bundle.
+// Reference labels match case-insensitively, so only the short label is
+// lowered, as a set key; every offset stays in body coordinates because
+// lowering can change a rune's byte length.
+func inBundleRefUsages(body string, inBundle func(start, end int) bool) [][2]int {
+	defs := refDefMatches(body)
+	refs := map[string]bool{}
+	for _, def := range defs {
+		label := body[def[2]:def[3]]
+		if strings.HasPrefix(label, "^") || !inBundle(def[4], def[5]) {
+			continue
+		}
+		refs[strings.ToLower(label)] = true
+	}
+	if len(refs) == 0 {
+		return nil
+	}
+	inDef := func(at int) bool {
+		for _, d := range defs {
+			if at >= d[0] && at < d[1] {
+				return true
+			}
+		}
+		return false
+	}
+	var spans [][2]int
+	for i := 0; ; {
+		j := strings.IndexByte(body[i:], '[')
+		if j < 0 {
+			break
+		}
+		at := i + j
+		k := strings.IndexByte(body[at+1:], ']')
+		if k < 0 {
+			break // no `]` after at, so none after a later `[`
+		}
+		end := at + 1 + k // the `]` closing this group
+		i = at + 1
+		if !refs[strings.ToLower(body[at+1:end])] {
+			continue
+		}
+		var next byte
+		if end+1 < len(body) {
+			next = body[end+1]
+		}
+		if next == ':' || inDef(at) {
+			continue // a definition, not a usage
+		}
+		if next == '(' {
+			continue // an inline link's text, resolved above
+		}
+		spans = append(spans, [2]int{at + 1, end})
+		if at > 0 && body[at-1] == ']' {
+			// `[text][ref]`: the visible label is the text before.
+			if t := strings.LastIndexByte(body[:at-1], '['); t >= 0 {
+				spans = append(spans, [2]int{t + 1, at - 1})
+			}
+		}
+		i = end + 1
+	}
+	return spans
 }

@@ -14,7 +14,10 @@
 
 package okf
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // These tests pin the prose seam: lint/analyze prose scans must read what a
 // reader SEES (link text, running prose) and never the parts a reader does not
@@ -353,5 +356,78 @@ func TestProseBody_Section5_1_StripsFootnoteDefinitions(t *testing.T) {
 		if !containsWord(toLowerASCII(got), visible) {
 			t.Fatalf("proseBody must preserve prose %q, got: %q", visible, got)
 		}
+	}
+}
+
+// An in-bundle link's label already names where the reader goes next: a title
+// quoted inside that label is part of the linked node's name, not a concept
+// this node discusses. Quoting "Bar" in the label of a link to other.md must
+// not demand a second link to bar.md.
+func TestLint_MissingXref_InBundleLinkLabelIsNotAMention(t *testing.T) {
+	cases := map[string]string{
+		"inline":           "See [Foo, Bar, and Baz](other.md) for the comparison.",
+		"root-absolute":    "See [Foo, Bar, and Baz](/other.md) for the comparison.",
+		"reference full":   "See [Foo, Bar, and Baz][cmp] for the comparison.\n\n[cmp]: other.md",
+		"reference short":  "See [Foo, Bar, and Baz] for the comparison.\n\n[Foo, Bar, and Baz]: other.md",
+		"reference collap": "See [Foo, Bar, and Baz][] for the comparison.\n\n[foo, bar, and baz]: other.md",
+		// Lowercasing U+023A grows it from 2 to 3 bytes; offsets taken from a
+		// lowered copy overrun body and used to panic lint.
+		"length-growing rune":   strings.Repeat("\u023a", 40) + " See [Foo, Bar, and Baz][cmp].\n\n[cmp]: other.md",
+		"length-shrinking rune": strings.Repeat("\u212a", 40) + " See [Foo, Bar, and Baz][cmp].\n\n[cmp]: other.md",
+		"case-folded reference": "See [Foo, Bar, and Baz][CMP].\n\n[cmp]: other.md",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := mkLintBundle(t, map[string]string{
+				"index.md": "---\ntype: Index\ntitle: Index\n---\n\n# Index\n\n- [One](one.md)\n- [Other](other.md)\n- [Bar](bar.md)\n",
+				"one.md":   lintDoc("Concept", "One", body),
+				"other.md": lintDoc("Concept", "Foo, Bar, and Baz", "A comparison."),
+				"bar.md":   lintDoc("Concept", "Bar", "Bar is a concept node."),
+			})
+			for _, f := range findingsFor(Lint(b, LintOptions{}), "missing-xref") {
+				if f.Path == "one.md" {
+					t.Fatalf("\"Bar\" appears only inside the label of an in-bundle link; one.md must not get a missing-xref: %+v", f)
+				}
+			}
+		})
+	}
+}
+
+// Positive controls for the in-bundle label rule: the same title written in
+// running prose beside the in-bundle link, in the label of an external link,
+// or in the label of a link that resolves to no node, is still a mention.
+func TestLint_MissingXref_InBundleLabelRuleKeepsRealMentions(t *testing.T) {
+	cases := map[string]string{
+		"external label":      "See [Bar](https://example.com) and [Foo, Bar, and Baz](other.md).",
+		"prose beside label":  "Bar matters. See [Foo, Bar, and Baz](other.md).",
+		"broken in-bundle":    "See [Foo, Bar, and Baz](missing.md) for the comparison.",
+		"external reference":  "See [Bar][ext].\n\n[ext]: https://example.com",
+		"non-concept in-tree": "See [Bar script](refs/run.py) for the comparison.",
+		// A stray `[` earlier on the line is not part of the link text: the
+		// label is only the run after the last `[` before `](`.
+		"stray bracket before link": "Note [Bar matters here. See [Foo](other.md).",
+		// Lowercasing Kelvin sign (3 bytes) yields k (1 byte): label offsets
+		// must stay in body coordinates or the wrong bytes get blanked.
+		"length-shrinking rune": strings.Repeat("\u212a", 40) + " Bar matters. See [Foo, Bar, and Baz][cmp].\n\n[cmp]: other.md",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			b := mkLintBundle(t, map[string]string{
+				"index.md":    "---\ntype: Index\ntitle: Index\n---\n\n# Index\n\n- [One](one.md)\n- [Other](other.md)\n- [Bar](bar.md)\n",
+				"one.md":      lintDoc("Concept", "One", body),
+				"other.md":    lintDoc("Concept", "Foo, Bar, and Baz", "A comparison."),
+				"bar.md":      lintDoc("Concept", "Bar", "Bar is a concept node."),
+				"refs/run.py": "print('bar')\n",
+			})
+			found := false
+			for _, f := range findingsFor(Lint(b, LintOptions{}), "missing-xref") {
+				if f.Path == "one.md" && strings.Contains(f.Message, "bar.md") {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("\"Bar\" is a mention a reader sees outside any in-bundle link label; one.md must get a missing-xref to bar.md")
+			}
+		})
 	}
 }

@@ -11,6 +11,17 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Fixed
+
+- `okfctl lint`'s `missing-xref` no longer reads a title quoted in the text of
+  a link that goes to a node in the bundle. `[Foo, Bar, and Baz](other.md)`
+  names the node it links to, not a node titled "Bar", so it no longer asks
+  for a link to `bar.md` that `lint --fix missing-xref` can't add. Inline and
+  reference-style links are both covered. The text of an external or broken
+  link, and the same title anywhere else in the prose, still count.
+  `lint --fix missing-xref` reads the same detector, so such a pair is no
+  longer listed as skipped.
+
 ## [0.26.1] - 2026-12-31
 
 ### Fixed

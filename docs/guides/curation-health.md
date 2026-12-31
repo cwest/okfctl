@@ -114,6 +114,11 @@ or `.` (`gke-labs`, `vllm-torchtpu`) and links the next one. A node that
 already links the target is left alone, and the link goes in the form most of
 the bundle's links use: `/`-rooted, or relative to the file.
 
+The text of a link that goes to a node in the bundle isn't a mention. It names
+the node the link goes to, so `[Oak, acidity, and tannin](/wine/structure.md)`
+draws no `missing-xref` to `acidity.md`. The text of an external or broken link
+still counts, which is why `legs.md` gets its finding.
+
 Without `--dry-run`, each changed node goes through the same steps as
 `okfctl node edit`: the whole bundle is validated with the new text first, and
 nothing is written if that fails. Then each node gets `modified` set to now and
