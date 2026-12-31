@@ -194,12 +194,12 @@ key, and still write.
 The §5 checks look like this on one node:
 
 ```text
-$ printf -- '---\ntype: Concept\ntitle: Body\nstatus: verified\nsources:\n  - title: notes\nverified:\n  - by: human:casey\n---\n\n# Body\n\nSee [aging](aging.md).\n' > mykb/wine/body.md
+$ printf -- '---\ntype: Concept\ntitle: Body\nstatus: verified\nsources:\n  - title: notes\nverified:\n  - by: human:alice\n---\n\n# Body\n\nSee [aging](aging.md).\n' > mykb/wine/body.md
 $ okfctl lint mykb | grep body.md
 orphan: wine/body.md has no inbound links (unreachable by traversal)
 source-missing-resource: wine/body.md sources entry #1 has no resource, so it is ignored: every source needs a resource (OKF spec, "Provenance: sources")
 status-lifecycle: wine/body.md has status "verified", which the OKF spec does not define (draft|stable|deprecated), so the concept is not stable and filters to current knowledge exclude it. If this is an epistemic grade, move it to `epistemic`
-verified-event: wine/body.md verified[0] = { by: human:casey } has no at; a verified event needs both by and at, so consumers ignore this event and it does not count toward the trust tier
+verified-event: wine/body.md verified[0] = { by: human:alice } has no at; a verified event needs both by and at, so consumers ignore this event and it does not count toward the trust tier
 ```
 
 ### broken-link only fires when the target exists elsewhere

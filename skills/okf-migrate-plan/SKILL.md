@@ -153,7 +153,7 @@ Pass `--generated-by` and each `missing-actor` item turns into a `timestamp` to
 `generated` rename:
 
 ```text
-$ okfctl migrate mykb --plan migrate-plan.json --generated-by human:casey
+$ okfctl migrate mykb --plan migrate-plan.json --generated-by human:alice
 Wrote migrate-plan.json: 2 file(s) with deterministic edits (8 edit(s)), 2 judgment item(s).
 version: 0.1 -> hold (1 prose-citation/missing-actor item(s) still rely on the v0.2 fallback that declaring v0.3 turns off; resolve them and re-plan, or re-plan with --force-declare)
 edits: 2 file(s); timestamp->generated 2, citations->sources 2, citation titles->sources 0, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
@@ -180,7 +180,7 @@ $ okfctl migrate mykb --apply --plan migrate-plan.json --dry-run
  type: Reference
  title: Acidity
 -timestamp: 2026-06-02T09:15:00Z
-+generated: {by: "human:casey", at: "2026-06-02T09:15:00Z"}
++generated: {by: "human:alice", at: "2026-06-02T09:15:00Z"}
 +sources:
 +  - id: cite-1
 +    resource: "https://en.wikipedia.org/wiki/Acids_in_wine"
@@ -200,7 +200,7 @@ $ okfctl migrate mykb --apply --plan migrate-plan.json --dry-run
  type: Reference
  title: Tannin
 -timestamp: 2026-05-28T22:53:05Z
-+generated: {by: "human:casey", at: "2026-05-28T22:53:05Z"}
++generated: {by: "human:alice", at: "2026-05-28T22:53:05Z"}
 +sources:
 +  - id: cite-1
 +    resource: "https://en.wikipedia.org/wiki/Tannin"
@@ -343,7 +343,7 @@ give up. This run uses a fresh copy of the same v0.1 bundle:
 $ cp -R "$TRANSCRIPT_FIXTURES/migrating/mykb" kb2
 -->
 ```text
-$ okfctl migrate kb2 --plan migrate-plan.json --generated-by human:casey --force-declare
+$ okfctl migrate kb2 --plan migrate-plan.json --generated-by human:alice --force-declare
 Wrote migrate-plan.json: 2 file(s) with deterministic edits (8 edit(s)), 2 judgment item(s).
 version: 0.1 -> declare v0.3 (forced: 1 prose-citation/missing-actor item(s) lose the v0.2 fallback)
 edits: 2 file(s); timestamp->generated 2, citations->sources 2, citation titles->sources 0, root-relative links->/ 1, root-relative path fields->/ 0, timestamps->RFC 3339 0
