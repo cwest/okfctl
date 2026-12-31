@@ -47,8 +47,9 @@ func allRulesBundle(t *testing.T) string {
 			"See the [deploy notes](./sub/deploy.md) and [deploy](deploy.md). Bravo Node matters."),
 		"bravo.md":  c("Concept", "Bravo Node", "epistemic: observed\n", "Back to [Alpha](alpha.md)."),
 		"deploy.md": c("Concept", "Deploy", "epistemic: observed\n", "How to deploy."),
-		// orphan: nothing links here.
-		"orphan.md": c("Concept", "Orphan", "epistemic: observed\n", "Nobody links here."),
+		// orphan: nothing links here. Its title also trips title-length
+		// (over 60 characters) and title-subtitle (after " — ").
+		"orphan.md": c("Concept", "Orphan — a node nobody links to, with a title well past sixty characters", "epistemic: observed\n", "Nobody links here."),
 		// coverage-gap: three nodes mention an alias z.md declares.
 		"z.md":  c("Concept", "Information Architecture", "epistemic: observed\naliases: [Card Sorting]\n", "IA basics."),
 		"c1.md": c("Concept", "C1", "epistemic: observed\n", "We used Card Sorting here."),
@@ -146,7 +147,7 @@ func TestRules_EveryRuleIsReachableFromAFixture(t *testing.T) {
 	// The hash embedder scores title plus body, so the distinct titles keep the
 	// tannin/astringency pair under the 0.80 default; the default threshold is
 	// covered by the semantic lint tests, and this run only proves reachability.
-	all = append(all, envelopeFindings(t, "lint", "--check", "one-way-link", "--semantic",
+	all = append(all, envelopeFindings(t, "lint", "--check", "one-way-link", "--check", "title-length", "--check", "title-subtitle", "--semantic",
 		"--similarity-threshold", "0.5", "--max-similar-per-node", "1", dir)...)
 	all = append(all, envelopeFindings(t, "lint", "--since", "base", "--min-backlinks", "5", dir)...)
 	all = append(all, envelopeFindings(t, "eval", "transparency", dir)...)

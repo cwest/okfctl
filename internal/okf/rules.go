@@ -19,7 +19,8 @@ import "strings"
 // Check names for the findings lint and eval transparency emit. Each one is
 // the legacy `check` string a finding has always carried, and each maps to
 // exactly one Rule in the registry below. CheckOneWayLink and CheckMinBacklinks
-// live beside their detectors in lint_oneway.go. A finding sets Check only from
+// live beside their detectors in lint_oneway.go, and CheckTitleLength and
+// CheckTitleSubtitle in lint_title.go. A finding sets Check only from
 // one of these constants (TestRules_NoAdHocCheckNames).
 const (
 	CheckOrphan                = "orphan"
@@ -96,6 +97,8 @@ func (r Rule) Anchor() string { return strings.ReplaceAll(r.ID, "/", "-") }
 const (
 	cmdLint         = "okfctl lint"
 	cmdLintOneWay   = "okfctl lint --check one-way-link"
+	cmdLintTitleLen = "okfctl lint --check title-length"
+	cmdLintTitleSub = "okfctl lint --check title-subtitle"
 	cmdLintBacklink = "okfctl lint --since <ref> --min-backlinks <n>"
 	cmdLintSemantic = "okfctl lint --semantic"
 	cmdEval         = "okfctl eval transparency"
@@ -216,6 +219,16 @@ var rules = []Rule{
 	rule("okf/trust/citation-unresolved", CheckCitationUnresolved, "CitationUnresolved", cmdEval,
 		"a sources entry names a .md path in the bundle that does not exist",
 		specPathFields),
+
+	// Title hygiene, opt-in. These sit last, not with the other hygiene
+	// rules: a SARIF result's ruleIndex is its rule's place in this list, so
+	// a rule added mid-list would move the index of every rule after it.
+	rule("okf/hygiene/title-length", CheckTitleLength, "TitleLength", cmdLintTitleLen,
+		"a title longer than the bundle's title_max_chars, counted in characters (opt-in)",
+		specFrontmatter),
+	rule("okf/hygiene/title-subtitle", CheckTitleSubtitle, "TitleSubtitle", cmdLintTitleSub,
+		"a title that carries a subtitle after an em dash, an en dash, a colon, or a semicolon followed by a space (opt-in)",
+		specFrontmatter),
 }
 
 func rule(id, check, name, command, description string, spec ...string) Rule {

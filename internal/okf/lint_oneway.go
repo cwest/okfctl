@@ -31,7 +31,9 @@ const (
 )
 
 // OptionalLintChecks lists the check names LintOptions.Checks accepts.
-func OptionalLintChecks() []string { return []string{CheckOneWayLink} }
+func OptionalLintChecks() []string {
+	return []string{CheckOneWayLink, CheckTitleLength, CheckTitleSubtitle}
+}
 
 // IsOptionalLintCheck reports whether name is an opt-in check Lint can run.
 func IsOptionalLintCheck(name string) bool {

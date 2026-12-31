@@ -65,6 +65,9 @@ func newNodeCmd() *cobra.Command {
 			"before it is written, the same as with --body-file.\n\n" +
 			"Overwriting a node, writing outside the bundle, and a path that starts with a dot " +
 			"all exit 1.\n\n" +
+			"When the bundle's .okf sets title_max_chars or title_subtitle: forbid and the " +
+			"title breaks it, new prints a warning on standard error and writes the node " +
+			"anyway. okfctl lint reports the same thing as title-length or title-subtitle.\n\n" +
 			"created and modified are the current time in your local offset. Set " +
 			"SOURCE_DATE_EPOCH to a Unix time and both are that instant in UTC instead, so two " +
 			"runs write the same bytes; see the Environment section of the command reference.\n\n" +
@@ -190,6 +193,7 @@ func newNodeCmd() *cobra.Command {
 			// index never silently drifts. Best-effort: a failure here must not
 			// undo an already-written node, so it is reported, not fatal.
 			if rel, rerr := bundleRel(dir, created); rerr == nil {
+				warnTitleRules(cmd, dir, rel, content)
 				maintainOnCreate(cmd, dir, rel, newNoIgnore)
 			}
 			return nil
@@ -512,6 +516,9 @@ func newNodeCmd() *cobra.Command {
 			"the findings and exits 1, and the node, log.md, and index.md stay byte for byte as " +
 			"they were. A missing or refused --body-file, or a refused --set, exits 1 before " +
 			"anything is written.\n\n" +
+			"When --set title= gives a title that breaks the bundle's .okf title_max_chars or " +
+			"title_subtitle: forbid, edit prints a warning on standard error after it writes. " +
+			"It never refuses the edit for it.\n\n" +
 			"edit won't open index.md or log.md.",
 		Example: "  $ okfctl bundle init desk\n" +
 			"  Initialized OKF bundle in desk\n" +
@@ -578,7 +585,13 @@ func newNodeCmd() *cobra.Command {
 						return fmt.Errorf("%s: %w", p, err)
 					}
 				}
-				return commitEdit(cmd, editBundle, p, abs, candidate, editNoIgnore)
+				if err := commitEdit(cmd, editBundle, p, abs, candidate, editNoIgnore); err != nil {
+					return err
+				}
+				if setsTitle(sets) {
+					warnTitleRules(cmd, editBundle, p, candidate)
+				}
+				return nil
 			}
 			editor := resolveEditor()
 			// Launching the user's configured $EDITOR on the node file is the

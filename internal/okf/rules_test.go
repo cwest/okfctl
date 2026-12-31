@@ -204,6 +204,8 @@ func TestRules_IDsArePinned(t *testing.T) {
 		CheckCoverageGap:           "okf/coverage/gap",
 		CheckTypeHygiene:           "okf/hygiene/type",
 		CheckTagHygiene:            "okf/hygiene/tag",
+		CheckTitleLength:           "okf/hygiene/title-length",
+		CheckTitleSubtitle:         "okf/hygiene/title-subtitle",
 		CheckStatusLifecycle:       "okf/frontmatter/status-lifecycle",
 		CheckSpecVersion:           "okf/frontmatter/spec-version",
 		CheckSourceMissingResource: "okf/frontmatter/source-missing-resource",

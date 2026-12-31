@@ -658,6 +658,15 @@ One check is off by default. Turn it on with `--check`, or list it under lint_ch
     one-way-link             a node links to another that doesn't link back;
                              one finding per pair, keyed on the linking node
 
+Two title checks are off by default too. Turn each on with `--check`, or with its own key in the bundle's .okf file:
+
+    title-length             a title longer than title_max_chars, counted in
+                             characters, not bytes (--check alone uses 60)
+    title-subtitle           a title with a subtitle after " — ", " – ", ": ",
+                             or "; " (.okf: title_subtitle: forbid)
+
+A node with no title is never a title finding. A .okf value okfctl can't read, such as title_max_chars: sixty, exits 1 before any check runs.
+
 A link to a file that exists nowhere isn't a finding. The spec treats it as knowledge no one has written yet. analyze lists it under coverage. The two hygiene checks group spellings that look alike, but two tags can look alike and still mean different things. Read the finding first and rename later. An unparseable stale_after gets a timestamp-form finding and never counts as fresh.
 
 `--semantic` adds two checks that read the index okfctl-search index build writes. similar-unlinked flags two nodes that read alike with no link between them. no-semantic-neighbors flags a node with nothing close to it. Nodes added since the last build aren't in the index. lint can't check them and names them in one stale-index finding. lint loads no model to do this. It reads the index. With no index on disk, lint exits 1 and says to build one.
@@ -695,6 +704,9 @@ okfctl lint --semantic --max-similar-per-node 0 ./mykb
 # On a pull request, list missing backlinks from the nodes it changed
 okfctl lint --check one-way-link --since origin/main ./mykb
 
+# Gate titles on the nodes a pull request changed (.okf: title_max_chars: 60)
+okfctl lint --strict-rules 'okf/hygiene/title*' --since origin/main ./mykb
+
 # Also flag new nodes that fewer than two others link to
 okfctl lint --since origin/main --min-backlinks 2 ./mykb
 
@@ -708,7 +720,7 @@ okfctl lint --format sarif ./mykb > okfctl.sarif
 Flags:
 
 ```
-      --check stringArray            also run an optional check: one-way-link (repeatable; adds to the .okf lint_checks key)
+      --check stringArray            also run an optional check: one-way-link, title-length, title-subtitle (repeatable; adds to the .okf lint_checks, title_max_chars, and title_subtitle keys)
       --coverage-threshold int       min distinct nodes that must mention a term to report a coverage gap (default 3)
       --format string                output format: text (the report for people), json (the versioned JSON envelope, schema okfctl.dev/v1), or sarif (a SARIF 2.1.0 log for code scanning) (default "text")
       --ignore-rules stringArray     drop findings whose rule ID matches this glob from every output format (repeatable; same glob syntax as --strict-rules)
@@ -1002,6 +1014,8 @@ To edit without an editor, pass `--body-file`, `--set`, or both. No editor runs.
 
 The checks and the log and index steps are the same as after an editor. One thing differs: edit judges the new content before it writes it. If it fails, edit prints the findings and exits 1, and the node, log.md, and index.md stay byte for byte as they were. A missing or refused `--body-file`, or a refused `--set`, exits 1 before anything is written.
 
+When `--set` title= gives a title that breaks the bundle's .okf title_max_chars or title_subtitle: forbid, edit prints a warning on standard error after it writes. It never refuses the edit for it.
+
 edit won't open index.md or log.md.
 
 ```
@@ -1144,6 +1158,8 @@ With a type template for `--type` in the bundle, the node starts from that templ
 `--set` key=value and `--source` set frontmatter fields as the node is made, so one call writes the whole node. They work as they do on `okfctl node edit`, which describes them in full. tags=a,b and aliases=a,b each write a list, and repeating the key adds to it. Each `--source` `resource=<r>,id=<id>,title=<t>` writes one sources entry with those keys in that order. `--set` type is refused: use `--type`. The node is validated before it is written, the same as with `--body-file`.
 
 Overwriting a node, writing outside the bundle, and a path that starts with a dot all exit 1.
+
+When the bundle's .okf sets title_max_chars or title_subtitle: forbid and the title breaks it, new prints a warning on standard error and writes the node anyway. okfctl lint reports the same thing as title-length or title-subtitle.
 
 created and modified are the current time in your local offset. Set SOURCE_DATE_EPOCH to a Unix time and both are that instant in UTC instead, so two runs write the same bytes; see the Environment section of the command reference.
 

@@ -182,6 +182,15 @@ target doesn't link back; fix it by adding the backlink or accepting the
 asymmetry. On a pull request, scope it with `--since origin/main` so only the
 nodes the change added or modified are reported. `--since` scopes every check.
 
+`title-length` and `title-subtitle` are off by default too. `title_max_chars: 60`
+in the bundle's `.okf` (or `--check title-length`, which uses 60) flags a title
+over that many characters; `title_subtitle: forbid` (or `--check title-subtitle`)
+flags a title with a subtitle after ` — `, ` – `, `: `, or `; `. Fix it by
+cutting the title to the name and moving the rest into `description`. A long
+title also hides the node from `missing-xref`, which matches the whole title in
+prose. `node new` and `node edit --set title=` warn when a title breaks either
+key, and still write.
+
 The §5 checks look like this on one node:
 
 ```text

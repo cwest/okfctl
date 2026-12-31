@@ -482,3 +482,62 @@ With `--format json`, each one-way-link object in `data` carries `from` and
 `--min-backlinks N` goes with `--since`. It flags each node added since the
 ref that fewer than `N` other nodes link to, as a `min-backlinks` finding. Links
 from `index.md` and `log.md` don't count.
+
+## Titles that grew into summaries (`title-length`, `title-subtitle`)
+
+A title is a name. Over time a busy bundle's titles turn into one-line
+summaries: `k7 — ecosystem-watch project page (Katakate/k7: microVM agent
+sandboxes ...)` where the name is `k7` and the rest belongs in `description`.
+The OKF spec makes `title` an optional display name and puts no bound on it
+([the spec's frontmatter rules](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md#41-frontmatter)),
+so `validate` passes a bundle of long titles. Two lint checks, both off by
+default, flag them:
+
+| check | what it reports |
+|---|---|
+| `title-length` | a title longer than the limit, counted in characters, not bytes; the message gives the length and the limit |
+| `title-subtitle` | a title with a subtitle after ` — `, ` – `, `: `, or `; ` |
+
+A long title costs more than looks. `missing-xref` looks for each node's whole
+title in other nodes' prose, and nobody writes a 139-character title out in a
+sentence, so the check goes quiet for that node.
+
+Turn them on for a bundle with two keys in its `.okf` file:
+
+```yaml
+title_max_chars: 60
+title_subtitle: forbid
+```
+
+Either key works alone. `--check title-length` and `--check title-subtitle` turn
+them on for one run; `--check title-length` with no `title_max_chars` uses 60. A
+separator needs the space after it, so `llm-d`, `10:30`, `https://x`, and a
+closed-up `word—word` aren't subtitles. A node with no `title` is never a
+finding. A value okfctl can't read, such as `title_max_chars: sixty` or
+`title_subtitle: forbidden`, exits 1 before any check runs, so a typo never
+turns the check off without a word.
+
+<!-- transcript: setup
+$ okfctl bundle init titles > /dev/null
+$ printf -- '---\ntype: Concept\ntitle: "k7 — ecosystem-watch project page"\n---\n\n# k7\n' > titles/k7.md
+$ okfctl index build titles > /dev/null
+-->
+```text
+$ printf 'title_max_chars: 20\ntitle_subtitle: forbid\n' > titles/.okf
+$ okfctl lint titles
+title-length: k7.md title is 33 characters, over the limit of 20
+title-subtitle: k7.md title has a subtitle after " — "; the rest belongs in description
+2 lint finding(s)
+```
+
+Both are notes, like every lint rule. To fail CI on them, and only on the
+nodes a pull request touched while an older backlog gets cleared, pair
+`--strict-rules` with `--since`:
+
+```sh
+okfctl lint --strict-rules 'okf/hygiene/title*' --since origin/main ./mykb
+```
+
+`okfctl node new` and `okfctl node edit --set title=` read the same keys. When
+the title breaks one, they print a warning on standard error and write the node
+anyway.

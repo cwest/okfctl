@@ -53,6 +53,10 @@ type LintOptions struct {
 	// OptionalLintChecks). Unknown names are ignored here; the CLI rejects
 	// them before calling Lint.
 	Checks []string
+	// TitleMaxChars is the rune limit the title-length check applies. Zero
+	// means the default (DefaultTitleMaxChars). It has no effect unless
+	// Checks names title-length.
+	TitleMaxChars int
 }
 
 const defaultCoverageThreshold = 3
@@ -86,11 +90,26 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 		func() []LintFinding { return lintFootnoteDefinitions(b) },
 		func() []LintFinding { return lintFootnoteRefRepeats(b) },
 	}
+	var titles TitleRules
+	oneWay := false
 	for _, c := range opts.Checks {
-		if c == CheckOneWayLink {
-			checks = append(checks, func() []LintFinding { return lintOneWayLinks(b) })
-			break
+		switch c {
+		case CheckOneWayLink:
+			oneWay = true
+		case CheckTitleLength:
+			titles.MaxChars = opts.TitleMaxChars
+			if titles.MaxChars <= 0 {
+				titles.MaxChars = DefaultTitleMaxChars
+			}
+		case CheckTitleSubtitle:
+			titles.ForbidSubtitle = true
 		}
+	}
+	if oneWay {
+		checks = append(checks, func() []LintFinding { return lintOneWayLinks(b) })
+	}
+	if titles != (TitleRules{}) {
+		checks = append(checks, func() []LintFinding { return lintTitles(b, titles) })
 	}
 	// Every check only reads the bundle, so they run concurrently; results are
 	// concatenated in the order above, so the sort below sees the same input
