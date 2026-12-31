@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-31
+
 ### Added
 
 - `okfctl lint` gains two opt-in title checks, `title-length`
@@ -26,7 +28,7 @@ tagged release, goreleaser generates the release notes from the commit log
   `node edit --set title=` print a warning, never a refusal, when the title
   breaks a key the bundle sets. OKF v0.3 §4.1 puts no bound on `title`, so
   these are lint advice and never a `validate` finding. A bundle without the
-  keys gets the same lint findings as before.
+  keys gets the same lint findings as before. (#412)
 - `okfctl lint --fix missing-xref` links each `missing-xref` finding instead of
   reporting it: in each node, the first mention of the other node's title
   becomes a Markdown link, with the text kept as written (#411). It links only
@@ -42,11 +44,29 @@ tagged release, goreleaser generates the release notes from the commit log
   `node edit` path: the bundle is validated with every new body before
   anything is written, then each node gets `modified` set and an
   `edited <path>` line in `log.md`, and `index.md` is rebuilt once. `--since`
-  narrows the fix to changed nodes.
+  narrows the fix to changed nodes. (#413)
 - An `xref_ignore` key in the bundle's `.okf` file lists titles that
   `missing-xref` never reports and `--fix` never links, for a title that is
   also a plain word (`xref_ignore: grain, baseline`). `LintOptions.XrefIgnore`
-  carries the same list in the Go API.
+  carries the same list in the Go API. (#413)
+
+### Documentation
+
+- The install page shows install runs recorded against the published
+  v0.25.0. (#409)
+
+### Build
+
+- `github.com/yuin/goldmark` was bumped from 1.8.4 to 1.8.8, and the site's
+  `astro` (7.5.3) and `@astrojs/starlight` (0.43.4) were bumped. Of these,
+  only the goldmark bump changes the `okfctl` binary. (#401, #402)
+- `TestHandler_Deterministic` pins the response clock, so it no longer fails
+  when its two requests straddle a second boundary, and five test files gain
+  the Apache license header the rest of the repository carries. Neither
+  changes the `okfctl` binary. (#414, #415)
+- The last test file with a different copyright holder and the `AUTHORS`
+  file now name Google LLC, like `LICENSE` and every other file. This doesn't
+  change the `okfctl` binary. (#417)
 
 ## [0.25.0] - 2026-12-30
 
@@ -1744,7 +1764,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/cwest/okfctl/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/cwest/okfctl/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/cwest/okfctl/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/cwest/okfctl/compare/v0.22.0...v0.23.0

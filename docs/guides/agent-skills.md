@@ -35,7 +35,7 @@ The other four each cover one job:
 | Skill | Use it when | Commands it covers |
 |---|---|---|
 | `okf-authoring` | you're starting a bundle, adding, renaming, or removing nodes, or turning existing Markdown files into nodes in place | `bundle init`, the `node` commands, `template list`, `index build`, `index check`, `log append` |
-| `okf-curation-health` | you need to know whether a bundle is ready to merge | `validate` (with `--templates`), `lint` (with `--strict` and `--json`), `index check` |
+| `okf-curation-health` | you need to know whether a bundle is ready to merge | `validate` (with `--templates`), `lint` (with `--strict`, `--json`, the title checks, and `--fix missing-xref`), `index check` |
 | `okf-migrate-plan` | a bundle is on OKF v0.1 or v0.2 and you want v0.3 | `migrate` with `--plan`, `--generated-by`, `--resolve`, `--dry-run`, and `--apply` |
 | `okf-semantic-search` | you want the nodes that say the same thing and don't link each other | `okfctl-search index build`, `okfctl-search --semantic`, `okfctl-search related`, `lint --semantic` |
 

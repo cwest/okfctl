@@ -6,7 +6,7 @@ author: okfctl
 license: Apache-2.0
 metadata:
   okfctl:
-    version: "0.25.0"
+    version: "0.26.0"
   hermes:
     tags: [okfctl, okf, audit, upgrade, mcp, skills]
     related_skills: [using-okfctl]
@@ -203,7 +203,7 @@ today and breaks when the old name goes. **Fix:** use the flag `--help` lists.
 The script prints the bundles it found, then one numbered finding per problem:
 
 ```text
-okfctl: 0.25.0
+okfctl: 0.26.0
 bundles:
   /src/team-kb  okf_version: 0.3 (declared in index.md)  mcp: yes
   /src/wiki  okf_version: 0.2 (declared in .okf)  mcp: no
@@ -219,7 +219,7 @@ F2 agent/scripts/count-nodes.sh:4
    problem: touches bundle files without okfctl: find /src/team-kb -name '*.md' | wc -l
    fix: okfctl node list --bundle <bundle>, or okfctl bundle info <bundle> for counts (MCP: okf_stats)
 F3 agent/skills/kb.md:12
-   problem: `okfctl node lst` is not a command in okfctl 0.25.0
+   problem: `okfctl node lst` is not a command in okfctl 0.26.0
    fix: find its current name in `okfctl node --help`
 ```
 

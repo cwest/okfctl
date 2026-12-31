@@ -1,6 +1,6 @@
 ---
 name: okf-curation-health
-description: Use when checking an OKF bundle with okfctl. validate checks OKF spec conformance and opt-in type templates; lint reports curation findings (orphans, missing links, broken links and path fields, coverage gaps, type and tag drift, OKF v0.3 §5 frontmatter). Both gate CI.
+description: Use when checking an OKF bundle with okfctl. validate checks OKF spec conformance and opt-in type templates; lint reports curation findings (orphans, missing links, broken links and path fields, coverage gaps, type and tag drift, OKF v0.3 §5 frontmatter, opt-in title checks); lint --fix missing-xref adds the links missing-xref reports. Both gate CI.
 version: 2.0.0
 author: okfctl
 license: Apache-2.0
