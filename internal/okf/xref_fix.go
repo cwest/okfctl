@@ -200,8 +200,8 @@ func (p *XrefFixPlan) Sources() []string {
 // containers only, so never in any code block, an HTML block, raw HTML or an
 // inline code element, link or image text, or a bare URL), where a link
 // would nest or break the construct, and outside every legacy body
-// `# Citations` section, where it would rewrite a citation entry. When two titles' mentions overlap, the
-// longer title is linked.
+// `# Citations` section, where it would rewrite a citation entry. When two
+// titles' mentions overlap, the longer title is linked.
 //
 // The destination takes the form the bundle's own body links use most
 // (§6 rule 2 `/`-rooted or §6 rule 3 file-relative), `/`-rooted on a tie or

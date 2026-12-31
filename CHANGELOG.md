@@ -11,6 +11,19 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+### Fixed
+
+- `okfctl lint --fix missing-xref` no longer links a title inside a
+  `# Citations` section (#419). The section is a list of source records, so a
+  body cross-link pass turned `[8] Tannin Project. …` into
+  `[8] [Tannin](/wine/tannin.md) Project. …`. The fix now passes over every
+  `# Citations` section in a body, from its heading to the next heading of the
+  same or a higher level, group sub-headings like `## Tier 1` included, and
+  links the next prose mention instead. A pair whose only mention is a
+  citation entry is listed as skipped; plain `lint` still reports it. The
+  section is the one okfctl's citation migration already recognizes;
+  `## References` and `## Sources` are unchanged.
+
 ## [0.26.0] - 2026-12-31
 
 ### Added
