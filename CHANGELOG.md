@@ -26,7 +26,7 @@ tagged release, goreleaser generates the release notes from the commit log
   `node edit --set title=` print a warning, never a refusal, when the title
   breaks a key the bundle sets. OKF v0.3 §4.1 puts no bound on `title`, so
   these are lint advice and never a `validate` finding. A bundle without the
-  keys gets the same lint output as before.
+  keys gets the same lint findings as before.
 
 ## [0.25.0] - 2026-12-30
 

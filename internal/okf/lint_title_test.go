@@ -51,7 +51,7 @@ func TestLint_TitleLength_OverLimitFires(t *testing.T) {
 }
 
 // Negative controls: exactly at the limit, and a title of 60 multi-byte runes
-// (180 bytes), are silent. Length counts runes, not bytes.
+// (150 bytes), are silent. Length counts runes, not bytes.
 func TestLint_TitleLength_AtLimitAndMultiByteSilent(t *testing.T) {
 	multi := strings.Repeat("é", 30) + strings.Repeat("日", 30)
 	if len(multi) <= 60 {
