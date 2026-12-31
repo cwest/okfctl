@@ -27,6 +27,25 @@ tagged release, goreleaser generates the release notes from the commit log
   breaks a key the bundle sets. OKF v0.3 §4.1 puts no bound on `title`, so
   these are lint advice and never a `validate` finding. A bundle without the
   keys gets the same lint findings as before.
+- `okfctl lint --fix missing-xref` links each `missing-xref` finding instead of
+  reporting it: in each node, the first mention of the other node's title
+  becomes a Markdown link, with the text kept as written (#411). It links only
+  a mention the check itself counts, through the same prose reading, so code,
+  link text, footnote definitions, URLs and frontmatter are never touched, and
+  it passes over a mention joined into a longer name by `-`, `_` or `.`
+  (`gke-labs`, `vllm-torchtpu`) for the next plain one. The destination takes
+  the form most of the bundle's body links use (`/`-rooted or file-relative).
+  A finding whose only mentions sit inside other link text or a URL is listed
+  as skipped. `--dry-run` prints every planned link with its line before and
+  after and writes nothing. Without it, each changed node goes through the
+  `node edit` path: the bundle is validated with every new body before
+  anything is written, then each node gets `modified` set and an
+  `edited <path>` line in `log.md`, and `index.md` is rebuilt once. `--since`
+  narrows the fix to changed nodes.
+- An `xref_ignore` key in the bundle's `.okf` file lists titles that
+  `missing-xref` never reports and `--fix` never links, for a title that is
+  also a plain word (`xref_ignore: grain, baseline`). `LintOptions.XrefIgnore`
+  carries the same list in the Go API.
 
 ## [0.25.0] - 2026-12-30
 

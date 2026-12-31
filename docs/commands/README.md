@@ -618,7 +618,7 @@ Report what a curator should look at: orphans, unlinked mentions, broken links, 
 
 lint reports what a careful curator would want a second look at. You can pass validate with a node no other node links to, or with a node that names another and doesn't link it. lint prints one line per finding, then a count. It exits 0 by default. Run lint `--strict` in CI and it exits 1 on any finding.
 
-It never edits a file. No finding makes a bundle fail the spec, so validate can pass where lint doesn't. These are its checks:
+It never edits a file unless you pass `--fix`. No finding makes a bundle fail the spec, so validate can pass where lint doesn't. These are its checks:
 
     orphan                   nothing links to the node, not index.md or log.md either
     missing-xref             the body names another node's title but doesn't link it
@@ -679,6 +679,8 @@ Every finding has a rule ID, such as okf/link/broken; the rule reference lists t
 
 `--format` sarif prints a SARIF 2.1.0 log for code scanning. It declares every rule and gives each finding the path of the node it's about, relative to the bundle. A finding about the whole bundle has no location. Every rule is a note unless `--strict-rules` matches it, and then it's an error. okfctl writes the file and uploads nothing.
 
+`--fix` missing-xref edits nodes instead of reporting. In each node it links the first mention of each title missing-xref found, keeping the text as written. It links only a mention the check counts, so code, link text, footnote definitions, URLs and frontmatter are never touched, and it passes over a mention joined into a longer name by -, _ or . (gke-labs) for the next one. The destination takes the form most of the bundle's links use, /-rooted or relative to the file. A finding with no mention a link can go on (only inside other link text, say) is listed as skipped. `--dry-run` prints each planned link with its line before and after and writes nothing. Without it, each changed node goes through node edit's steps: the bundle is validated with every new body first and nothing is written if that fails, then each node gets modified set to now and an "edited `<path>`" line in log.md, and index.md is rebuilt once. `--since` narrows the fix to nodes changed since the ref. A title listed under xref_ignore in the bundle's .okf file (xref_ignore: grain, baseline) is never reported or linked, for a title that is also a plain word.
+
 ```
 okfctl lint [bundle-dir] [flags]
 ```
@@ -715,6 +717,10 @@ okfctl lint --strict-rules 'okf/link/*' --ignore-rules 'okf/semantic/*' ./mykb
 
 # Write a SARIF log for a code-scanning upload
 okfctl lint --format sarif ./mykb > okfctl.sarif
+
+# Preview the links --fix would add for missing-xref, then add them
+okfctl lint --fix missing-xref --dry-run ./mykb
+okfctl lint --fix missing-xref ./mykb
 ```
 
 Flags:
@@ -722,6 +728,8 @@ Flags:
 ```
       --check stringArray            also run an optional check: one-way-link, title-length, title-subtitle (repeatable; adds to the .okf lint_checks, title_max_chars, and title_subtitle keys)
       --coverage-threshold int       min distinct nodes that must mention a term to report a coverage gap (default 3)
+      --dry-run[=true|false]         with --fix: print each planned edit and write nothing
+      --fix string                   edit nodes to fix one check's findings instead of reporting them: missing-xref links each title's first mention
       --format string                output format: text (the report for people), json (the versioned JSON envelope, schema okfctl.dev/v1), or sarif (a SARIF 2.1.0 log for code scanning) (default "text")
       --ignore-rules stringArray     drop findings whose rule ID matches this glob from every output format (repeatable; same glob syntax as --strict-rules)
       --max-similar-per-node int     show each node's top N similar-unlinked pairs and count the rest in one finding; 0 shows all (used only with --semantic) (default 5)

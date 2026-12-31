@@ -57,6 +57,10 @@ type LintOptions struct {
 	// means the default (DefaultTitleMaxChars). It has no effect unless
 	// Checks names title-length.
 	TitleMaxChars int
+	// XrefIgnore lists node titles missing-xref never reports, matched
+	// case-insensitively: the guard for a title that is also a common word.
+	// okfctl lint fills it from the bundle's .okf xref_ignore key.
+	XrefIgnore []string
 }
 
 const defaultCoverageThreshold = 3
@@ -75,7 +79,7 @@ func Lint(b *Bundle, opts LintOptions) []LintFinding {
 	prose := proseBodies(b)
 	checks := []func() []LintFinding{
 		func() []LintFinding { return lintOrphans(b) },
-		func() []LintFinding { return lintMissingXrefsWith(b, prose) },
+		func() []LintFinding { return lintMissingXrefsWith(b, prose, ignoreSet(opts.XrefIgnore)) },
 		func() []LintFinding { return lintBrokenLinks(b) },
 		func() []LintFinding { return lintCoverageGapsWith(b, threshold, prose) },
 		func() []LintFinding { return lintTypeHygiene(b) },
@@ -304,66 +308,20 @@ func linkedTargets(b *Bundle, path string, n *Node) map[string]bool {
 // lintMissingXrefsWith reports a node whose prose body names another node's
 // unambiguous title without linking to it, over precomputed prose bodies
 // (prose[path] == proseBody(b.Nodes[path])).
-func lintMissingXrefsWith(b *Bundle, prose map[string]string) []LintFinding {
-	// Map every concept node's title (lowercased) to its path. A title shared by
-	// more than one node is AMBIGUOUS: a bare mention cannot be attributed to a
-	// single node, so it is dropped (recorded as "" and skipped below) rather
-	// than resolved to whichever node happened to load last.
-	titleToPath := map[string]string{}
-	ambiguous := map[string]bool{}
-	for path, n := range b.Nodes {
-		t := strings.ToLower(strings.TrimSpace(nodeTitle(n)))
-		if t == "" {
-			continue
-		}
-		if _, seen := titleToPath[t]; seen {
-			ambiguous[t] = true
-			continue
-		}
-		titleToPath[t] = path
-	}
-	// An ambiguous title can never produce a finding, so it stays out of the
-	// index. The index reports, per body, exactly the titles containsWord
-	// would match, in sorted order (the deterministic per-node title order).
-	var titles []string
-	for t := range titleToPath {
-		if !ambiguous[t] {
-			titles = append(titles, t)
-		}
-	}
-	idx := newTitleIndex(titles)
-
-	paths := make([]string, 0, len(b.Nodes))
-	for path := range b.Nodes {
-		paths = append(paths, path)
-	}
-	perNode := make([][]LintFinding, len(paths))
-	ForEachIndex(len(paths), func(i int) {
-		path := paths[i]
-		n := b.Nodes[path]
-		mentioned := idx.matches(strings.ToLower(prose[path]))
-		if len(mentioned) == 0 {
-			return
-		}
-		linked := linkedTargets(b, path, n)
-		for _, title := range mentioned {
-			target := titleToPath[title]
-			if target == path {
-				continue // a node mentioning its own title is not a missing xref
-			}
-			if linked[target] {
-				continue // already links to it
-			}
-			perNode[i] = append(perNode[i], LintFinding{
-				Check:   CheckMissingXref,
-				Path:    path,
-				Message: fmt.Sprintf("missing-xref: %s mentions %q but does not link to %s", path, nodeTitle(b.Nodes[target]), target),
-			})
-		}
-	})
+//
+// A title shared by more than one node is AMBIGUOUS: a bare mention cannot be
+// attributed to a single node, so it never produces a finding rather than
+// resolving to whichever node happened to load last. A title listed in ignore
+// (the .okf xref_ignore key, lowercased) never produces one either. The
+// detector is missingXrefPairs, which lint --fix missing-xref shares.
+func lintMissingXrefsWith(b *Bundle, prose map[string]string, ignore map[string]bool) []LintFinding {
 	var out []LintFinding
-	for _, fs := range perNode {
-		out = append(out, fs...)
+	for _, p := range missingXrefPairs(b, prose, ignore) {
+		out = append(out, LintFinding{
+			Check:   CheckMissingXref,
+			Path:    p.source,
+			Message: fmt.Sprintf("missing-xref: %s mentions %q but does not link to %s", p.source, nodeTitle(b.Nodes[p.target]), p.target),
+		})
 	}
 	return out
 }

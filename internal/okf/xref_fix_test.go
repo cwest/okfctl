@@ -1,0 +1,346 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package okf
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+const xrefIndex = "---\ntype: Index\ntitle: Index\n---\n\n# Index\n\n- [A](a.md)\n- [Tannin](wine/tannin.md)\n"
+
+// xrefPlanFor builds a bundle with a.md holding body and wine/tannin.md titled
+// Tannin, and plans the missing-xref fix.
+func xrefPlanFor(t *testing.T, body string, extra map[string]string) (*Bundle, *XrefFixPlan) {
+	t.Helper()
+	files := map[string]string{
+		"index.md":       xrefIndex,
+		"a.md":           "---\ntype: Concept\ntitle: A\n---\n\n" + body,
+		"wine/tannin.md": lintDoc("Concept", "Tannin", "Astringency."),
+	}
+	for k, v := range extra {
+		files[k] = v
+	}
+	b := mkLintBundle(t, files)
+	plan, err := PlanXrefFix(b, XrefFixOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b, plan
+}
+
+func xrefNewBody(t *testing.T, plan *XrefFixPlan, src string) string {
+	t.Helper()
+	c, ok := plan.Content[src]
+	if !ok {
+		t.Fatalf("no planned content for %s; plan %+v", src, plan.Links)
+	}
+	s := string(c)
+	return s[strings.Index(s, "\n---\n")+5:]
+}
+
+// Positive control (#411): two mentions, exactly one link, on the first.
+func TestXrefFix_LinksFirstMentionOnly(t *testing.T) {
+	_, plan := xrefPlanFor(t, "Tannin dries the palate. Later, tannin softens.\n", nil)
+	if len(plan.Links) != 1 {
+		t.Fatalf("want one link, got %+v", plan.Links)
+	}
+	got := xrefNewBody(t, plan, "a.md")
+	want := "\n[Tannin](/wine/tannin.md) dries the palate. Later, tannin softens.\n"
+	if got != want {
+		t.Fatalf("body:\n got %q\nwant %q", got, want)
+	}
+	l := plan.Links[0]
+	if l.Text != "Tannin" || l.Target != "wine/tannin.md" || l.Line != 6 {
+		t.Fatalf("link %+v", l)
+	}
+}
+
+// The matched text is kept as written, case included.
+func TestXrefFix_KeepsMentionCase(t *testing.T) {
+	_, plan := xrefPlanFor(t, "Soft tannin here.\n", nil)
+	if got := xrefNewBody(t, plan, "a.md"); got != "\nSoft [tannin](/wine/tannin.md) here.\n" {
+		t.Fatalf("body %q", got)
+	}
+}
+
+// Negative controls (#411): code span, fenced code, existing link text, a
+// footnote definition, and frontmatter are never linked. The first linkable
+// mention after all of them is the one that gets the link.
+func TestXrefFix_NeverLinksNonProse(t *testing.T) {
+	cases := map[string]string{
+		"code span":      "Run `tannin --x` first.\n\nThen Tannin.\n",
+		"fenced code":    "```\nTannin\n```\n\nThen Tannin.\n",
+		"link text":      "See [Tannin notes](https://example.com/t).\n\nThen Tannin.\n",
+		"footnote def":   "A claim.[^1]\n\n[^1]: Tannin study, 2020.\n\nThen Tannin.\n",
+		"footnote ref":   "A claim [^tannin].\n\nThen Tannin.\n\n[^tannin]: Source.\n",
+		"bare url":       "See https://example.com/tannin for more.\n\nThen Tannin.\n",
+		"autolink":       "See <https://example.com/tannin>.\n\nThen Tannin.\n",
+		"html comment":   "<!-- Tannin -->\n\nThen Tannin.\n",
+		"image alt":      "![Tannin chart](chart.png)\n\nThen Tannin.\n",
+		"reference text": "See [Tannin][t].\n\nThen Tannin.\n\n[t]: https://example.com\n",
+		"ref definition": "[tannin]: https://example.com/tannin\n\nThen Tannin.\n\nSee [the source][tannin].\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, plan := xrefPlanFor(t, body, nil)
+			if len(plan.Links) != 1 {
+				t.Fatalf("want one link, got %+v (skipped %+v)", plan.Links, plan.Skipped)
+			}
+			if plan.Links[0].Before != "Then Tannin." {
+				t.Fatalf("linked the wrong mention: %+v", plan.Links[0])
+			}
+		})
+	}
+}
+
+// A title that appears only in frontmatter is not a mention: no finding, no
+// edit.
+func TestXrefFix_FrontmatterNeverLinked(t *testing.T) {
+	b := mkLintBundle(t, map[string]string{
+		"index.md":       xrefIndex,
+		"a.md":           "---\ntype: Concept\ntitle: A\ndescription: Tannin notes\ntags: [tannin]\n---\n\nNothing here.\n",
+		"wine/tannin.md": lintDoc("Concept", "Tannin", "Astringency."),
+	})
+	plan, err := PlanXrefFix(b, XrefFixOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Links) != 0 || len(plan.Content) != 0 {
+		t.Fatalf("frontmatter mention planned: %+v", plan.Links)
+	}
+}
+
+// A pair whose only mentions sit where a link can't go is reported as
+// skipped, and the source is left unchanged.
+func TestXrefFix_OnlyUnlinkableMentionIsSkipped(t *testing.T) {
+	_, plan := xrefPlanFor(t, "See https://example.com/tannin today.\n", nil)
+	if len(plan.Links) != 0 || len(plan.Content) != 0 {
+		t.Fatalf("planned %+v", plan.Links)
+	}
+	if len(plan.Skipped) != 1 || plan.Skipped[0].Target != "wine/tannin.md" {
+		t.Fatalf("skipped %+v", plan.Skipped)
+	}
+}
+
+// Negative control (#411): a node that already links the target is untouched,
+// however many unlinked mentions it holds.
+func TestXrefFix_AlreadyLinkedPairUntouched(t *testing.T) {
+	_, plan := xrefPlanFor(t, "Tannin first. Later [the tannin node](wine/tannin.md).\n", nil)
+	if len(plan.Links) != 0 || len(plan.Content) != 0 {
+		t.Fatalf("already-linked pair planned: %+v", plan.Links)
+	}
+}
+
+// The ignore list (.okf xref_ignore) keeps a common-word title out of both
+// the check and the fix, case-insensitively.
+func TestXrefFix_IgnoreList(t *testing.T) {
+	b := mkLintBundle(t, map[string]string{
+		"index.md":       xrefIndex,
+		"a.md":           lintDoc("Concept", "A", "The grain of the wood. Tannin too."),
+		"wine/tannin.md": lintDoc("Concept", "Tannin", "Astringency."),
+		"grain.md":       lintDoc("Concept", "Grain", "Loads data."),
+	})
+	plan, err := PlanXrefFix(b, XrefFixOptions{Ignore: []string{"GRAIN"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range plan.Links {
+		if l.Target == "grain.md" {
+			t.Fatalf("ignored title linked: %+v", l)
+		}
+	}
+	if len(plan.Links) != 1 {
+		t.Fatalf("want the Tannin link only, got %+v", plan.Links)
+	}
+	for _, f := range findingsFor(Lint(b, LintOptions{XrefIgnore: []string{"grain"}}), CheckMissingXref) {
+		if strings.Contains(f.Message, "grain.md") {
+			t.Fatalf("ignored title reported: %+v", f)
+		}
+	}
+	// Control: without the ignore list the finding is there.
+	found := false
+	for _, f := range findingsFor(Lint(b, LintOptions{}), CheckMissingXref) {
+		if strings.Contains(f.Message, "grain.md") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("grain finding missing without the ignore list")
+	}
+}
+
+// A mention joined into a longer identifier by -, _ or . is skipped for the
+// next plain one (positive control); a / join, a sentence-final period and a
+// possessive still link (negative controls).
+func TestXrefFix_SkipsJoinedIdentifiers(t *testing.T) {
+	cases := map[string]struct{ body, wantBefore string }{
+		"hyphen before":   {"The gke-labs org. Later GKE.\n", "The gke-labs org. Later GKE."},
+		"hyphen after":    {"Use tannin-free oak. Then Tannin.\n", "Use tannin-free oak. Then Tannin."},
+		"dot join":        {"See podsnapshot.tannin.io first. Then Tannin.\n", "See podsnapshot.tannin.io first. Then Tannin."},
+		"slash links":     {"See kubernetes-sigs/tannin today.\n", "See kubernetes-sigs/tannin today."},
+		"sentence period": {"All about Tannin. Done.\n", "All about Tannin. Done."},
+		"possessive":      {"Tannin's role.\n", "Tannin's role."},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			extra := map[string]string{"gke.md": lintDoc("Concept", "GKE", "x")}
+			_, plan := xrefPlanFor(t, c.body, extra)
+			var got []XrefLink
+			for _, l := range plan.Links {
+				if l.Source == "a.md" {
+					got = append(got, l)
+				}
+			}
+			if len(got) != 1 || got[0].Before != c.wantBefore {
+				t.Fatalf("links %+v", got)
+			}
+			after := got[0].After
+			for _, bad := range []string{"gke-labs](", "](/wine/tannin.md)-free", "](/wine/tannin.md).io"} {
+				if strings.Contains(after, bad) {
+					t.Fatalf("linked a joined identifier: %q", after)
+				}
+			}
+			switch name {
+			case "hyphen before":
+				if !strings.HasSuffix(after, "Later [GKE](/gke.md).") {
+					t.Fatalf("after %q", after)
+				}
+			case "slash links":
+				if !strings.Contains(after, "kubernetes-sigs/[tannin](/wine/tannin.md)") {
+					t.Fatalf("after %q", after)
+				}
+			}
+		})
+	}
+}
+
+// Overlapping titles: the longer one wins the span, and the shorter one takes
+// its next free mention.
+func TestXrefFix_LongerTitleWinsOverlap(t *testing.T) {
+	_, plan := xrefPlanFor(t, "Claude Code uses Claude. Claude again.\n", map[string]string{
+		"cc.md":     lintDoc("Concept", "Claude Code", "Tool."),
+		"claude.md": lintDoc("Concept", "Claude", "Model."),
+	})
+	got := xrefNewBody(t, plan, "a.md")
+	want := "\n[Claude Code](/cc.md) uses [Claude](/claude.md). Claude again.\n"
+	if got != want {
+		t.Fatalf("body:\n got %q\nwant %q", got, want)
+	}
+}
+
+// Destination form follows the bundle: file-relative links in the majority
+// give a file-relative destination; every URL resolves to its target.
+func TestXrefFix_DestinationFollowsBundleForm(t *testing.T) {
+	b := mkLintBundle(t, map[string]string{
+		"index.md":       xrefIndex,
+		"notes/a.md":     lintDoc("Concept", "A", "See [b](b.md) and [c](../c.md). Tannin."),
+		"notes/b.md":     lintDoc("Concept", "B", "x"),
+		"c.md":           lintDoc("Concept", "C", "x"),
+		"wine/tannin.md": lintDoc("Concept", "Tannin", "Astringency."),
+	})
+	plan, err := PlanXrefFix(b, XrefFixOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Links) != 1 || plan.Links[0].URL != "../wine/tannin.md" {
+		t.Fatalf("want ../wine/tannin.md, got %+v", plan.Links)
+	}
+	if r := b.ResolveLink("notes/a.md", plan.Links[0].URL); r.Path != "wine/tannin.md" {
+		t.Fatalf("URL resolves to %q", r.Path)
+	}
+}
+
+// Idempotent (#411): applying the plan and planning again plans nothing, and
+// lint then reports no missing-xref for the pair.
+func TestXrefFix_SecondRunChangesNothing(t *testing.T) {
+	b, plan := xrefPlanFor(t, "Tannin dries. Tannin again.\n", nil)
+	for src, c := range plan.Content {
+		if err := os.WriteFile(filepath.Join(b.Root, src), c, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b2, err := Load(b.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fs := findingsFor(Lint(b2, LintOptions{}), CheckMissingXref); len(fs) != 0 {
+		t.Fatalf("missing-xref after fix: %+v", fs)
+	}
+	again, err := PlanXrefFix(b2, XrefFixOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(again.Links) != 0 || len(again.Content) != 0 {
+		t.Fatalf("second plan not empty: %+v", again.Links)
+	}
+}
+
+// The fix and the check share one detector: every finding is either planned
+// or skipped, never silently dropped.
+func TestXrefFix_PlanCoversEveryFinding(t *testing.T) {
+	b, plan := xrefPlanFor(t, "Tannin. See https://x.test/claude-code. Claude Code.\n", map[string]string{
+		"cc.md": lintDoc("Concept", "Claude Code", "Tool."),
+	})
+	fs := findingsFor(Lint(b, LintOptions{}), CheckMissingXref)
+	if got := len(plan.Links) + len(plan.Skipped); got != len(fs) {
+		t.Fatalf("links+skipped = %d, findings = %d", got, len(fs))
+	}
+}
+
+// A CRLF body is spliced in place: other bytes, line endings included, stay.
+func TestXrefFix_CRLFPreserved(t *testing.T) {
+	b := mkLintBundle(t, map[string]string{
+		"index.md":       xrefIndex,
+		"a.md":           "---\r\ntype: Concept\r\ntitle: A\r\n---\r\n\r\nTannin here.\r\nNext line.\r\n",
+		"wine/tannin.md": lintDoc("Concept", "Tannin", "Astringency."),
+	})
+	plan, err := PlanXrefFix(b, XrefFixOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "---\r\ntype: Concept\r\ntitle: A\r\n---\r\n\r\n[Tannin](/wine/tannin.md) here.\r\nNext line.\r\n"
+	if got := string(plan.Content["a.md"]); got != want {
+		t.Fatalf("got %q\nwant %q", got, want)
+	}
+}
+
+func TestXrefIgnoreFromSidecar(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".okf"), []byte("xref_ignore: [grain, 'Baseline', Codex]\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := XrefIgnoreFromSidecar(dir)
+	if strings.Join(got, "|") != "grain|Baseline|Codex" {
+		t.Fatalf("got %q", got)
+	}
+	if XrefIgnoreFromSidecar(t.TempDir()) != nil {
+		t.Fatal("no sidecar should give nil")
+	}
+}
+
+func TestLineWindow(t *testing.T) {
+	line := strings.Repeat("a", 100) + " Tannin " + strings.Repeat("b", 100)
+	s := strings.Index(line, "Tannin")
+	before, after := lineWindow(line, s, s+6, "[Tannin](/t.md)")
+	if !strings.HasPrefix(before, "...") || !strings.HasSuffix(before, "...") {
+		t.Fatalf("before not cut: %q", before)
+	}
+	if !strings.Contains(after, " [Tannin](/t.md) ") {
+		t.Fatalf("after %q", after)
+	}
+}

@@ -1,0 +1,531 @@
+// Copyright 2026 Google LLC
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+package okf
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
+// sidecarXrefIgnoreKey is the .okf key listing node titles missing-xref
+// never reports and lint --fix missing-xref never links: a comma-separated
+// list, matched case-insensitively, e.g. "xref_ignore: grain, baseline". It
+// is the guard for a title that is also a common word.
+const sidecarXrefIgnoreKey = "xref_ignore"
+
+// XrefIgnoreFromSidecar returns the titles the bundle's .okf sidecar lists
+// under xref_ignore, trimmed, in order, empties dropped. A YAML flow list
+// ("[grain, baseline]") is read the same as the bare comma form. A missing
+// sidecar or key yields nil.
+func XrefIgnoreFromSidecar(root string) []string {
+	raw := strings.TrimSpace(readOkfSidecar(root)[sidecarXrefIgnoreKey])
+	raw = strings.TrimSuffix(strings.TrimPrefix(raw, "["), "]")
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		s := strings.Trim(strings.TrimSpace(part), `"'`)
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// xrefPair is one missing-xref finding: source's prose body names target's
+// title (lowercased in key) without linking to target.
+type xrefPair struct {
+	source, target, key string
+}
+
+// missingXrefPairs is the detector behind missing-xref, shared by the lint
+// check and the fix so the two can never disagree about which pairs exist.
+// A title shared by more than one node is ambiguous and never matched; a
+// title in ignore (lowercased keys) is never matched either.
+//
+// The check reports every pair; the fix links the pairs that have a linkable
+// mention and lists the rest as skipped (a title seen only as the text of
+// another link, for example: link text is prose a reader sees, so the pair is
+// a real missing-xref, but no edit can nest a link there).
+func missingXrefPairs(b *Bundle, prose map[string]string, ignore map[string]bool) []xrefPair {
+	titleToPath := map[string]string{}
+	ambiguous := map[string]bool{}
+	for path, n := range b.Nodes {
+		t := strings.ToLower(strings.TrimSpace(nodeTitle(n)))
+		if t == "" {
+			continue
+		}
+		if _, seen := titleToPath[t]; seen {
+			ambiguous[t] = true
+			continue
+		}
+		titleToPath[t] = path
+	}
+	// An ambiguous or ignored title can never produce a finding, so it stays
+	// out of the index. The index reports, per body, exactly the titles
+	// containsWord would match, in sorted order.
+	var titles []string
+	for t := range titleToPath {
+		if !ambiguous[t] && !ignore[t] {
+			titles = append(titles, t)
+		}
+	}
+	idx := newTitleIndex(titles)
+
+	paths := sortedNodePaths(b)
+	perNode := make([][]xrefPair, len(paths))
+	ForEachIndex(len(paths), func(i int) {
+		path := paths[i]
+		mentioned := idx.matches(strings.ToLower(prose[path]))
+		if len(mentioned) == 0 {
+			return
+		}
+		linked := linkedTargets(b, path, b.Nodes[path])
+		for _, title := range mentioned {
+			target := titleToPath[title]
+			if target == path || linked[target] {
+				continue // its own title, or already linked
+			}
+			perNode[i] = append(perNode[i], xrefPair{source: path, target: target, key: title})
+		}
+	})
+	var out []xrefPair
+	for _, ps := range perNode {
+		out = append(out, ps...)
+	}
+	return out
+}
+
+// ignoreSet lowercases and trims titles into a lookup set.
+func ignoreSet(titles []string) map[string]bool {
+	if len(titles) == 0 {
+		return nil
+	}
+	out := make(map[string]bool, len(titles))
+	for _, t := range titles {
+		if k := strings.ToLower(strings.TrimSpace(t)); k != "" {
+			out[k] = true
+		}
+	}
+	return out
+}
+
+// XrefFixOptions configures PlanXrefFix.
+type XrefFixOptions struct {
+	// Ignore lists titles never linked (the .okf xref_ignore key).
+	Ignore []string
+	// Sources, when non-nil, limits the fix to these source node paths (the
+	// lint --since scope).
+	Sources map[string]bool
+}
+
+// XrefLink is one planned link: the first linkable mention of Target's title
+// in Source, wrapped in a Markdown link to Target.
+type XrefLink struct {
+	Source string `json:"source"`
+	Target string `json:"target"`
+	// Text is the mention as written in the body, case included; it becomes
+	// the link text.
+	Text string `json:"text"`
+	// URL is the link destination written into the body.
+	URL string `json:"url"`
+	// Line is the 1-based line of the mention in Source's file.
+	Line int `json:"line"`
+	// Before and After are the mention's line, cut to a window around the
+	// mention, without and with the link.
+	Before string `json:"before"`
+	After  string `json:"after"`
+}
+
+// XrefSkip is a missing-xref pair the fix cannot link: every mention of the
+// title sits where a link can't go.
+type XrefSkip struct {
+	Source string `json:"source"`
+	Target string `json:"target"`
+	Title  string `json:"title"`
+}
+
+// XrefFixPlan is the full set of edits a missing-xref fix would make.
+type XrefFixPlan struct {
+	// Links is every planned link, sorted by source then line.
+	Links []XrefLink
+	// Skipped is every pair with no linkable mention, sorted by source then
+	// target.
+	Skipped []XrefSkip
+	// Content is the new file content for each changed source, before the
+	// modified stamp.
+	Content map[string][]byte
+}
+
+// Sources returns the changed source paths, sorted.
+func (p *XrefFixPlan) Sources() []string {
+	out := make([]string, 0, len(p.Content))
+	for s := range p.Content {
+		out = append(out, s)
+	}
+	sort.Strings(out)
+	return out
+}
+
+// PlanXrefFix plans the fix for every missing-xref finding: in each source,
+// the first linkable mention of the target's title becomes a Markdown link to
+// the target, with the mention kept as written for the link text. It reads
+// node files from disk and writes nothing.
+//
+// A mention is linkable when it is in the prose body (proseBody, the seam
+// missing-xref reads, so never in a code span, a link destination, a URL in
+// angle brackets, a reference or footnote definition, or frontmatter) and is
+// also not inside square brackets (link text, a footnote reference), a bare
+// URL, or an HTML comment or tag, where a link would nest or break the
+// construct. When two titles' mentions overlap, the longer title is linked.
+//
+// The destination takes the form the bundle's own body links use most
+// (§6 rule 2 `/`-rooted or §6 rule 3 file-relative), `/`-rooted on a tie or
+// when the bundle has no links; each URL is checked to resolve to its target
+// (§6.1) before it is planned.
+func PlanXrefFix(b *Bundle, opts XrefFixOptions) (*XrefFixPlan, error) {
+	ignore := ignoreSet(opts.Ignore)
+	pairs := missingXrefPairs(b, proseBodies(b), ignore)
+	bySource := map[string][]xrefPair{}
+	for _, p := range pairs {
+		if opts.Sources != nil && !opts.Sources[p.source] {
+			continue
+		}
+		bySource[p.source] = append(bySource[p.source], p)
+	}
+	form := bundleLinkForm(b)
+	plan := &XrefFixPlan{Content: map[string][]byte{}}
+	sources := make([]string, 0, len(bySource))
+	for s := range bySource {
+		sources = append(sources, s)
+	}
+	sort.Strings(sources)
+	for _, src := range sources {
+		n := b.Nodes[src]
+		raw, err := os.ReadFile(filepath.Join(b.Root, filepath.FromSlash(src))) //nolint:gosec // G304: reading the user's own bundle node
+		if err != nil {
+			return nil, err
+		}
+		links, skips, content := planSourceXrefs(b, n, raw, bySource[src], form)
+		plan.Links = append(plan.Links, links...)
+		plan.Skipped = append(plan.Skipped, skips...)
+		if content != nil {
+			plan.Content[src] = content
+		}
+	}
+	return plan, nil
+}
+
+// planSourceXrefs plans the links for one source node. It returns nil
+// content when nothing is linked.
+func planSourceXrefs(b *Bundle, n *Node, raw []byte, pairs []xrefPair, form RefForm) ([]XrefLink, []XrefSkip, []byte) {
+	skipAll := func() []XrefSkip {
+		var out []XrefSkip
+		for _, p := range pairs {
+			out = append(out, XrefSkip{Source: p.source, Target: p.target, Title: nodeTitle(b.Nodes[p.target])})
+		}
+		sortSkips(out)
+		return out
+	}
+	body := n.Body
+	// The edit is spliced into the file's own bytes. A body the loader
+	// re-encoded (so it is no longer the file's tail) is left alone.
+	if !strings.HasSuffix(string(raw), body) {
+		return nil, skipAll(), nil
+	}
+	bodyOff := len(raw) - len(body)
+	blocked := xrefBlockedMask(body)
+
+	// Longest title first, so an overlap goes to the more specific title.
+	sort.SliceStable(pairs, func(i, j int) bool {
+		if len(pairs[i].key) != len(pairs[j].key) {
+			return len(pairs[i].key) > len(pairs[j].key)
+		}
+		return pairs[i].key < pairs[j].key
+	})
+	type pick struct {
+		p    xrefPair
+		s, e int
+		url  string
+	}
+	var picks []pick
+	var skips []XrefSkip
+	taken := func(s, e int) bool {
+		for _, k := range picks {
+			if s < k.e && k.s < e {
+				return true
+			}
+		}
+		return false
+	}
+	for _, p := range pairs {
+		url := xrefURL(n.Path, p.target, form)
+		if r := b.ResolveLink(n.Path, url); r.Kind != RefBundle || r.Path != p.target {
+			skips = append(skips, XrefSkip{Source: p.source, Target: p.target, Title: nodeTitle(b.Nodes[p.target])})
+			continue
+		}
+		s, e, ok := firstLinkableMention(body, p.key, blocked, taken)
+		if !ok {
+			skips = append(skips, XrefSkip{Source: p.source, Target: p.target, Title: nodeTitle(b.Nodes[p.target])})
+			continue
+		}
+		picks = append(picks, pick{p: p, s: s, e: e, url: url})
+	}
+	sortSkips(skips)
+	if len(picks) == 0 {
+		return nil, skips, nil
+	}
+	sort.Slice(picks, func(i, j int) bool { return picks[i].s < picks[j].s })
+
+	var links []XrefLink
+	var nb strings.Builder
+	last := 0
+	for _, k := range picks {
+		text := body[k.s:k.e]
+		ls := strings.LastIndexByte(body[:k.s], '\n') + 1
+		le := lineEnd(body, k.e)
+		link := "[" + text + "](" + k.url + ")"
+		before, after := lineWindow(body[ls:le], k.s-ls, k.e-ls, link)
+		links = append(links, XrefLink{
+			Source: n.Path,
+			Target: k.p.target,
+			Text:   text,
+			URL:    k.url,
+			Line:   strings.Count(string(raw[:bodyOff+k.s]), "\n") + 1,
+			Before: before,
+			After:  after,
+		})
+		nb.WriteString(body[last:k.s])
+		nb.WriteString(link)
+		last = k.e
+	}
+	nb.WriteString(body[last:])
+	content := make([]byte, 0, bodyOff+nb.Len())
+	content = append(content, raw[:bodyOff]...)
+	content = append(content, nb.String()...)
+	return links, skips, content
+}
+
+func sortSkips(s []XrefSkip) {
+	sort.Slice(s, func(i, j int) bool {
+		if s[i].Source != s[j].Source {
+			return s[i].Source < s[j].Source
+		}
+		return s[i].Target < s[j].Target
+	})
+}
+
+// xrefURL renders target as a link destination from source in form, with
+// parentheses percent-encoded so the destination can't close the link early.
+func xrefURL(source, target string, form RefForm) string {
+	u := linkURLFor(source, target, form)
+	return strings.NewReplacer("(", "%28", ")", "%29").Replace(u)
+}
+
+// bundleLinkForm returns the §6 form most of the bundle's resolved body links
+// to concepts use: FormRootAbs (`/`-rooted) or FormFileRel. A tie, or a
+// bundle with no such links, gets FormRootAbs, the form that reads the same
+// from every file.
+func bundleLinkForm(b *Bundle) RefForm {
+	rootAbs, fileRel := 0, 0
+	for path, n := range b.Nodes {
+		for _, l := range scanNodeLinks(b, path, n.Body) {
+			switch l.form {
+			case FormRootAbs:
+				rootAbs++
+			case FormFileRel:
+				fileRel++
+			}
+		}
+	}
+	if fileRel > rootAbs {
+		return FormFileRel
+	}
+	return FormRootAbs
+}
+
+// xrefMarker stands in for a candidate mention when asking proseBody whether
+// the mention is prose. It holds no byte any proseBody pattern names and no
+// word byte, so swapping it in changes no span boundary.
+const xrefMarker = "\x01\x02\x01"
+
+// firstLinkableMention returns the byte span of the first whole-phrase,
+// case-insensitive occurrence of key (a lowercased title) in body that is
+// linkable: visible in proseBody, outside the blocked mask, not part of a
+// joined identifier (joinedIdentifier), and not overlapping a span taken
+// reports.
+func firstLinkableMention(body, key string, blocked []bool, taken func(s, e int) bool) (int, int, bool) {
+	for s := 0; s < len(body); {
+		e, ok := foldMatchAt(body, s, key)
+		if ok && (s == 0 || !isWordByte(body[s-1])) && (e == len(body) || !isWordByte(body[e])) &&
+			!joinedIdentifier(body, s, e) &&
+			!anyBlocked(blocked, s, e) && (taken == nil || !taken(s, e)) && proseVisible(body, s, e) {
+			return s, e, true
+		}
+		_, w := utf8.DecodeRuneInString(body[s:])
+		s += w
+	}
+	return 0, 0, false
+}
+
+// joinedIdentifier reports whether body[s:e] is one part of a longer name
+// joined by "-", "_" or "." to a letter or digit on either side: "vllm" in
+// vllm-torchtpu, "gke" in gke-labs, "codex" in openai-codex. Such a name is a
+// different thing (often a node of its own), so the fix skips that mention
+// and links the next one instead. A "/" join is not skipped: owner/repo
+// names the project itself.
+func joinedIdentifier(body string, s, e int) bool {
+	joiner := func(c byte) bool { return c == '-' || c == '_' || c == '.' }
+	if s >= 2 && joiner(body[s-1]) && isWordByte(body[s-2]) {
+		return true
+	}
+	return e+1 < len(body) && joiner(body[e]) && isWordByte(body[e+1])
+}
+
+// proseVisible reports whether body[s:e] survives proseBody: the same seam
+// missing-xref matches in, so the fix links only what the check counted.
+func proseVisible(body string, s, e int) bool {
+	probe := body[:s] + xrefMarker + body[e:]
+	return strings.Contains(proseBody(&Node{Body: probe}), xrefMarker)
+}
+
+// foldMatchAt reports whether body holds key at byte s under simple case
+// folding, and where the match ends.
+func foldMatchAt(body string, s int, key string) (int, bool) {
+	i := s
+	for _, kr := range key {
+		if i >= len(body) {
+			return 0, false
+		}
+		br, w := utf8.DecodeRuneInString(body[i:])
+		if br != kr && !foldEqual(br, kr) {
+			return 0, false
+		}
+		i += w
+	}
+	return i, true
+}
+
+func foldEqual(a, b rune) bool {
+	if unicode.ToLower(a) == unicode.ToLower(b) {
+		return true
+	}
+	for r := unicode.SimpleFold(a); r != a; r = unicode.SimpleFold(r) {
+		if r == b {
+			return true
+		}
+	}
+	return false
+}
+
+func anyBlocked(blocked []bool, s, e int) bool {
+	for i := s; i < e; i++ {
+		if blocked[i] {
+			return true
+		}
+	}
+	return false
+}
+
+var (
+	// A bare URL in running text: a scheme, "://", and the run of non-space
+	// bytes after it. proseBody keeps it (only <url> autolinks are
+	// stripped), but a link must never be spliced into a URL.
+	xrefBareURLRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s<>]*`)
+	// An HTML comment, across lines.
+	xrefHTMLCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
+	// An HTML tag on one line.
+	xrefHTMLTagRe = regexp.MustCompile(`</?[A-Za-z][^<>\n]*>`)
+)
+
+// xrefBlockedMask marks the bytes of body where a link can't be inserted even
+// though proseBody keeps them as prose: anything inside square brackets (link
+// text, image alt text, reference usages, footnote references), bare URLs,
+// and HTML comments and tags. Bracket depth resets at a blank line, so one
+// stray "[" can't block the rest of the body; a backslash-escaped bracket
+// doesn't count.
+func xrefBlockedMask(body string) []bool {
+	blocked := make([]bool, len(body))
+	depth := 0
+	for i := 0; i < len(body); i++ {
+		c := body[i]
+		switch {
+		case c == '\\' && i+1 < len(body):
+			if depth > 0 {
+				blocked[i], blocked[i+1] = true, true
+			}
+			i++
+			continue
+		case c == '[':
+			depth++
+		case c == ']' && depth > 0:
+			blocked[i] = true
+			depth--
+			continue
+		case c == '\n' && strings.HasPrefix(strings.TrimLeft(body[i+1:], " \t"), "\n"):
+			depth = 0
+		}
+		if depth > 0 {
+			blocked[i] = true
+		}
+	}
+	for _, re := range []*regexp.Regexp{xrefBareURLRe, xrefHTMLCommentRe, xrefHTMLTagRe} {
+		for _, m := range re.FindAllStringIndex(body, -1) {
+			for i := m[0]; i < m[1]; i++ {
+				blocked[i] = true
+			}
+		}
+	}
+	return blocked
+}
+
+// xrefWindow is how many bytes of context lineWindow keeps on each side of a
+// mention.
+const xrefWindow = 60
+
+// lineWindow returns line before and after replacing line[s:e] with repl,
+// each cut to xrefWindow bytes of context either side of the mention (on rune
+// boundaries), with "..." marking a cut.
+func lineWindow(line string, s, e int, repl string) (string, string) {
+	from := s - xrefWindow
+	if from <= 0 {
+		from = 0
+	} else {
+		for from < s && !utf8.RuneStart(line[from]) {
+			from++
+		}
+	}
+	to := e + xrefWindow
+	if to >= len(line) {
+		to = len(line)
+	} else {
+		for to > e && !utf8.RuneStart(line[to]) {
+			to--
+		}
+	}
+	pre, post := "", ""
+	if from > 0 {
+		pre = "..."
+	}
+	if to < len(line) {
+		post = "..."
+	}
+	before := pre + line[from:to] + post
+	after := pre + line[from:s] + repl + line[e:to] + post
+	return before, after
+}
