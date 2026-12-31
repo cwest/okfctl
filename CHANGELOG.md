@@ -11,6 +11,8 @@ tagged release, goreleaser generates the release notes from the commit log
 
 ## [Unreleased]
 
+## [0.26.1] - 2026-12-31
+
 ### Fixed
 
 - `okfctl lint --fix missing-xref` no longer links a title inside a
@@ -22,7 +24,12 @@ tagged release, goreleaser generates the release notes from the commit log
   links the next prose mention instead. A pair whose only mention is a
   citation entry is listed as skipped; plain `lint` still reports it. The
   section is the one okfctl's citation migration already recognizes;
-  `## References` and `## Sources` are unchanged.
+  `## References` and `## Sources` are unchanged. (#420)
+
+### Documentation
+
+- The install page shows install runs recorded against the published
+  v0.26.0. (#418)
 
 ## [0.26.0] - 2026-12-31
 
@@ -1777,7 +1784,8 @@ Open Knowledge Format (OKF) bundles, targeting OKF v0.1.
   (`okf-authoring`, `okf-curation-health`, `okf-semantic-search`), and a
   spec-conformance suite proving okfctl's output validates clean.
 
-[Unreleased]: https://github.com/cwest/okfctl/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/cwest/okfctl/compare/v0.26.1...HEAD
+[0.26.1]: https://github.com/cwest/okfctl/compare/v0.26.0...v0.26.1
 [0.26.0]: https://github.com/cwest/okfctl/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/cwest/okfctl/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/cwest/okfctl/compare/v0.23.0...v0.24.0
