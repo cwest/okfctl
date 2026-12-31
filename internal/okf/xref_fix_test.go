@@ -112,13 +112,105 @@ func TestXrefFix_NeverLinksNonProse(t *testing.T) {
 	}
 }
 
-// Negative controls for the code-block mask: an indented list continuation is
-// prose, not an indented code block, and a tag that merely starts with "pre"
-// (<presigned>) opens no pre span. Both mentions still get the link.
+// Named repros from review: each once planned a link inside code.
+func TestXrefFix_NeverLinksCodeRepros(t *testing.T) {
+	cases := map[string]string{
+		"indented code (F1)":            "Example config:\n\n    cluster: Tannin\n\nThen Tannin.\n",
+		"pre body (F1)":                 "<pre>\ndeploy to Tannin\n</pre>\n\nThen Tannin.\n",
+		"quoted indented code (F3)":     "> quote\n>\n>     code Tannin\n\nThen Tannin.\n",
+		"inline html code element (F4)": "Use <code>Tannin</code> here.\n\nThen Tannin.\n",
+	}
+	for name, body := range cases {
+		t.Run(name, func(t *testing.T) {
+			_, plan := xrefPlanFor(t, body, nil)
+			if len(plan.Links) != 1 || plan.Links[0].Before != "Then Tannin." {
+				t.Fatalf("want one link on the prose mention, got %+v (skipped %+v)", plan.Links, plan.Skipped)
+			}
+		})
+	}
+}
+
+// xrefCodeForms are bodies holding "Tannin" only inside one code form: block
+// forms open with a paragraph and a blank line so an indented block is code.
+// The tab form uses two tabs so it stays code under every container prefix
+// (a tab after a container marker counts only to the next tab stop).
+var xrefCodeForms = map[string][]string{
+	"indented 4-space": {"Intro:", "", "    level Tannin"},
+	"tab":              {"Intro:", "", "		level Tannin"},
+	"fenced backticks": {"```", "Tannin", "```"},
+	"fenced tildes":    {"~~~", "Tannin", "~~~"},
+	"pre block":        {"<pre>", "measure Tannin", "</pre>"},
+	"inline pre":       {"Out: <pre>Tannin</pre> done."},
+	"code element":     {"Use <code>Tannin</code> here."},
+	"kbd element":      {"Press <kbd>Tannin</kbd> now."},
+	"samp element":     {"Got <samp>Tannin</samp> back."},
+	"tt element":       {"Old <tt>Tannin</tt> style."},
+	"var element":      {"Set <var>Tannin</var> first."},
+	"upper CODE":       {"Use <CODE>Tannin</CODE> here."},
+	"nested in code":   {"Use <code>x *Tannin* y</code> here."},
+	"html anchor":      {`See <a href="https://example.com">Tannin</a> here.`},
+	"backtick span":    {"Use `Tannin` here."},
+	"html block":       {"<div>", "Tannin", "</div>"},
+	"html comment":     {"Text <!-- Tannin --> here."},
+}
+
+// xrefContainers wrap a form's lines: the first line gets first, the rest
+// get cont (trailing spaces trimmed on a blank line).
+var xrefContainers = map[string]struct{ first, cont string }{
+	"top level":              {"", ""},
+	"blockquote":             {"> ", "> "},
+	"list item":              {"-   ", "    "},
+	"blockquote > list item": {"> -   ", ">     "},
+	"list item > blockquote": {"-   > ", "    > "},
+}
+
+// Generated matrix: every code form in every container. No planned edit may
+// land in the code, and the trailing top-level prose mention is the one linked.
+func TestXrefFix_NeverLinksCodeMatrix(t *testing.T) {
+	for fname, form := range xrefCodeForms {
+		for cname, c := range xrefContainers {
+			var lines []string
+			for i, l := range form {
+				p := c.cont
+				if i == 0 {
+					p = c.first
+				}
+				lines = append(lines, strings.TrimRight(p+l, " "))
+			}
+			body := strings.Join(lines, "\n") + "\n\nLater Tannin.\n"
+			t.Run(fname+" in "+cname, func(t *testing.T) {
+				_, plan := xrefPlanFor(t, body, nil)
+				if len(plan.Links) != 1 || plan.Links[0].Before != "Later Tannin." {
+					t.Fatalf("body %q: want one link on \"Later Tannin.\", got %+v (skipped %+v)", body, plan.Links, plan.Skipped)
+				}
+				got := xrefNewBody(t, plan, "a.md")
+				if !strings.HasPrefix(got, "\n"+strings.Join(lines, "\n")+"\n") {
+					t.Fatalf("code region changed: %q", got)
+				}
+			})
+		}
+	}
+}
+
+// Negative controls for the prose allowlist: an indented list continuation is
+// prose, not an indented code block; a tag that merely starts with "pre"
+// (<presigned>) opens no pre span; text inside other inline HTML (<span>,
+// <em>) is prose; a mention in a quote, a list item, a heading, emphasis and a
+// table cell is prose. Each mention still gets the link.
 func TestXrefFix_CodeBlockMaskSparesProse(t *testing.T) {
 	cases := map[string]struct{ body, before string }{
 		"list continuation": {"- First item\n\n    Tannin dries the palate.\n", "    Tannin dries the palate."},
 		"presigned tag":     {"Fetch the <presigned> url.\n\nThen Tannin.\n", "Then Tannin."},
+		"span element":      {"A <span>Tannin</span> note.\n", "A <span>Tannin</span> note."},
+		"em element":        {"An <em>old Tannin</em> note.\n", "An <em>old Tannin</em> note."},
+		"self-closed br":    {"Line<br/>Tannin here.\n", "Line<br/>Tannin here."},
+		"blockquote":        {"> Tannin dries.\n", "> Tannin dries."},
+		"nested list":       {"- a\n  - Tannin dries.\n", "  - Tannin dries."},
+		"heading":           {"## About Tannin\n", "## About Tannin"},
+		"emphasis":          {"Very *dry Tannin* here.\n", "Very *dry Tannin* here."},
+		"strikethrough":     {"Very ~~dry Tannin~~ here.\n", "Very ~~dry Tannin~~ here."},
+		"table cell":        {"| a | b |\n|---|---|\n| x | Tannin |\n", "| x | Tannin |"},
+		"after closed code": {"Use <code>x</code> then Tannin.\n", "Use <code>x</code> then Tannin."},
 	}
 	for name, c := range cases {
 		t.Run(name, func(t *testing.T) {

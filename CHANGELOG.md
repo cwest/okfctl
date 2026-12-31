@@ -30,9 +30,10 @@ tagged release, goreleaser generates the release notes from the commit log
 - `okfctl lint --fix missing-xref` links each `missing-xref` finding instead of
   reporting it: in each node, the first mention of the other node's title
   becomes a Markdown link, with the text kept as written (#411). It links only
-  a mention the check itself counts, through the same prose reading, and never
-  one in code (fenced, inline, indented or `<pre>`), link text, a footnote
-  definition, a URL or frontmatter, and it passes over a mention joined into a longer name by `-`, `_` or `.`
+  a mention the check itself counts, and only in running prose: never inside
+  code or raw HTML code elements (`<code>`, `<kbd>`, `<pre>` and the like), an
+  HTML block, link text, a footnote definition, a URL or frontmatter. It
+  passes over a mention joined into a longer name by `-`, `_` or `.`
   (`gke-labs`, `vllm-torchtpu`) for the next plain one. The destination takes
   the form most of the bundle's body links use (`/`-rooted or file-relative).
   A finding whose only mentions sit inside other link text or a URL is listed

@@ -104,7 +104,8 @@ skip wine/legs.md: no linkable mention of "Body" (notes/body.md)
 `legs.md` is skipped because its only "body" is the text of the broken link,
 and a link can't go inside another link. Fix the broken link and that finding
 goes away too. The fix links only a mention `missing-xref` itself counts, and
-never one in code (fenced, inline, indented or `<pre>`), link text, a footnote
+only in running prose: never inside code or raw HTML code elements (`<code>`,
+`<kbd>`, `<pre>` and the like), an HTML block, link text, a footnote
 definition, a URL or frontmatter.
 It also passes over a mention that's part of a longer name joined by `-`, `_`
 or `.` (`gke-labs`, `vllm-torchtpu`) and links the next one. A node that

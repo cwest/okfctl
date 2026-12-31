@@ -25,6 +25,8 @@ import (
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
+	extast "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/text"
 )
 
@@ -194,9 +196,11 @@ func (p *XrefFixPlan) Sources() []string {
 // A mention is linkable when it is in the prose body (proseBody, the seam
 // missing-xref reads, so never in a code span, a link destination, a URL in
 // angle brackets, a reference or footnote definition, or frontmatter) and is
-// also not inside square brackets (link text, a footnote reference), a bare
-// URL, or an HTML comment or tag, where a link would nest or break the
-// construct. When two titles' mentions overlap, the longer title is linked.
+// also running prose to a reader (xrefBlockedMask: plain text under prose
+// containers only, so never in any code block, an HTML block, raw HTML or an
+// inline code element, link or image text, or a bare URL), where a link
+// would nest or break the construct. When two titles' mentions overlap, the
+// longer title is linked.
 //
 // The destination takes the form the bundle's own body links use most
 // (§6 rule 2 `/`-rooted or §6 rule 3 file-relative), `/`-rooted on a tie or
@@ -446,30 +450,65 @@ func anyBlocked(blocked []bool, s, e int) bool {
 	return false
 }
 
-var (
-	// A bare URL in running text: a scheme, "://", and the run of non-space
-	// bytes after it. proseBody keeps it (only <url> autolinks are
-	// stripped), but a link must never be spliced into a URL.
-	xrefBareURLRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s<>]*`)
-	// An HTML comment, across lines.
-	xrefHTMLCommentRe = regexp.MustCompile(`(?s)<!--.*?-->`)
-	// An HTML tag on one line.
-	xrefHTMLTagRe = regexp.MustCompile(`</?[A-Za-z][^<>\n]*>`)
-	// A <pre> element, tags and body, across lines. A browser shows the body
-	// verbatim, so it is code to a reader even though proseBody keeps it.
-	xrefPreRe = regexp.MustCompile(`(?is)<pre(?:\s[^>]*)?>.*?</pre\s*>`)
-)
+// xrefBareURLRe matches a bare URL in running text: a scheme, "://", and the
+// run of non-space bytes after it. GFM autolinks only some of these, so every
+// scheme stays blocked here: a link must never be spliced into a URL.
+var xrefBareURLRe = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*://[^\s<>]*`)
 
-// xrefBlockedMask marks the bytes of body where a link can't be inserted even
-// though proseBody keeps them as prose: anything inside square brackets (link
-// text, image alt text, reference usages, footnote references), bare URLs,
-// HTML comments and tags, <pre> elements, and indented code blocks. The last
-// two are code, but proseBody (and so the check) keeps them; masking them here
-// turns a mention there into a skip rather than an edit inside code. Bracket depth resets at a blank line, so one
-// stray "[" can't block the rest of the body; a backslash-escaped bracket
-// doesn't count.
+// xrefParser parses a body the way a GFM renderer reads it, footnotes
+// included, so the fix sees the blocks and inlines a reader sees.
+var xrefParser = goldmark.New(goldmark.WithExtensions(extension.GFM, extension.Footnote)).Parser()
+
+// xrefProseKinds are the only nodes a linkable mention's text may sit under:
+// containers whose text a reader sees as running prose. Any other ancestor
+// (code of every kind, an HTML block or raw HTML, a link, image, autolink, a
+// footnote) makes the text non-prose. It is an allowlist on purpose: a
+// construct nobody listed is non-prose by default.
+var xrefProseKinds = map[ast.NodeKind]bool{
+	ast.KindDocument:         true,
+	ast.KindParagraph:        true,
+	ast.KindTextBlock:        true,
+	ast.KindHeading:          true,
+	ast.KindList:             true,
+	ast.KindListItem:         true,
+	ast.KindBlockquote:       true,
+	ast.KindEmphasis:         true,
+	extast.KindStrikethrough: true,
+	extast.KindTable:         true,
+	extast.KindTableHeader:   true,
+	extast.KindTableRow:      true,
+	extast.KindTableCell:     true,
+}
+
+// xrefCodeTags are inline HTML elements whose content is code (or, for <a>, a
+// link) to a reader: text between an opening tag and its close is non-prose.
+// Text inside any other inline element (<span>, <em>) stays prose.
+var xrefCodeTags = map[string]bool{
+	"code": true, "kbd": true, "samp": true, "tt": true, "pre": true,
+	"var": true, "script": true, "style": true, "a": true,
+}
+
+// xrefTagRe reads one HTML tag: an optional "/", the element name, and a
+// trailing "/" when the tag closes itself.
+var xrefTagRe = regexp.MustCompile(`^<(/?)([A-Za-z][A-Za-z0-9-]*)[^>]*?(/?)>$`)
+
+// xrefBlockedMask marks the bytes of body where a link can't be inserted.
+// Everything is blocked except prose text (xrefProseSegments). Inside prose,
+// anything in square brackets (link text goldmark left as text, an
+// unresolved reference, a footnote reference) and bare URLs stay blocked,
+// where a link would nest or break the construct. Bracket depth resets at a
+// blank line, so one stray "[" can't block the rest of the body; a
+// backslash-escaped bracket doesn't count.
 func xrefBlockedMask(body string) []bool {
 	blocked := make([]bool, len(body))
+	for i := range blocked {
+		blocked[i] = true
+	}
+	for _, seg := range xrefProseSegments(body) {
+		for i := seg[0]; i < seg[1]; i++ {
+			blocked[i] = false
+		}
+	}
 	depth := 0
 	for i := 0; i < len(body); i++ {
 		c := body[i]
@@ -493,50 +532,68 @@ func xrefBlockedMask(body string) []bool {
 			blocked[i] = true
 		}
 	}
-	for _, re := range []*regexp.Regexp{xrefBareURLRe, xrefHTMLCommentRe, xrefHTMLTagRe, xrefPreRe} {
-		for _, m := range re.FindAllStringIndex(body, -1) {
-			for i := m[0]; i < m[1]; i++ {
-				blocked[i] = true
-			}
-		}
-	}
-	for _, seg := range indentedCodeSpans(body) {
-		for i := seg[0]; i < seg[1]; i++ {
+	for _, m := range xrefBareURLRe.FindAllStringIndex(body, -1) {
+		for i := m[0]; i < m[1]; i++ {
 			blocked[i] = true
 		}
 	}
 	return blocked
 }
 
-// indentedCodeSpans returns the byte ranges of body that CommonMark parses as
-// indented code blocks (4 spaces or a tab after a paragraph break). It asks
-// goldmark rather than matching indentation, so an indented list continuation
-// stays prose. A body with no indented line skips the parse.
-func indentedCodeSpans(body string) [][2]int {
-	if !strings.HasPrefix(body, "    ") && !strings.HasPrefix(body, "\t") &&
-		!strings.Contains(body, "\n    ") && !strings.Contains(body, "\n\t") {
-		return nil
-	}
+// xrefProseSegments returns the byte ranges of body that hold prose: the
+// segments of ast.Text nodes whose every ancestor is in xrefProseKinds and
+// that sit outside any inline code element (xrefCodeTags). Code-element depth
+// is tracked in document order and reset at each block, since an inline
+// element can't outlive the block that holds it.
+func xrefProseSegments(body string) [][2]int {
 	src := []byte(body)
-	doc := goldmark.DefaultParser().Parse(text.NewReader(src))
+	doc := xrefParser.Parse(text.NewReader(src))
 	var out [][2]int
+	codeDepth := 0
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
-		if !entering || n.Kind() != ast.KindCodeBlock {
+		if !entering {
 			return ast.WalkContinue, nil
 		}
-		lines := n.Lines()
-		for i := 0; i < lines.Len(); i++ {
-			seg := lines.At(i)
-			// Start at the line's own start so the indentation is masked too.
-			start := seg.Start
-			for start > 0 && src[start-1] != '\n' {
-				start--
-			}
-			out = append(out, [2]int{start, seg.Stop})
+		if n.Type() == ast.TypeBlock {
+			codeDepth = 0
 		}
-		return ast.WalkSkipChildren, nil
+		switch n.Kind() {
+		case ast.KindRawHTML:
+			codeDepth = xrefTagDepth(n.(*ast.RawHTML), src, codeDepth)
+			return ast.WalkSkipChildren, nil
+		case ast.KindText:
+			if codeDepth == 0 {
+				seg := n.(*ast.Text).Segment
+				out = append(out, [2]int{seg.Start, seg.Stop})
+			}
+			return ast.WalkContinue, nil
+		}
+		if !xrefProseKinds[n.Kind()] {
+			return ast.WalkSkipChildren, nil
+		}
+		return ast.WalkContinue, nil
 	})
 	return out
+}
+
+// xrefTagDepth returns depth after the inline HTML r: one deeper for an
+// opening code-element tag, one shallower (not below zero) for its close.
+// A comment, a self-closing tag or any other element leaves depth unchanged.
+func xrefTagDepth(r *ast.RawHTML, src []byte, depth int) int {
+	var b strings.Builder
+	for i := 0; i < r.Segments.Len(); i++ {
+		seg := r.Segments.At(i)
+		b.Write(seg.Value(src))
+	}
+	m := xrefTagRe.FindStringSubmatch(strings.TrimSpace(b.String()))
+	switch {
+	case m == nil || !xrefCodeTags[strings.ToLower(m[2])] || m[3] == "/":
+		return depth
+	case m[1] == "/":
+		return max(depth-1, 0)
+	default:
+		return depth + 1
+	}
 }
 
 // xrefWindow is how many bytes of context lineWindow keeps on each side of a
